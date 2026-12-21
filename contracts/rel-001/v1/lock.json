@@ -175,7 +175,7 @@
     "contracts/rel-001/v1/steward-roster.json": "7f020ce4ca0b861049f02e69c7e72d7d59dfcddbce7c8ba8afbbe7b83c0a7aaa",
     "offline/README.md": "06a8b8292c633a52e1d2782ff45d2dcaa2975b6e8c49ca35308f685a04771856",
     "offline/cache-inventory.sha256": "d1d5b6e02bc3db6fc6ca5c6634c793aa8311b47095fd3ea8636a500988b1ec41",
-    "offline/make-cache.sh": "e4639c5b7d0bf05bf7dda8ebc9c551dbb7f6ea1d06fd93ac197dd55898eac489",
+    "offline/make-cache.sh": "0c117f711de06e1d2662daa6a2ed25f1ea2b8c67f47a710a2f0357e129e1ec38",
     "offline/requirements-lock.txt": "e2d194528a96b9c0f4fa2068073bd403806fc4be99b9d53e97b4675e632be526",
     "offline/requirements.in": "94c37cd45fefcc6a6b4640b489773ffaee824a8acd58caaaac1c78843d8728b2"
   }
