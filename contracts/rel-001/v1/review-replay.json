@@ -1,0 +1,199 @@
+{
+  "schema_version": 1,
+  "adapter": "rel001-test-replay",
+  "note": "Test-only synthetic pull request history. A replay verifies behavior only and cannot authorize a real artifact.",
+  "repository": "SpillwaveSolutions/onkc-enrollment-fixture",
+  "pull_requests": [
+    {
+      "number": 101,
+      "author": "author-01",
+      "heads": [
+        "2611ff21dd8a4cba0a0652a33f00339407740f60"
+      ],
+      "current_head": "2611ff21dd8a4cba0a0652a33f00339407740f60",
+      "digest_by_head": {
+        "2611ff21dd8a4cba0a0652a33f00339407740f60": "7302e32608c3ab51e3826e66d69e66643b59d69079588dd24c5c26ea91429e7e"
+      }
+    },
+    {
+      "number": 102,
+      "author": "author-01",
+      "heads": [
+        "060ecf7d683c63c210ba296d7a240e3d628783e9"
+      ],
+      "current_head": "060ecf7d683c63c210ba296d7a240e3d628783e9",
+      "digest_by_head": {
+        "060ecf7d683c63c210ba296d7a240e3d628783e9": "1a7a1bd67594d6258c851ac0917ffa139d02b114f5647759586052b50e1cbcff"
+      }
+    },
+    {
+      "number": 103,
+      "author": "author-01",
+      "heads": [
+        "eab9712442af8431a6ffd053ee9f4ec1a042608b"
+      ],
+      "current_head": "eab9712442af8431a6ffd053ee9f4ec1a042608b",
+      "digest_by_head": {
+        "eab9712442af8431a6ffd053ee9f4ec1a042608b": "1a7a1bd67594d6258c851ac0917ffa139d02b114f5647759586052b50e1cbcff"
+      }
+    },
+    {
+      "number": 104,
+      "author": "author-01",
+      "heads": [
+        "506436c3eb223bb3673bd519a5a2757bc1bc490e",
+        "c1e123ea5cb5c9956af26bcc7ef2b97dedee52da"
+      ],
+      "current_head": "c1e123ea5cb5c9956af26bcc7ef2b97dedee52da",
+      "digest_by_head": {
+        "506436c3eb223bb3673bd519a5a2757bc1bc490e": "1a7a1bd67594d6258c851ac0917ffa139d02b114f5647759586052b50e1cbcff",
+        "c1e123ea5cb5c9956af26bcc7ef2b97dedee52da": "1a7a1bd67594d6258c851ac0917ffa139d02b114f5647759586052b50e1cbcff"
+      }
+    },
+    {
+      "number": 105,
+      "author": "author-01",
+      "heads": [
+        "7a966ead273d9f0aab6d000801ae3819b0405c09"
+      ],
+      "current_head": "7a966ead273d9f0aab6d000801ae3819b0405c09",
+      "digest_by_head": {
+        "7a966ead273d9f0aab6d000801ae3819b0405c09": "1a7a1bd67594d6258c851ac0917ffa139d02b114f5647759586052b50e1cbcff"
+      }
+    },
+    {
+      "number": 201,
+      "author": "author-01",
+      "heads": [
+        "f2b97ca84abcf879bd8bb6d19ca525dd638ddd93"
+      ],
+      "current_head": "f2b97ca84abcf879bd8bb6d19ca525dd638ddd93",
+      "digest_by_head": {
+        "f2b97ca84abcf879bd8bb6d19ca525dd638ddd93": "6a570502cebf93e394f011339c05fa1e626cfbd5421e83e50a2007881fcce656"
+      }
+    }
+  ],
+  "events": [
+    {
+      "event_id": "ev-guest-approves-a",
+      "repository": "SpillwaveSolutions/onkc-enrollment-fixture",
+      "pr": 101,
+      "reviewed_head": "2611ff21dd8a4cba0a0652a33f00339407740f60",
+      "snapshot_digest": "7302e32608c3ab51e3826e66d69e66643b59d69079588dd24c5c26ea91429e7e",
+      "principal": "guest-01",
+      "review_id": 900001,
+      "decision": "APPROVED",
+      "state": "active"
+    },
+    {
+      "event_id": "ev-bot-approves-a",
+      "repository": "SpillwaveSolutions/onkc-enrollment-fixture",
+      "pr": 101,
+      "reviewed_head": "2611ff21dd8a4cba0a0652a33f00339407740f60",
+      "snapshot_digest": "7302e32608c3ab51e3826e66d69e66643b59d69079588dd24c5c26ea91429e7e",
+      "principal": "bot-01",
+      "review_id": 900002,
+      "decision": "APPROVED",
+      "state": "active"
+    },
+    {
+      "event_id": "ev-author-approves-a",
+      "repository": "SpillwaveSolutions/onkc-enrollment-fixture",
+      "pr": 101,
+      "reviewed_head": "2611ff21dd8a4cba0a0652a33f00339407740f60",
+      "snapshot_digest": "7302e32608c3ab51e3826e66d69e66643b59d69079588dd24c5c26ea91429e7e",
+      "principal": "author-01",
+      "review_id": 900003,
+      "decision": "APPROVED",
+      "state": "active"
+    },
+    {
+      "event_id": "ev-steward-approves-a",
+      "repository": "SpillwaveSolutions/onkc-enrollment-fixture",
+      "pr": 101,
+      "reviewed_head": "2611ff21dd8a4cba0a0652a33f00339407740f60",
+      "snapshot_digest": "7302e32608c3ab51e3826e66d69e66643b59d69079588dd24c5c26ea91429e7e",
+      "principal": "steward-01",
+      "review_id": 900004,
+      "decision": "APPROVED",
+      "state": "active"
+    },
+    {
+      "event_id": "ev-steward-returns-b",
+      "repository": "SpillwaveSolutions/onkc-enrollment-fixture",
+      "pr": 102,
+      "reviewed_head": "060ecf7d683c63c210ba296d7a240e3d628783e9",
+      "snapshot_digest": "1a7a1bd67594d6258c851ac0917ffa139d02b114f5647759586052b50e1cbcff",
+      "principal": "steward-01",
+      "review_id": 900005,
+      "decision": "CHANGES_REQUESTED",
+      "state": "active"
+    },
+    {
+      "event_id": "ev-steward-rejects-b",
+      "repository": "SpillwaveSolutions/onkc-enrollment-fixture",
+      "pr": 103,
+      "reviewed_head": "eab9712442af8431a6ffd053ee9f4ec1a042608b",
+      "snapshot_digest": "1a7a1bd67594d6258c851ac0917ffa139d02b114f5647759586052b50e1cbcff",
+      "principal": "steward-01",
+      "review_id": 900006,
+      "decision": "REJECTED",
+      "state": "active"
+    },
+    {
+      "event_id": "ev-steward-stale-b",
+      "repository": "SpillwaveSolutions/onkc-enrollment-fixture",
+      "pr": 104,
+      "reviewed_head": "506436c3eb223bb3673bd519a5a2757bc1bc490e",
+      "snapshot_digest": "1a7a1bd67594d6258c851ac0917ffa139d02b114f5647759586052b50e1cbcff",
+      "principal": "steward-01",
+      "review_id": 900007,
+      "decision": "APPROVED",
+      "state": "active"
+    },
+    {
+      "event_id": "ev-steward-dismissed-b",
+      "repository": "SpillwaveSolutions/onkc-enrollment-fixture",
+      "pr": 105,
+      "reviewed_head": "7a966ead273d9f0aab6d000801ae3819b0405c09",
+      "snapshot_digest": "1a7a1bd67594d6258c851ac0917ffa139d02b114f5647759586052b50e1cbcff",
+      "principal": "steward-01",
+      "review_id": 900008,
+      "decision": "APPROVED",
+      "state": "dismissed"
+    },
+    {
+      "event_id": "ev-steward-wrong-digest",
+      "repository": "SpillwaveSolutions/onkc-enrollment-fixture",
+      "pr": 101,
+      "reviewed_head": "2611ff21dd8a4cba0a0652a33f00339407740f60",
+      "snapshot_digest": "1a7a1bd67594d6258c851ac0917ffa139d02b114f5647759586052b50e1cbcff",
+      "principal": "steward-01",
+      "review_id": 900009,
+      "decision": "APPROVED",
+      "state": "active"
+    },
+    {
+      "event_id": "ev-unknown-approves-b",
+      "repository": "SpillwaveSolutions/onkc-enrollment-fixture",
+      "pr": 102,
+      "reviewed_head": "060ecf7d683c63c210ba296d7a240e3d628783e9",
+      "snapshot_digest": "1a7a1bd67594d6258c851ac0917ffa139d02b114f5647759586052b50e1cbcff",
+      "principal": "stranger-09",
+      "review_id": 900010,
+      "decision": "APPROVED",
+      "state": "active"
+    },
+    {
+      "event_id": "ev-steward-approves-holdout",
+      "repository": "SpillwaveSolutions/onkc-enrollment-fixture",
+      "pr": 201,
+      "reviewed_head": "f2b97ca84abcf879bd8bb6d19ca525dd638ddd93",
+      "snapshot_digest": "6a570502cebf93e394f011339c05fa1e626cfbd5421e83e50a2007881fcce656",
+      "principal": "steward-01",
+      "review_id": 900011,
+      "decision": "APPROVED",
+      "state": "active"
+    }
+  ]
+}

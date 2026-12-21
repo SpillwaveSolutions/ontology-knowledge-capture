@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "scope_id": "rel001-v1-data-engineer-01",
+  "actor": "data-engineer-01",
+  "fixture_root": "fixtures/enrollment/v1",
+  "note": "Trusted test configuration. Kept outside the submitted pack. Only an exact match on family, source_id, root, relative_path, revision and anchor grants a read.",
+  "grants": [
+    {
+      "family": "pkc",
+      "source_id": "pkc:decision/adr-annual-census-enrollment",
+      "root": "sources",
+      "relative_path": "pkc/decisions/census.md",
+      "revision": "826432128e506d523c675c67a52a0f146ed71a191bf2c21560b44dfee5fa1cec",
+      "anchor": "census-rule"
+    },
+    {
+      "family": "pkc",
+      "source_id": "pkc:decision/adr-annual-census-enrollment",
+      "root": "revisions/b/sources",
+      "relative_path": "pkc/decisions/census.md",
+      "revision": "e90d3ed85e58d5ef58d7f7409b4d9fc56f03f220c9a51f4dce61e53ea9d7ab2f",
+      "anchor": "census-rule"
+    },
+    {
+      "family": "pkc",
+      "source_id": "pkc:decision/adr-advising-outreach-enrollment",
+      "root": "sources",
+      "relative_path": "pkc/decisions/advising.md",
+      "revision": "3b8907d145ca8c58c95b6755b7e869c1614b473c63249acf40e8779b3b43655d",
+      "anchor": "outreach-rule"
+    },
+    {
+      "family": "pkc",
+      "source_id": "pkc:decision/adr-advising-outreach-enrollment",
+      "root": "holdout/sources",
+      "relative_path": "pkc/decisions/advising.md",
+      "revision": "9ad8cecd6d7cfdc4565d3a3ab8bb2bd1728ab6c8627d4ee86fb2b3774550fedb",
+      "anchor": "outreach-rule"
+    },
+    {
+      "family": "dekc",
+      "source_id": "dekc:table/enrollment.registration",
+      "root": "sources",
+      "relative_path": "dekc/tables/registration.md",
+      "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+      "anchor": "registration-grain"
+    },
+    {
+      "family": "dekc",
+      "source_id": "dekc:table/enrollment.registration",
+      "root": "sources",
+      "relative_path": "dekc/tables/registration.md",
+      "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+      "anchor": "registration-rows"
+    },
+    {
+      "family": "dekc",
+      "source_id": "dekc:table/enrollment.registration",
+      "root": "sources",
+      "relative_path": "dekc/tables/registration.md",
+      "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+      "anchor": "registration-status-lifecycle"
+    },
+    {
+      "family": "dekc",
+      "source_id": "dekc:lineage/registration-to-enrollment-roster",
+      "root": "sources",
+      "relative_path": "dekc/lineage/roster.md",
+      "revision": "66544818b5ea9e77e64e85dc998fcc50a0fb6f8d4bc0588c40bcff72b41897fe",
+      "anchor": "roster-path"
+    }
+  ]
+}

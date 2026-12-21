@@ -1,0 +1,43 @@
+{
+  "roster": "registration-rows",
+  "census": {
+    "rule": "01MAAYBR09W7D973DH25R87091",
+    "members": [
+      "S001"
+    ]
+  },
+  "advising": {
+    "rule": "01MAAYBR0A6RV9QHY3BS7TV00X",
+    "members": [
+      "S001",
+      "S002"
+    ]
+  },
+  "mutations": [
+    {
+      "id": "drop-on-leave-status",
+      "change": "remove allowedStatus on-leave from ADVISING in every file",
+      "expect": "fail:status-set"
+    },
+    {
+      "id": "drop-distinct-grain",
+      "change": "remove distinctBy from CENSUS in every file",
+      "expect": "fail:grain"
+    },
+    {
+      "id": "count-registrations",
+      "change": "evaluate CENSUS by registration_id instead of student_id",
+      "expect": "fail:grain"
+    },
+    {
+      "id": "drop-approval",
+      "change": "remove approvalStatus and approvedDigest everywhere",
+      "expect": "refuse:approval"
+    },
+    {
+      "id": "drop-purpose",
+      "change": "remove purpose from ADVISING in every file",
+      "expect": "refuse:purpose"
+    }
+  ]
+}

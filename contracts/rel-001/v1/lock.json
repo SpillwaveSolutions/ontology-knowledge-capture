@@ -1,0 +1,180 @@
+{
+  "schema_version": 1,
+  "contract": "rel-001/v1",
+  "fixture_id": "enrollment-v1",
+  "prd": "PRD 0.3.0 (docs/prd)",
+  "namespace": {
+    "literal": "https://onkc.invalid/pilot/",
+    "status": "placeholder",
+    "decision": "Q-011 open: Rick chooses the literal Spillwave base",
+    "dereference": false
+  },
+  "symbols": {
+    "ONTOLOGY": "01MAAYBR00Y8MEQB3W2P092EDY",
+    "STUDENT_CLASS": "01MAAYBR01M1A69Q7NJD6HZAHA",
+    "STUDENT_CONCEPT": "01MAAYBR02HMNZGN9EW5M083M0",
+    "REGISTRATION_CLASS": "01MAAYBR03NSAYFEXTJVJW04A7",
+    "REGISTRATION_CONCEPT": "01MAAYBR04S0NEM1SN9XJ8A84S",
+    "REGISTERS_FOR": "01MAAYBR05VRZAZYPB7TBFZC3E",
+    "STUDENT_ID": "01MAAYBR060MHTW2FMS1MRDKNB",
+    "STATUS": "01MAAYBR071QVVJ0SXFN7DFFX1",
+    "EFFECTIVE_DATE": "01MAAYBR08GQ9TN6APMAQVDGH2",
+    "CENSUS": "01MAAYBR09W7D973DH25R87091",
+    "ADVISING": "01MAAYBR0A6RV9QHY3BS7TV00X",
+    "EX_S001": "01MAAYBR0B139VXJ6QHJN3T8ZE",
+    "EX_R001": "01MAAYBR0CG9SV4A4T932V473B"
+  },
+  "digests": {
+    "a": "7302e32608c3ab51e3826e66d69e66643b59d69079588dd24c5c26ea91429e7e",
+    "b": "1a7a1bd67594d6258c851ac0917ffa139d02b114f5647759586052b50e1cbcff",
+    "holdout": "6a570502cebf93e394f011339c05fa1e626cfbd5421e83e50a2007881fcce656"
+  },
+  "digest_rule": "SHA-256 of RFC 8785 canonical JSON of the snapshot manifest (see expected/snapshot-*.json)",
+  "claim_id_rule": "clm_ + first 24 hex of SHA-256(JCS([subject, predicate, object, pin]))",
+  "conflict_group_rule": "cg_ + first 16 hex of SHA-256(JCS([subject, predicate]))",
+  "single_valued_predicates": [
+    "allowedStatus",
+    "appliesTo",
+    "conceptOf",
+    "datatype",
+    "definition",
+    "distinctBy",
+    "domain",
+    "field",
+    "instanceOf",
+    "label",
+    "maxCount",
+    "minCount",
+    "purpose",
+    "range",
+    "statusBy",
+    "validFrom",
+    "validTo"
+  ],
+  "denied": {
+    "entry_id": "restricted-policy",
+    "marker_sha256": "a3e6d56f0190eac028eb47848a2e7ceaf788c503d8823b817ae6b2ace32f715f"
+  },
+  "roster_sha256": {
+    "expected": "e39dc2098d68d6b18c900b3da39f61f90db342a62d75beacbcca0d6e99455fea",
+    "observed": "8ab742c5cb02f88e59efe062376058bc062c4c7f81c953b4d67a3f054de87e7b",
+    "control": "eb8d9982b60bb0e1ce8857519bec8e4982b0b7dfb77f145299ede812b0c66d22"
+  },
+  "tools": {
+    "python": {
+      "version": ">=3.11,<3.14",
+      "role": "runtime"
+    },
+    "pip_lock": "offline/requirements-lock.txt",
+    "parsers": [
+      {
+        "name": "rdflib",
+        "version": "7.6.0",
+        "role": "RDF parser 1"
+      },
+      {
+        "name": "pyoxigraph",
+        "version": "0.5.14",
+        "role": "RDF parser 2 (Oxigraph)"
+      }
+    ],
+    "canonicalizer": {
+      "name": "rel001-nquads",
+      "spec": "RDFC-1.0 on blank-node-free graphs",
+      "note": "Profile rel001-export-v1 forbids blank nodes, so RDFC-1.0 reduces to sorted canonical N-Quads. A blank node in any export is a named failure."
+    },
+    "shacl_validator": {
+      "name": "pyshacl",
+      "version": "0.40.2"
+    },
+    "mermaid_renderer": {
+      "name": "@mermaid-js/mermaid-cli",
+      "version": "12.2.0",
+      "integrity": "sha512-oPfUxf4ly4MEf2wIgJh7DvtCz5mQFn9KFqCOZv5k2Vo7AtCAXO3NULy3W3UpNHDrP05Lbld7Gn6XeUgUWVpA2g=="
+    },
+    "owl_editor": {
+      "name": "Protege",
+      "version": "5.6.x",
+      "status": "open",
+      "note": "Exact 5.6 patch and archive SHA-256 to be recorded by the operator who witnesses the offline open (ticket C/D)."
+    },
+    "hosts": {
+      "claude-code": {
+        "build": null,
+        "status": "open"
+      },
+      "codex": {
+        "build": null,
+        "status": "open"
+      },
+      "grok-build": {
+        "build": null,
+        "status": "open"
+      }
+    }
+  },
+  "runtime_inputs": [
+    "fixtures/enrollment/v1/manifest.json",
+    "fixtures/enrollment/v1/sources/",
+    "fixtures/enrollment/v1/review/",
+    "fixtures/enrollment/v1/revisions/",
+    "fixtures/enrollment/v1/holdout/manifest.json",
+    "fixtures/enrollment/v1/holdout/sources/",
+    "fixtures/enrollment/v1/holdout/review/",
+    "contracts/rel-001/v1/evidence-scope.json",
+    "contracts/rel-001/v1/steward-roster.json",
+    "contracts/rel-001/v1/review-replay.json",
+    "contracts/rel-001/v1/profiles.json"
+  ],
+  "oracle_only": [
+    "fixtures/enrollment/v1/expected/",
+    "contracts/rel-001/v1/oracle/"
+  ],
+  "inventory": {
+    "fixtures/enrollment/v1/expected/constructs.json": "3dd4e4545bd7b4ae6441a6aaa5f77cf5871bc230bd7841f6943a2986edf9fda6",
+    "fixtures/enrollment/v1/expected/fidelity.json": "b3f07a861482720ace57aa56b0bd12d5b108e4e970b374619ff1ff7f11003c0f",
+    "fixtures/enrollment/v1/expected/graphs/declarations.nq": "fa0c5ea55371f4cdb50c13c85f8f2eb649b022b992c0f3cee7b3565e43946317",
+    "fixtures/enrollment/v1/expected/graphs/ontology.nq": "16b19e1d2b555550aa343e8dd56bb248bc1a71e2ec107cad577782fdbe86b11c",
+    "fixtures/enrollment/v1/expected/graphs/shapes.nq": "9a3cce339ccee7826e5ae4b38716e5b729feb04edafcf9efea46c4fb89bace58",
+    "fixtures/enrollment/v1/expected/ingest-a.json": "b0dada97d38c81e583ef31b1648518679bb610df240a1864ebe77ae0a7c1c10f",
+    "fixtures/enrollment/v1/expected/ingest-b.json": "b37d7b3a5336c7fc6220f89260c2c5c3515215466e64cb2c60e3d29922e4eec1",
+    "fixtures/enrollment/v1/expected/ingest-holdout.json": "54c382f71d3e7ebfed5dba7ab2923d3dc0bbf1d4b79ebf765050e220dc2d7a60",
+    "fixtures/enrollment/v1/expected/jcs-vectors.json": "e0231e453c5725f0293640433aec567cec335aaf3a747cdba308328989708f90",
+    "fixtures/enrollment/v1/expected/resolve.json": "e65813efb7cc5c751723150532f510882d8401559724a69e01dbc74894d94973",
+    "fixtures/enrollment/v1/expected/review.json": "1b58911ef406bc4e276deca022bf2d8975455cdfde09a6005353cd9d73a0b9bc",
+    "fixtures/enrollment/v1/expected/roster.json": "77480b63536e79c1913006841605fc21708fd83b28378e0eb286c0bb9d3b145d",
+    "fixtures/enrollment/v1/expected/snapshot-a.json": "b6b20a94dcdb98685c22958492d4cd53a05d9b674434e6314b28c8fc93dfee43",
+    "fixtures/enrollment/v1/expected/snapshot-b.json": "377ada4d2f0406f01d99ac46e8091952b60e847f0385870440854d1db86250d9",
+    "fixtures/enrollment/v1/expected/snapshot-holdout.json": "f168c785981f6462049a23cb3f1eabbeffb340d658405166b539d0dbc129f1dd",
+    "fixtures/enrollment/v1/expected/views.json": "46e8870b9846ce8b6b31eb0269651409443efa3becab91ddbfe4b702f18849f4",
+    "fixtures/enrollment/v1/holdout/manifest.json": "d322419231fac0d873e3f457f28887371df1c7b19e68e760376fdda39bfb0441",
+    "fixtures/enrollment/v1/holdout/review/dispositions.json": "57041737e9abeeb22250cb47df5acdcded8dc7f36b6e5440c985c7cc0d46c792",
+    "fixtures/enrollment/v1/holdout/review/ontology.md": "c1100cdb8414a8e23cd2d9afbb899f27712a29614a085aa60caa4ff1612a8a30",
+    "fixtures/enrollment/v1/holdout/sources/pkc/decisions/advising.md": "9ad8cecd6d7cfdc4565d3a3ab8bb2bd1728ab6c8627d4ee86fb2b3774550fedb",
+    "fixtures/enrollment/v1/manifest.json": "34cf6fd4b81792242c135cb3f38d64c51ac37779e9adfa0f9960cd67a4497775",
+    "fixtures/enrollment/v1/review/dispositions.json": "cdf56e49c181b034fd9b586202467f8da582cfb24d70287a6db166dc8edf0afe",
+    "fixtures/enrollment/v1/review/ontology.md": "c675a3494098e7fd16dac8db67f4f9676d02c0dbf0db0479551bc4b8056d2888",
+    "fixtures/enrollment/v1/revisions/b/manifest.json": "254fd739735fb545c079d7e2d25eeae32331b564af231919e92a08aaac76ff62",
+    "fixtures/enrollment/v1/revisions/b/review/dispositions.json": "ca159a41be9a50ca6891f8cdf59c5465a957d190e3b3d9f240d2dcdb6539c41c",
+    "fixtures/enrollment/v1/revisions/b/review/ontology.md": "c675a3494098e7fd16dac8db67f4f9676d02c0dbf0db0479551bc4b8056d2888",
+    "fixtures/enrollment/v1/revisions/b/sources/pkc/decisions/census.md": "e90d3ed85e58d5ef58d7f7409b4d9fc56f03f220c9a51f4dce61e53ea9d7ab2f",
+    "fixtures/enrollment/v1/sources/dekc/lineage/roster.md": "66544818b5ea9e77e64e85dc998fcc50a0fb6f8d4bc0588c40bcff72b41897fe",
+    "fixtures/enrollment/v1/sources/dekc/tables/registration.md": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+    "fixtures/enrollment/v1/sources/pkc/decisions/advising.md": "3b8907d145ca8c58c95b6755b7e869c1614b473c63249acf40e8779b3b43655d",
+    "fixtures/enrollment/v1/sources/pkc/decisions/census.md": "826432128e506d523c675c67a52a0f146ed71a191bf2c21560b44dfee5fa1cec",
+    "fixtures/enrollment/v1/sources/pkc/decisions/restricted.md": "976d28c1af1302c8e4e7302d9418b898f54491cc86773d2f219fad25e6dbba52",
+    "contracts/rel-001/v1/README.md": "fb636ae83997e13109963e2d9baacbd1bb23f2662e820f94e6cc4883be08459e",
+    "contracts/rel-001/v1/evidence-scope.json": "eedf7f8f4d4103a77a849c63c70f066f3234b3eb7ae220fa215ce54cdfde1107",
+    "contracts/rel-001/v1/oracle/build_contract.py": "bb65ffedbf1e538a27c5187e93cfb28a7feaa74012897434c3b96ff5bcc75078",
+    "contracts/rel-001/v1/oracle/jcs.py": "793ee7821946aa8ef0c275a44210fc941ff108e0ce704ef0f70c30e05238bec4",
+    "contracts/rel-001/v1/profiles.json": "586b9f3b95dbb283ee9674ef331dabe3296332afd7eac141872308d5f64c3af4",
+    "contracts/rel-001/v1/review-replay.json": "3bc25758baed8f6f5f3f305ec963aaad8717aad54e870001f740ab26c52d1aef",
+    "contracts/rel-001/v1/schema.json": "673126a2c43be115e11c4a06b8b175ea9fac79d654d5934375f1931f5db57f73",
+    "contracts/rel-001/v1/steward-roster.json": "7f020ce4ca0b861049f02e69c7e72d7d59dfcddbce7c8ba8afbbe7b83c0a7aaa",
+    "offline/README.md": "9a7bb2e5bcb952f71979246e916700240a9cb79348a1bb8213c88453736672a1",
+    "offline/cache-inventory.sha256": "046b4f39ae435edad19d18d769a040f408e2d5cf5dda518336703bda495a37f5",
+    "offline/make-cache.sh": "e4639c5b7d0bf05bf7dda8ebc9c551dbb7f6ea1d06fd93ac197dd55898eac489",
+    "offline/requirements-lock.txt": "e36a54c1bd0b9389a7b5df449d80dc2af7eb30cf3acb99b95403bd3460c8b830",
+    "offline/requirements.in": "94c37cd45fefcc6a6b4640b489773ffaee824a8acd58caaaac1c78843d8728b2"
+  }
+}

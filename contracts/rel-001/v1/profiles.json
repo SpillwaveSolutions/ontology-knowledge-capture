@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "profiles": [
+    {
+      "id": "rel001-export-v1",
+      "version": 1,
+      "namespace": {
+        "literal": "https://onkc.invalid/pilot/",
+        "status": "placeholder",
+        "decision": "Q-011 open: Rick chooses the literal Spillwave base",
+        "dereference": false
+      },
+      "profile_vocabulary": "https://onkc.invalid/pilot/profile/rel001-export-v1/",
+      "iri_rule": "base + ULID; versionIRI = base + ontology ULID + '/v/' + approved digest; shapes = subject IRI + '/shape' and property shapes + '/shape/' + property ULID",
+      "blank_nodes": "forbidden",
+      "files": {
+        "ontology.ttl": {
+          "standard": "RDF 1.1 Turtle",
+          "vocabularies": [
+            "SKOS",
+            "RDFS",
+            "DCMI Terms"
+          ],
+          "carries": [
+            "identity",
+            "labels",
+            "aliases",
+            "definitions",
+            "approval",
+            "provenance",
+            "scoped rule descriptions",
+            "field mappings"
+          ]
+        },
+        "declarations.ttl": {
+          "standard": "OWL 2 declarations",
+          "allow": [
+            "owl:Ontology",
+            "owl:versionIRI",
+            "owl:Class",
+            "owl:ObjectProperty",
+            "owl:DatatypeProperty",
+            "rdfs:subClassOf",
+            "rdfs:subPropertyOf",
+            "rdfs:label",
+            "rdfs:comment",
+            "rdfs:isDefinedBy",
+            "owl:deprecated"
+          ],
+          "exclude": [
+            "owl:sameAs",
+            "owl:equivalentClass",
+            "rdfs:domain",
+            "rdfs:range",
+            "owl:inverseOf",
+            "owl:Restriction",
+            "owl:imports",
+            "owl:NamedIndividual",
+            "scoped rules"
+          ]
+        },
+        "shapes.ttl": {
+          "standard": "SHACL 1.0 Core",
+          "allow": [
+            "sh:NodeShape",
+            "sh:PropertyShape",
+            "sh:targetClass",
+            "sh:property",
+            "sh:path",
+            "sh:datatype",
+            "sh:class",
+            "sh:minCount",
+            "sh:maxCount",
+            "sh:pattern"
+          ],
+          "scoped_rules": "untargeted NodeShape with purpose and dates; the caller preselects by purpose/date and supplies focus nodes"
+        }
+      },
+      "material": [
+        "purpose",
+        "period",
+        "identity",
+        "approval",
+        "provenance",
+        "allowedStatus",
+        "distinctBy"
+      ],
+      "refuse_on_material_loss": true
+    }
+  ]
+}

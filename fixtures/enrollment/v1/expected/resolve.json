@@ -1,0 +1,209 @@
+{
+  "rows_source": {
+    "entry_id": "registration-rows",
+    "rows": [
+      [
+        "R001",
+        "S001",
+        "registered",
+        "2026-10-01"
+      ],
+      [
+        "R002",
+        "S001",
+        "registered",
+        "2026-10-01"
+      ],
+      [
+        "R003",
+        "S002",
+        "on-leave",
+        "2026-10-01"
+      ],
+      [
+        "R004",
+        "S003",
+        "withdrawn",
+        "2026-10-01"
+      ]
+    ]
+  },
+  "cases": [
+    {
+      "case": "E03-unreviewed",
+      "revision": "candidate",
+      "query": {
+        "term": "enrolled",
+        "purpose": "advising-outreach",
+        "as_of": "2026-10-01"
+      },
+      "result": "no_match",
+      "reason": "snapshot-not-approved"
+    },
+    {
+      "case": "E06-census",
+      "revision": "a",
+      "query": {
+        "term": "enrolled",
+        "purpose": "annual-census",
+        "as_of": "2026-10-01"
+      },
+      "result": "resolved",
+      "rule": "01MAAYBR09W7D973DH25R87091",
+      "members": [
+        "S001"
+      ]
+    },
+    {
+      "case": "E06-advising",
+      "revision": "a",
+      "query": {
+        "term": "enrolled",
+        "purpose": "advising-outreach",
+        "as_of": "2026-10-01"
+      },
+      "result": "resolved",
+      "rule": "01MAAYBR0A6RV9QHY3BS7TV00X",
+      "members": [
+        "S001",
+        "S002"
+      ]
+    },
+    {
+      "case": "E07-missing-purpose",
+      "revision": "a",
+      "query": {
+        "term": "enrolled",
+        "purpose": null,
+        "as_of": "2026-10-01"
+      },
+      "result": "clarify",
+      "reason": "missing-purpose",
+      "options": [
+        "advising-outreach",
+        "annual-census"
+      ]
+    },
+    {
+      "case": "E07-missing-date",
+      "revision": "a",
+      "query": {
+        "term": "enrolled",
+        "purpose": "annual-census",
+        "as_of": null
+      },
+      "result": "clarify",
+      "reason": "missing-as-of"
+    },
+    {
+      "case": "E07-unsupported-purpose",
+      "revision": "a",
+      "query": {
+        "term": "enrolled",
+        "purpose": "graduation-audit",
+        "as_of": "2026-10-01"
+      },
+      "result": "no_match",
+      "reason": "unsupported-purpose"
+    },
+    {
+      "case": "E07-advising-expired",
+      "revision": "a",
+      "query": {
+        "term": "enrolled",
+        "purpose": "advising-outreach",
+        "as_of": "2027-01-01"
+      },
+      "result": "no_match",
+      "reason": "no-rule-in-effect"
+    },
+    {
+      "case": "E07-advising-start",
+      "revision": "a",
+      "query": {
+        "term": "enrolled",
+        "purpose": "advising-outreach",
+        "as_of": "2026-09-01"
+      },
+      "result": "resolved",
+      "rule": "01MAAYBR0A6RV9QHY3BS7TV00X"
+    },
+    {
+      "case": "E07-advising-end",
+      "revision": "a",
+      "query": {
+        "term": "enrolled",
+        "purpose": "advising-outreach",
+        "as_of": "2026-12-31"
+      },
+      "result": "resolved",
+      "rule": "01MAAYBR0A6RV9QHY3BS7TV00X"
+    },
+    {
+      "case": "E07-census-day-after",
+      "revision": "a",
+      "query": {
+        "term": "enrolled",
+        "purpose": "annual-census",
+        "as_of": "2026-10-02"
+      },
+      "result": "no_match",
+      "reason": "no-rule-in-effect"
+    },
+    {
+      "case": "E07-unknown-term",
+      "revision": "a",
+      "query": {
+        "term": "matriculated",
+        "purpose": "annual-census",
+        "as_of": "2026-10-01"
+      },
+      "result": "no_match",
+      "reason": "unknown-term"
+    },
+    {
+      "case": "E09-a-2026-12-16",
+      "revision": "a",
+      "query": {
+        "term": "enrolled",
+        "purpose": "advising-outreach",
+        "as_of": "2026-12-16"
+      },
+      "result": "resolved",
+      "rule": "01MAAYBR0A6RV9QHY3BS7TV00X"
+    },
+    {
+      "case": "E09-holdout-2026-12-15",
+      "revision": "holdout",
+      "query": {
+        "term": "enrolled",
+        "purpose": "advising-outreach",
+        "as_of": "2026-12-15"
+      },
+      "result": "resolved",
+      "rule": "01MAAYBR0A6RV9QHY3BS7TV00X"
+    },
+    {
+      "case": "E09-holdout-2026-12-16",
+      "revision": "holdout",
+      "query": {
+        "term": "enrolled",
+        "purpose": "advising-outreach",
+        "as_of": "2026-12-16"
+      },
+      "result": "no_match",
+      "reason": "no-rule-in-effect"
+    },
+    {
+      "case": "E05a-b-requested",
+      "revision": "b",
+      "query": {
+        "term": "enrolled",
+        "purpose": "annual-census",
+        "as_of": "2026-10-01"
+      },
+      "result": "no_match",
+      "reason": "snapshot-not-approved"
+    }
+  ]
+}

@@ -1,0 +1,1320 @@
+{
+  "revision": "a",
+  "claim_ids": [
+    "clm_01fa22fb0b4c5d4dca484c3b",
+    "clm_04699682b468fd6a1b5edb94",
+    "clm_04baf7825becc94c99856aa6",
+    "clm_04fd5555e2fa5bfb0a7d8a1b",
+    "clm_0c77a54d4ca0f180ec761f84",
+    "clm_0e05ab59b5349c7753a14d62",
+    "clm_16ef58c746bfbb866c241ea2",
+    "clm_17daa546dab26c1b5339e8bc",
+    "clm_1924a7b1ee0d9178af1beddb",
+    "clm_1a30e7a1544f8bcac1049afb",
+    "clm_1e1819c53089f073044d43b1",
+    "clm_248010f2145ac7f5d56a9078",
+    "clm_2662b2307a09a1b4979c8ef4",
+    "clm_2ee775ef94243371c547181a",
+    "clm_30b20e0ef4b0f5ae25ccacd7",
+    "clm_3b49bef5fae5a38234193793",
+    "clm_47a2e1d05673d7c0a62c739e",
+    "clm_5120a3be3083d2b6ee0de789",
+    "clm_5268a39992e69e53dc0d0760",
+    "clm_5541e9a8304be3c7f96dcd75",
+    "clm_5adb4fa9515247d1fbec32ff",
+    "clm_5d05b19d6b968075a12d65a4",
+    "clm_5e782d8ecedc134e0d7b63d1",
+    "clm_5f5ba7307bca7468fc022472",
+    "clm_6219d0f33d00ac3fd87ea7a9",
+    "clm_654a4d8a4c01708118c7f93a",
+    "clm_723da4eaba6d153d80d46682",
+    "clm_77e30a130701001fbe533b00",
+    "clm_7f859f2aabb0a1fc1b887f74",
+    "clm_8894f483afd9e87b99567952",
+    "clm_893243c0df171fce76332b4f",
+    "clm_8cf73bc21f73264f0f11d742",
+    "clm_907a730bf01b17fd74d400f6",
+    "clm_924645c34bd1c473aa41cff7",
+    "clm_992708fcc2e9cb4d5dc98c78",
+    "clm_9ae3a789c4ba9a4420a8970b",
+    "clm_a3dbcce98fc550ae2284497a",
+    "clm_a966626e84381f8c847a2de3",
+    "clm_af25beb337b7f1e1efc114e5",
+    "clm_b3f810817260ed2108f98b8b",
+    "clm_babe1c9090e196c442e06e57",
+    "clm_c0aee26bacf4a3f8f633bd47",
+    "clm_c8ce438fe59ff08ba47ec807",
+    "clm_c90e2a44707726744301761e",
+    "clm_cb30fa34a83f1ae6287bc65b",
+    "clm_d7ada399f09a1ec4c293f948",
+    "clm_df69ba7c4c51862c7aa206b3",
+    "clm_df6ee0447bc939b4ad2efe1e",
+    "clm_e2dcf212b26bd6735fb97e65",
+    "clm_e40d33272e2d54bcdfa831ea",
+    "clm_e52f1d4580524114a7db9d9e",
+    "clm_e642e279ceab2206e17db1a8",
+    "clm_ee6bbe277594b7ab38bcac35",
+    "clm_ef6fdf695fc17f28d877a636",
+    "clm_f2262e18edad27477d522c07",
+    "clm_f4e202435b1ba5176cc66721",
+    "clm_f8f9698d6db7561bc77b0f13",
+    "clm_fa0fb024a4cd7d370e5f7b98",
+    "clm_fff96983bf8f4ba0e97f0e4b"
+  ],
+  "claims": [
+    {
+      "id": "clm_01fa22fb0b4c5d4dca484c3b",
+      "subject": "01MAAYBR05VRZAZYPB7TBFZC3E",
+      "predicate": "domain",
+      "object": {
+        "id": "01MAAYBR01M1A69Q7NJD6HZAHA"
+      },
+      "basis": "inferred",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "dekc",
+        "source_id": "dekc:table/enrollment.registration",
+        "relative_path": "dekc/tables/registration.md",
+        "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+        "anchor": "registration-grain"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_04699682b468fd6a1b5edb94",
+      "subject": "01MAAYBR04S0NEM1SN9XJ8A84S",
+      "predicate": "conceptOf",
+      "object": {
+        "id": "01MAAYBR03NSAYFEXTJVJW04A7"
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "dekc",
+        "source_id": "dekc:table/enrollment.registration",
+        "relative_path": "dekc/tables/registration.md",
+        "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+        "anchor": "registration-grain"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_04baf7825becc94c99856aa6",
+      "subject": "01MAAYBR09W7D973DH25R87091",
+      "predicate": "validTo",
+      "object": {
+        "value": "2026-10-01"
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "pkc",
+        "source_id": "pkc:decision/adr-annual-census-enrollment",
+        "relative_path": "pkc/decisions/census.md",
+        "revision": "826432128e506d523c675c67a52a0f146ed71a191bf2c21560b44dfee5fa1cec",
+        "anchor": "census-rule"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_04fd5555e2fa5bfb0a7d8a1b",
+      "subject": "01MAAYBR02HMNZGN9EW5M083M0",
+      "predicate": "label",
+      "object": {
+        "value": "Student"
+      },
+      "basis": "inferred",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "dekc",
+        "source_id": "dekc:table/enrollment.registration",
+        "relative_path": "dekc/tables/registration.md",
+        "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+        "anchor": "registration-grain"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_0c77a54d4ca0f180ec761f84",
+      "subject": "01MAAYBR09W7D973DH25R87091",
+      "predicate": "validFrom",
+      "object": {
+        "value": "2026-10-01"
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "pkc",
+        "source_id": "pkc:decision/adr-annual-census-enrollment",
+        "relative_path": "pkc/decisions/census.md",
+        "revision": "826432128e506d523c675c67a52a0f146ed71a191bf2c21560b44dfee5fa1cec",
+        "anchor": "census-rule"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_0e05ab59b5349c7753a14d62",
+      "subject": "01MAAYBR08GQ9TN6APMAQVDGH2",
+      "predicate": "domain",
+      "object": {
+        "id": "01MAAYBR03NSAYFEXTJVJW04A7"
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "dekc",
+        "source_id": "dekc:table/enrollment.registration",
+        "relative_path": "dekc/tables/registration.md",
+        "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+        "anchor": "registration-grain"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_16ef58c746bfbb866c241ea2",
+      "subject": "01MAAYBR0CG9SV4A4T932V473B",
+      "predicate": "instanceOf",
+      "object": {
+        "id": "01MAAYBR03NSAYFEXTJVJW04A7"
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "dekc",
+        "source_id": "dekc:table/enrollment.registration",
+        "relative_path": "dekc/tables/registration.md",
+        "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+        "anchor": "registration-rows"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_17daa546dab26c1b5339e8bc",
+      "subject": "01MAAYBR071QVVJ0SXFN7DFFX1",
+      "predicate": "datatype",
+      "object": {
+        "value": "xsd:string"
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "dekc",
+        "source_id": "dekc:table/enrollment.registration",
+        "relative_path": "dekc/tables/registration.md",
+        "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+        "anchor": "registration-grain"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_1924a7b1ee0d9178af1beddb",
+      "subject": "01MAAYBR060MHTW2FMS1MRDKNB",
+      "predicate": "domain",
+      "object": {
+        "id": "01MAAYBR03NSAYFEXTJVJW04A7"
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "dekc",
+        "source_id": "dekc:table/enrollment.registration",
+        "relative_path": "dekc/tables/registration.md",
+        "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+        "anchor": "registration-grain"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_1a30e7a1544f8bcac1049afb",
+      "subject": "01MAAYBR060MHTW2FMS1MRDKNB",
+      "predicate": "datatype",
+      "object": {
+        "value": "xsd:string"
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "dekc",
+        "source_id": "dekc:table/enrollment.registration",
+        "relative_path": "dekc/tables/registration.md",
+        "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+        "anchor": "registration-grain"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_1e1819c53089f073044d43b1",
+      "subject": "01MAAYBR09W7D973DH25R87091",
+      "predicate": "distinctBy",
+      "object": {
+        "id": "01MAAYBR060MHTW2FMS1MRDKNB"
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "pkc",
+        "source_id": "pkc:decision/adr-annual-census-enrollment",
+        "relative_path": "pkc/decisions/census.md",
+        "revision": "826432128e506d523c675c67a52a0f146ed71a191bf2c21560b44dfee5fa1cec",
+        "anchor": "census-rule"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_248010f2145ac7f5d56a9078",
+      "subject": "01MAAYBR08GQ9TN6APMAQVDGH2",
+      "predicate": "datatype",
+      "object": {
+        "value": "xsd:date"
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "dekc",
+        "source_id": "dekc:table/enrollment.registration",
+        "relative_path": "dekc/tables/registration.md",
+        "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+        "anchor": "registration-grain"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_2662b2307a09a1b4979c8ef4",
+      "subject": "01MAAYBR04S0NEM1SN9XJ8A84S",
+      "predicate": "definition",
+      "object": {
+        "value": "One row per registration of a student, with its status and the day that status takes effect."
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "dekc",
+        "source_id": "dekc:table/enrollment.registration",
+        "relative_path": "dekc/tables/registration.md",
+        "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+        "anchor": "registration-grain"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_2ee775ef94243371c547181a",
+      "subject": "01MAAYBR09W7D973DH25R87091",
+      "predicate": "alias",
+      "object": {
+        "value": "enrolled"
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "pkc",
+        "source_id": "pkc:decision/adr-annual-census-enrollment",
+        "relative_path": "pkc/decisions/census.md",
+        "revision": "826432128e506d523c675c67a52a0f146ed71a191bf2c21560b44dfee5fa1cec",
+        "anchor": "census-rule"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_30b20e0ef4b0f5ae25ccacd7",
+      "subject": "01MAAYBR0CG9SV4A4T932V473B",
+      "predicate": "label",
+      "object": {
+        "value": "Registration R001"
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "dekc",
+        "source_id": "dekc:table/enrollment.registration",
+        "relative_path": "dekc/tables/registration.md",
+        "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+        "anchor": "registration-rows"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_3b49bef5fae5a38234193793",
+      "subject": "01MAAYBR0B139VXJ6QHJN3T8ZE",
+      "predicate": "relatesTo",
+      "object": {
+        "id": "01MAAYBR0CG9SV4A4T932V473B",
+        "via": "01MAAYBR05VRZAZYPB7TBFZC3E"
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "dekc",
+        "source_id": "dekc:table/enrollment.registration",
+        "relative_path": "dekc/tables/registration.md",
+        "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+        "anchor": "registration-rows"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_47a2e1d05673d7c0a62c739e",
+      "subject": "01MAAYBR01M1A69Q7NJD6HZAHA",
+      "predicate": "definition",
+      "object": {
+        "value": "A person identified by a stable student ID."
+      },
+      "basis": "inferred",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "dekc",
+        "source_id": "dekc:table/enrollment.registration",
+        "relative_path": "dekc/tables/registration.md",
+        "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+        "anchor": "registration-grain"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_5120a3be3083d2b6ee0de789",
+      "subject": "01MAAYBR0A6RV9QHY3BS7TV00X",
+      "predicate": "statusBy",
+      "object": {
+        "id": "01MAAYBR071QVVJ0SXFN7DFFX1"
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "pkc",
+        "source_id": "pkc:decision/adr-advising-outreach-enrollment",
+        "relative_path": "pkc/decisions/advising.md",
+        "revision": "3b8907d145ca8c58c95b6755b7e869c1614b473c63249acf40e8779b3b43655d",
+        "anchor": "outreach-rule"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_5268a39992e69e53dc0d0760",
+      "subject": "01MAAYBR03NSAYFEXTJVJW04A7",
+      "predicate": "transition",
+      "object": {
+        "value": {
+          "event": "leave starts",
+          "from": "registered",
+          "to": "on-leave"
+        }
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "dekc",
+        "source_id": "dekc:table/enrollment.registration",
+        "relative_path": "dekc/tables/registration.md",
+        "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+        "anchor": "registration-status-lifecycle"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_5541e9a8304be3c7f96dcd75",
+      "subject": "01MAAYBR0A6RV9QHY3BS7TV00X",
+      "predicate": "allowedStatus",
+      "object": {
+        "value": [
+          "on-leave",
+          "registered"
+        ]
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "pkc",
+        "source_id": "pkc:decision/adr-advising-outreach-enrollment",
+        "relative_path": "pkc/decisions/advising.md",
+        "revision": "3b8907d145ca8c58c95b6755b7e869c1614b473c63249acf40e8779b3b43655d",
+        "anchor": "outreach-rule"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": "cg_0d26339c64ee4f41"
+    },
+    {
+      "id": "clm_5adb4fa9515247d1fbec32ff",
+      "subject": "01MAAYBR0A6RV9QHY3BS7TV00X",
+      "predicate": "validTo",
+      "object": {
+        "value": "2026-12-31"
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "pkc",
+        "source_id": "pkc:decision/adr-advising-outreach-enrollment",
+        "relative_path": "pkc/decisions/advising.md",
+        "revision": "3b8907d145ca8c58c95b6755b7e869c1614b473c63249acf40e8779b3b43655d",
+        "anchor": "outreach-rule"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_5d05b19d6b968075a12d65a4",
+      "subject": "01MAAYBR05VRZAZYPB7TBFZC3E",
+      "predicate": "label",
+      "object": {
+        "value": "registers for"
+      },
+      "basis": "inferred",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "dekc",
+        "source_id": "dekc:table/enrollment.registration",
+        "relative_path": "dekc/tables/registration.md",
+        "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+        "anchor": "registration-grain"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_5e782d8ecedc134e0d7b63d1",
+      "subject": "01MAAYBR08GQ9TN6APMAQVDGH2",
+      "predicate": "maxCount",
+      "object": {
+        "value": 1
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "dekc",
+        "source_id": "dekc:table/enrollment.registration",
+        "relative_path": "dekc/tables/registration.md",
+        "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+        "anchor": "registration-grain"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_5f5ba7307bca7468fc022472",
+      "subject": "01MAAYBR0A6RV9QHY3BS7TV00X",
+      "predicate": "allowedStatus",
+      "object": {
+        "value": [
+          "registered"
+        ]
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "dekc",
+        "source_id": "dekc:lineage/registration-to-enrollment-roster",
+        "relative_path": "dekc/lineage/roster.md",
+        "revision": "66544818b5ea9e77e64e85dc998fcc50a0fb6f8d4bc0588c40bcff72b41897fe",
+        "anchor": "roster-path"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": "cg_0d26339c64ee4f41"
+    },
+    {
+      "id": "clm_6219d0f33d00ac3fd87ea7a9",
+      "subject": "01MAAYBR071QVVJ0SXFN7DFFX1",
+      "predicate": "minCount",
+      "object": {
+        "value": 1
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "dekc",
+        "source_id": "dekc:table/enrollment.registration",
+        "relative_path": "dekc/tables/registration.md",
+        "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+        "anchor": "registration-grain"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_654a4d8a4c01708118c7f93a",
+      "subject": "01MAAYBR0A6RV9QHY3BS7TV00X",
+      "predicate": "label",
+      "object": {
+        "value": "Advising outreach enrollment"
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "pkc",
+        "source_id": "pkc:decision/adr-advising-outreach-enrollment",
+        "relative_path": "pkc/decisions/advising.md",
+        "revision": "3b8907d145ca8c58c95b6755b7e869c1614b473c63249acf40e8779b3b43655d",
+        "anchor": "outreach-rule"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_723da4eaba6d153d80d46682",
+      "subject": "01MAAYBR0A6RV9QHY3BS7TV00X",
+      "predicate": "validFrom",
+      "object": {
+        "value": "2026-09-01"
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "pkc",
+        "source_id": "pkc:decision/adr-advising-outreach-enrollment",
+        "relative_path": "pkc/decisions/advising.md",
+        "revision": "3b8907d145ca8c58c95b6755b7e869c1614b473c63249acf40e8779b3b43655d",
+        "anchor": "outreach-rule"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_77e30a130701001fbe533b00",
+      "subject": "01MAAYBR060MHTW2FMS1MRDKNB",
+      "predicate": "minCount",
+      "object": {
+        "value": 1
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "dekc",
+        "source_id": "dekc:table/enrollment.registration",
+        "relative_path": "dekc/tables/registration.md",
+        "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+        "anchor": "registration-grain"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_7f859f2aabb0a1fc1b887f74",
+      "subject": "01MAAYBR0A6RV9QHY3BS7TV00X",
+      "predicate": "purpose",
+      "object": {
+        "value": "advising-outreach"
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "pkc",
+        "source_id": "pkc:decision/adr-advising-outreach-enrollment",
+        "relative_path": "pkc/decisions/advising.md",
+        "revision": "3b8907d145ca8c58c95b6755b7e869c1614b473c63249acf40e8779b3b43655d",
+        "anchor": "outreach-rule"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_8894f483afd9e87b99567952",
+      "subject": "01MAAYBR060MHTW2FMS1MRDKNB",
+      "predicate": "label",
+      "object": {
+        "value": "student id"
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "dekc",
+        "source_id": "dekc:table/enrollment.registration",
+        "relative_path": "dekc/tables/registration.md",
+        "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+        "anchor": "registration-grain"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_893243c0df171fce76332b4f",
+      "subject": "01MAAYBR02HMNZGN9EW5M083M0",
+      "predicate": "definition",
+      "object": {
+        "value": "A person identified by a stable student ID."
+      },
+      "basis": "inferred",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "dekc",
+        "source_id": "dekc:table/enrollment.registration",
+        "relative_path": "dekc/tables/registration.md",
+        "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+        "anchor": "registration-grain"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_8cf73bc21f73264f0f11d742",
+      "subject": "01MAAYBR05VRZAZYPB7TBFZC3E",
+      "predicate": "range",
+      "object": {
+        "id": "01MAAYBR03NSAYFEXTJVJW04A7"
+      },
+      "basis": "inferred",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "dekc",
+        "source_id": "dekc:table/enrollment.registration",
+        "relative_path": "dekc/tables/registration.md",
+        "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+        "anchor": "registration-grain"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_907a730bf01b17fd74d400f6",
+      "subject": "01MAAYBR060MHTW2FMS1MRDKNB",
+      "predicate": "maxCount",
+      "object": {
+        "value": 1
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "dekc",
+        "source_id": "dekc:table/enrollment.registration",
+        "relative_path": "dekc/tables/registration.md",
+        "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+        "anchor": "registration-grain"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_924645c34bd1c473aa41cff7",
+      "subject": "01MAAYBR071QVVJ0SXFN7DFFX1",
+      "predicate": "field",
+      "object": {
+        "value": "registration.status"
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "dekc",
+        "source_id": "dekc:table/enrollment.registration",
+        "relative_path": "dekc/tables/registration.md",
+        "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+        "anchor": "registration-grain"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_992708fcc2e9cb4d5dc98c78",
+      "subject": "01MAAYBR03NSAYFEXTJVJW04A7",
+      "predicate": "definition",
+      "object": {
+        "value": "One row per registration of a student, with its status and the day that status takes effect."
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "dekc",
+        "source_id": "dekc:table/enrollment.registration",
+        "relative_path": "dekc/tables/registration.md",
+        "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+        "anchor": "registration-grain"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_9ae3a789c4ba9a4420a8970b",
+      "subject": "01MAAYBR0B139VXJ6QHJN3T8ZE",
+      "predicate": "instanceOf",
+      "object": {
+        "id": "01MAAYBR01M1A69Q7NJD6HZAHA"
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "dekc",
+        "source_id": "dekc:table/enrollment.registration",
+        "relative_path": "dekc/tables/registration.md",
+        "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+        "anchor": "registration-rows"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_a3dbcce98fc550ae2284497a",
+      "subject": "01MAAYBR09W7D973DH25R87091",
+      "predicate": "label",
+      "object": {
+        "value": "Annual census enrollment"
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "pkc",
+        "source_id": "pkc:decision/adr-annual-census-enrollment",
+        "relative_path": "pkc/decisions/census.md",
+        "revision": "826432128e506d523c675c67a52a0f146ed71a191bf2c21560b44dfee5fa1cec",
+        "anchor": "census-rule"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_a966626e84381f8c847a2de3",
+      "subject": "01MAAYBR09W7D973DH25R87091",
+      "predicate": "purpose",
+      "object": {
+        "value": "annual-census"
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "pkc",
+        "source_id": "pkc:decision/adr-annual-census-enrollment",
+        "relative_path": "pkc/decisions/census.md",
+        "revision": "826432128e506d523c675c67a52a0f146ed71a191bf2c21560b44dfee5fa1cec",
+        "anchor": "census-rule"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_af25beb337b7f1e1efc114e5",
+      "subject": "01MAAYBR08GQ9TN6APMAQVDGH2",
+      "predicate": "label",
+      "object": {
+        "value": "effective date"
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "dekc",
+        "source_id": "dekc:table/enrollment.registration",
+        "relative_path": "dekc/tables/registration.md",
+        "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+        "anchor": "registration-grain"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_b3f810817260ed2108f98b8b",
+      "subject": "01MAAYBR0A6RV9QHY3BS7TV00X",
+      "predicate": "alias",
+      "object": {
+        "value": "enrolled"
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "dekc",
+        "source_id": "dekc:lineage/registration-to-enrollment-roster",
+        "relative_path": "dekc/lineage/roster.md",
+        "revision": "66544818b5ea9e77e64e85dc998fcc50a0fb6f8d4bc0588c40bcff72b41897fe",
+        "anchor": "roster-path"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_babe1c9090e196c442e06e57",
+      "subject": "01MAAYBR01M1A69Q7NJD6HZAHA",
+      "predicate": "label",
+      "object": {
+        "value": "Student"
+      },
+      "basis": "inferred",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "dekc",
+        "source_id": "dekc:table/enrollment.registration",
+        "relative_path": "dekc/tables/registration.md",
+        "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+        "anchor": "registration-grain"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_c0aee26bacf4a3f8f633bd47",
+      "subject": "01MAAYBR060MHTW2FMS1MRDKNB",
+      "predicate": "field",
+      "object": {
+        "value": "registration.student_id"
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "dekc",
+        "source_id": "dekc:table/enrollment.registration",
+        "relative_path": "dekc/tables/registration.md",
+        "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+        "anchor": "registration-grain"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_c8ce438fe59ff08ba47ec807",
+      "subject": "01MAAYBR071QVVJ0SXFN7DFFX1",
+      "predicate": "maxCount",
+      "object": {
+        "value": 1
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "dekc",
+        "source_id": "dekc:table/enrollment.registration",
+        "relative_path": "dekc/tables/registration.md",
+        "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+        "anchor": "registration-grain"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_c90e2a44707726744301761e",
+      "subject": "01MAAYBR02HMNZGN9EW5M083M0",
+      "predicate": "conceptOf",
+      "object": {
+        "id": "01MAAYBR01M1A69Q7NJD6HZAHA"
+      },
+      "basis": "inferred",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "dekc",
+        "source_id": "dekc:table/enrollment.registration",
+        "relative_path": "dekc/tables/registration.md",
+        "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+        "anchor": "registration-grain"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_cb30fa34a83f1ae6287bc65b",
+      "subject": "01MAAYBR09W7D973DH25R87091",
+      "predicate": "allowedStatus",
+      "object": {
+        "value": [
+          "registered"
+        ]
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "pkc",
+        "source_id": "pkc:decision/adr-annual-census-enrollment",
+        "relative_path": "pkc/decisions/census.md",
+        "revision": "826432128e506d523c675c67a52a0f146ed71a191bf2c21560b44dfee5fa1cec",
+        "anchor": "census-rule"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_d7ada399f09a1ec4c293f948",
+      "subject": "01MAAYBR04S0NEM1SN9XJ8A84S",
+      "predicate": "label",
+      "object": {
+        "value": "Registration"
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "dekc",
+        "source_id": "dekc:table/enrollment.registration",
+        "relative_path": "dekc/tables/registration.md",
+        "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+        "anchor": "registration-grain"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_df69ba7c4c51862c7aa206b3",
+      "subject": "01MAAYBR0A6RV9QHY3BS7TV00X",
+      "predicate": "alias",
+      "object": {
+        "value": "enrolled"
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "pkc",
+        "source_id": "pkc:decision/adr-advising-outreach-enrollment",
+        "relative_path": "pkc/decisions/advising.md",
+        "revision": "3b8907d145ca8c58c95b6755b7e869c1614b473c63249acf40e8779b3b43655d",
+        "anchor": "outreach-rule"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_df6ee0447bc939b4ad2efe1e",
+      "subject": "01MAAYBR09W7D973DH25R87091",
+      "predicate": "definition",
+      "object": {
+        "value": "For the annual census, a student is enrolled when they hold at least one registration with status registered on the census date. Each student counts once, by student ID."
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "pkc",
+        "source_id": "pkc:decision/adr-annual-census-enrollment",
+        "relative_path": "pkc/decisions/census.md",
+        "revision": "826432128e506d523c675c67a52a0f146ed71a191bf2c21560b44dfee5fa1cec",
+        "anchor": "census-rule"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_e2dcf212b26bd6735fb97e65",
+      "subject": "01MAAYBR0A6RV9QHY3BS7TV00X",
+      "predicate": "definition",
+      "object": {
+        "value": "For advising outreach, a student is enrolled when they hold a registration with status registered or on-leave as of the supplied date. Each student counts once, by student ID."
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "pkc",
+        "source_id": "pkc:decision/adr-advising-outreach-enrollment",
+        "relative_path": "pkc/decisions/advising.md",
+        "revision": "3b8907d145ca8c58c95b6755b7e869c1614b473c63249acf40e8779b3b43655d",
+        "anchor": "outreach-rule"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_e40d33272e2d54bcdfa831ea",
+      "subject": "01MAAYBR0B139VXJ6QHJN3T8ZE",
+      "predicate": "label",
+      "object": {
+        "value": "Student S001"
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "dekc",
+        "source_id": "dekc:table/enrollment.registration",
+        "relative_path": "dekc/tables/registration.md",
+        "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+        "anchor": "registration-rows"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_e52f1d4580524114a7db9d9e",
+      "subject": "01MAAYBR09W7D973DH25R87091",
+      "predicate": "appliesTo",
+      "object": {
+        "id": "01MAAYBR03NSAYFEXTJVJW04A7"
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "pkc",
+        "source_id": "pkc:decision/adr-annual-census-enrollment",
+        "relative_path": "pkc/decisions/census.md",
+        "revision": "826432128e506d523c675c67a52a0f146ed71a191bf2c21560b44dfee5fa1cec",
+        "anchor": "census-rule"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_e642e279ceab2206e17db1a8",
+      "subject": "01MAAYBR09W7D973DH25R87091",
+      "predicate": "statusBy",
+      "object": {
+        "id": "01MAAYBR071QVVJ0SXFN7DFFX1"
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "pkc",
+        "source_id": "pkc:decision/adr-annual-census-enrollment",
+        "relative_path": "pkc/decisions/census.md",
+        "revision": "826432128e506d523c675c67a52a0f146ed71a191bf2c21560b44dfee5fa1cec",
+        "anchor": "census-rule"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_ee6bbe277594b7ab38bcac35",
+      "subject": "01MAAYBR0A6RV9QHY3BS7TV00X",
+      "predicate": "distinctBy",
+      "object": {
+        "id": "01MAAYBR060MHTW2FMS1MRDKNB"
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "pkc",
+        "source_id": "pkc:decision/adr-advising-outreach-enrollment",
+        "relative_path": "pkc/decisions/advising.md",
+        "revision": "3b8907d145ca8c58c95b6755b7e869c1614b473c63249acf40e8779b3b43655d",
+        "anchor": "outreach-rule"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_ef6fdf695fc17f28d877a636",
+      "subject": "01MAAYBR071QVVJ0SXFN7DFFX1",
+      "predicate": "domain",
+      "object": {
+        "id": "01MAAYBR03NSAYFEXTJVJW04A7"
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "dekc",
+        "source_id": "dekc:table/enrollment.registration",
+        "relative_path": "dekc/tables/registration.md",
+        "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+        "anchor": "registration-grain"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_f2262e18edad27477d522c07",
+      "subject": "01MAAYBR071QVVJ0SXFN7DFFX1",
+      "predicate": "label",
+      "object": {
+        "value": "status"
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "dekc",
+        "source_id": "dekc:table/enrollment.registration",
+        "relative_path": "dekc/tables/registration.md",
+        "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+        "anchor": "registration-grain"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_f4e202435b1ba5176cc66721",
+      "subject": "01MAAYBR0A6RV9QHY3BS7TV00X",
+      "predicate": "appliesTo",
+      "object": {
+        "id": "01MAAYBR03NSAYFEXTJVJW04A7"
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "pkc",
+        "source_id": "pkc:decision/adr-advising-outreach-enrollment",
+        "relative_path": "pkc/decisions/advising.md",
+        "revision": "3b8907d145ca8c58c95b6755b7e869c1614b473c63249acf40e8779b3b43655d",
+        "anchor": "outreach-rule"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_f8f9698d6db7561bc77b0f13",
+      "subject": "01MAAYBR08GQ9TN6APMAQVDGH2",
+      "predicate": "minCount",
+      "object": {
+        "value": 1
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "dekc",
+        "source_id": "dekc:table/enrollment.registration",
+        "relative_path": "dekc/tables/registration.md",
+        "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+        "anchor": "registration-grain"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_fa0fb024a4cd7d370e5f7b98",
+      "subject": "01MAAYBR03NSAYFEXTJVJW04A7",
+      "predicate": "label",
+      "object": {
+        "value": "Registration"
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "dekc",
+        "source_id": "dekc:table/enrollment.registration",
+        "relative_path": "dekc/tables/registration.md",
+        "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+        "anchor": "registration-grain"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    },
+    {
+      "id": "clm_fff96983bf8f4ba0e97f0e4b",
+      "subject": "01MAAYBR08GQ9TN6APMAQVDGH2",
+      "predicate": "field",
+      "object": {
+        "value": "registration.effective_date"
+      },
+      "basis": "observed",
+      "status": "candidate",
+      "scope": "enrollment-pilot",
+      "pin": {
+        "family": "dekc",
+        "source_id": "dekc:table/enrollment.registration",
+        "relative_path": "dekc/tables/registration.md",
+        "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+        "anchor": "registration-grain"
+      },
+      "drafted_by": "extractor",
+      "conflict_group": null
+    }
+  ],
+  "conflicts": [
+    {
+      "id": "cg_0d26339c64ee4f41",
+      "subject": "01MAAYBR0A6RV9QHY3BS7TV00X",
+      "predicate": "allowedStatus",
+      "claims": [
+        "clm_5541e9a8304be3c7f96dcd75",
+        "clm_5f5ba7307bca7468fc022472"
+      ]
+    }
+  ],
+  "refusals": [
+    {
+      "entry_id": "restricted-policy",
+      "reason": "not-granted",
+      "ref": "ref_b7064702cd25f849"
+    }
+  ],
+  "pins": [
+    {
+      "family": "pkc",
+      "source_id": "pkc:decision/adr-annual-census-enrollment",
+      "relative_path": "pkc/decisions/census.md",
+      "revision": "826432128e506d523c675c67a52a0f146ed71a191bf2c21560b44dfee5fa1cec",
+      "anchor": "census-rule"
+    },
+    {
+      "family": "pkc",
+      "source_id": "pkc:decision/adr-advising-outreach-enrollment",
+      "relative_path": "pkc/decisions/advising.md",
+      "revision": "3b8907d145ca8c58c95b6755b7e869c1614b473c63249acf40e8779b3b43655d",
+      "anchor": "outreach-rule"
+    },
+    {
+      "family": "dekc",
+      "source_id": "dekc:table/enrollment.registration",
+      "relative_path": "dekc/tables/registration.md",
+      "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+      "anchor": "registration-grain"
+    },
+    {
+      "family": "dekc",
+      "source_id": "dekc:table/enrollment.registration",
+      "relative_path": "dekc/tables/registration.md",
+      "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+      "anchor": "registration-rows"
+    },
+    {
+      "family": "dekc",
+      "source_id": "dekc:table/enrollment.registration",
+      "relative_path": "dekc/tables/registration.md",
+      "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+      "anchor": "registration-status-lifecycle"
+    },
+    {
+      "family": "dekc",
+      "source_id": "dekc:lineage/registration-to-enrollment-roster",
+      "relative_path": "dekc/lineage/roster.md",
+      "revision": "66544818b5ea9e77e64e85dc998fcc50a0fb6f8d4bc0588c40bcff72b41897fe",
+      "anchor": "roster-path"
+    }
+  ]
+}

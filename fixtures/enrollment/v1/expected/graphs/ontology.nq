@@ -1,0 +1,69 @@
+<https://onkc.invalid/pilot/01MAAYBR00Y8MEQB3W2P092EDY> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#ConceptScheme> .
+<https://onkc.invalid/pilot/01MAAYBR00Y8MEQB3W2P092EDY> <http://www.w3.org/2004/02/skos/core#prefLabel> "Enrollment ontology"@en .
+<https://onkc.invalid/pilot/01MAAYBR00Y8MEQB3W2P092EDY> <https://onkc.invalid/pilot/profile/rel001-export-v1/approvalStatus> "approved" .
+<https://onkc.invalid/pilot/01MAAYBR00Y8MEQB3W2P092EDY> <https://onkc.invalid/pilot/profile/rel001-export-v1/approvedDigest> "7302e32608c3ab51e3826e66d69e66643b59d69079588dd24c5c26ea91429e7e" .
+<https://onkc.invalid/pilot/01MAAYBR00Y8MEQB3W2P092EDY> <https://onkc.invalid/pilot/profile/rel001-export-v1/profile> "rel001-export-v1" .
+<https://onkc.invalid/pilot/01MAAYBR02HMNZGN9EW5M083M0> <http://purl.org/dc/terms/source> "dekc:dekc:table/enrollment.registration@8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490#registration-grain" .
+<https://onkc.invalid/pilot/01MAAYBR02HMNZGN9EW5M083M0> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://onkc.invalid/pilot/01MAAYBR02HMNZGN9EW5M083M0> <http://www.w3.org/2004/02/skos/core#definition> "A person identified by a stable student ID."@en .
+<https://onkc.invalid/pilot/01MAAYBR02HMNZGN9EW5M083M0> <http://www.w3.org/2004/02/skos/core#inScheme> <https://onkc.invalid/pilot/01MAAYBR00Y8MEQB3W2P092EDY> .
+<https://onkc.invalid/pilot/01MAAYBR02HMNZGN9EW5M083M0> <http://www.w3.org/2004/02/skos/core#prefLabel> "Student"@en .
+<https://onkc.invalid/pilot/01MAAYBR02HMNZGN9EW5M083M0> <https://onkc.invalid/pilot/01MAAYBR05VRZAZYPB7TBFZC3E> <https://onkc.invalid/pilot/01MAAYBR04S0NEM1SN9XJ8A84S> .
+<https://onkc.invalid/pilot/01MAAYBR02HMNZGN9EW5M083M0> <https://onkc.invalid/pilot/profile/rel001-export-v1/approvalStatus> "approved" .
+<https://onkc.invalid/pilot/01MAAYBR02HMNZGN9EW5M083M0> <https://onkc.invalid/pilot/profile/rel001-export-v1/conceptOf> <https://onkc.invalid/pilot/01MAAYBR01M1A69Q7NJD6HZAHA> .
+<https://onkc.invalid/pilot/01MAAYBR04S0NEM1SN9XJ8A84S> <http://purl.org/dc/terms/source> "dekc:dekc:table/enrollment.registration@8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490#registration-grain" .
+<https://onkc.invalid/pilot/01MAAYBR04S0NEM1SN9XJ8A84S> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://onkc.invalid/pilot/01MAAYBR04S0NEM1SN9XJ8A84S> <http://www.w3.org/2004/02/skos/core#definition> "One row per registration of a student, with its status and the day that status takes effect."@en .
+<https://onkc.invalid/pilot/01MAAYBR04S0NEM1SN9XJ8A84S> <http://www.w3.org/2004/02/skos/core#inScheme> <https://onkc.invalid/pilot/01MAAYBR00Y8MEQB3W2P092EDY> .
+<https://onkc.invalid/pilot/01MAAYBR04S0NEM1SN9XJ8A84S> <http://www.w3.org/2004/02/skos/core#prefLabel> "Registration"@en .
+<https://onkc.invalid/pilot/01MAAYBR04S0NEM1SN9XJ8A84S> <https://onkc.invalid/pilot/profile/rel001-export-v1/approvalStatus> "approved" .
+<https://onkc.invalid/pilot/01MAAYBR04S0NEM1SN9XJ8A84S> <https://onkc.invalid/pilot/profile/rel001-export-v1/conceptOf> <https://onkc.invalid/pilot/01MAAYBR03NSAYFEXTJVJW04A7> .
+<https://onkc.invalid/pilot/01MAAYBR05VRZAZYPB7TBFZC3E> <http://purl.org/dc/terms/source> "dekc:dekc:table/enrollment.registration@8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490#registration-grain" .
+<https://onkc.invalid/pilot/01MAAYBR05VRZAZYPB7TBFZC3E> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/1999/02/22-rdf-syntax-ns#Property> .
+<https://onkc.invalid/pilot/01MAAYBR05VRZAZYPB7TBFZC3E> <http://www.w3.org/2000/01/rdf-schema#label> "registers for"@en .
+<https://onkc.invalid/pilot/01MAAYBR05VRZAZYPB7TBFZC3E> <https://onkc.invalid/pilot/profile/rel001-export-v1/approvalStatus> "approved" .
+<https://onkc.invalid/pilot/01MAAYBR060MHTW2FMS1MRDKNB> <http://purl.org/dc/terms/source> "dekc:dekc:table/enrollment.registration@8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490#registration-grain" .
+<https://onkc.invalid/pilot/01MAAYBR060MHTW2FMS1MRDKNB> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/1999/02/22-rdf-syntax-ns#Property> .
+<https://onkc.invalid/pilot/01MAAYBR060MHTW2FMS1MRDKNB> <http://www.w3.org/2000/01/rdf-schema#label> "student id"@en .
+<https://onkc.invalid/pilot/01MAAYBR060MHTW2FMS1MRDKNB> <https://onkc.invalid/pilot/profile/rel001-export-v1/approvalStatus> "approved" .
+<https://onkc.invalid/pilot/01MAAYBR060MHTW2FMS1MRDKNB> <https://onkc.invalid/pilot/profile/rel001-export-v1/field> "registration.student_id" .
+<https://onkc.invalid/pilot/01MAAYBR071QVVJ0SXFN7DFFX1> <http://purl.org/dc/terms/source> "dekc:dekc:table/enrollment.registration@8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490#registration-grain" .
+<https://onkc.invalid/pilot/01MAAYBR071QVVJ0SXFN7DFFX1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/1999/02/22-rdf-syntax-ns#Property> .
+<https://onkc.invalid/pilot/01MAAYBR071QVVJ0SXFN7DFFX1> <http://www.w3.org/2000/01/rdf-schema#label> "status"@en .
+<https://onkc.invalid/pilot/01MAAYBR071QVVJ0SXFN7DFFX1> <https://onkc.invalid/pilot/profile/rel001-export-v1/approvalStatus> "approved" .
+<https://onkc.invalid/pilot/01MAAYBR071QVVJ0SXFN7DFFX1> <https://onkc.invalid/pilot/profile/rel001-export-v1/field> "registration.status" .
+<https://onkc.invalid/pilot/01MAAYBR08GQ9TN6APMAQVDGH2> <http://purl.org/dc/terms/source> "dekc:dekc:table/enrollment.registration@8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490#registration-grain" .
+<https://onkc.invalid/pilot/01MAAYBR08GQ9TN6APMAQVDGH2> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/1999/02/22-rdf-syntax-ns#Property> .
+<https://onkc.invalid/pilot/01MAAYBR08GQ9TN6APMAQVDGH2> <http://www.w3.org/2000/01/rdf-schema#label> "effective date"@en .
+<https://onkc.invalid/pilot/01MAAYBR08GQ9TN6APMAQVDGH2> <https://onkc.invalid/pilot/profile/rel001-export-v1/approvalStatus> "approved" .
+<https://onkc.invalid/pilot/01MAAYBR08GQ9TN6APMAQVDGH2> <https://onkc.invalid/pilot/profile/rel001-export-v1/field> "registration.effective_date" .
+<https://onkc.invalid/pilot/01MAAYBR09W7D973DH25R87091> <http://purl.org/dc/terms/source> "pkc:pkc:decision/adr-annual-census-enrollment@826432128e506d523c675c67a52a0f146ed71a191bf2c21560b44dfee5fa1cec#census-rule" .
+<https://onkc.invalid/pilot/01MAAYBR09W7D973DH25R87091> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://onkc.invalid/pilot/profile/rel001-export-v1/ScopedRule> .
+<https://onkc.invalid/pilot/01MAAYBR09W7D973DH25R87091> <http://www.w3.org/2004/02/skos/core#altLabel> "enrolled"@en .
+<https://onkc.invalid/pilot/01MAAYBR09W7D973DH25R87091> <http://www.w3.org/2004/02/skos/core#definition> "For the annual census, a student is enrolled when they hold at least one registration with status registered on the census date. Each student counts once, by student ID."@en .
+<https://onkc.invalid/pilot/01MAAYBR09W7D973DH25R87091> <http://www.w3.org/2004/02/skos/core#inScheme> <https://onkc.invalid/pilot/01MAAYBR00Y8MEQB3W2P092EDY> .
+<https://onkc.invalid/pilot/01MAAYBR09W7D973DH25R87091> <http://www.w3.org/2004/02/skos/core#prefLabel> "Annual census enrollment"@en .
+<https://onkc.invalid/pilot/01MAAYBR09W7D973DH25R87091> <https://onkc.invalid/pilot/profile/rel001-export-v1/allowedStatus> "registered" .
+<https://onkc.invalid/pilot/01MAAYBR09W7D973DH25R87091> <https://onkc.invalid/pilot/profile/rel001-export-v1/appliesTo> <https://onkc.invalid/pilot/01MAAYBR03NSAYFEXTJVJW04A7> .
+<https://onkc.invalid/pilot/01MAAYBR09W7D973DH25R87091> <https://onkc.invalid/pilot/profile/rel001-export-v1/approvalStatus> "approved" .
+<https://onkc.invalid/pilot/01MAAYBR09W7D973DH25R87091> <https://onkc.invalid/pilot/profile/rel001-export-v1/distinctBy> <https://onkc.invalid/pilot/01MAAYBR060MHTW2FMS1MRDKNB> .
+<https://onkc.invalid/pilot/01MAAYBR09W7D973DH25R87091> <https://onkc.invalid/pilot/profile/rel001-export-v1/purpose> "annual-census" .
+<https://onkc.invalid/pilot/01MAAYBR09W7D973DH25R87091> <https://onkc.invalid/pilot/profile/rel001-export-v1/statusBy> <https://onkc.invalid/pilot/01MAAYBR071QVVJ0SXFN7DFFX1> .
+<https://onkc.invalid/pilot/01MAAYBR09W7D973DH25R87091> <https://onkc.invalid/pilot/profile/rel001-export-v1/validFrom> "2026-10-01"^^<http://www.w3.org/2001/XMLSchema#date> .
+<https://onkc.invalid/pilot/01MAAYBR09W7D973DH25R87091> <https://onkc.invalid/pilot/profile/rel001-export-v1/validTo> "2026-10-01"^^<http://www.w3.org/2001/XMLSchema#date> .
+<https://onkc.invalid/pilot/01MAAYBR0A6RV9QHY3BS7TV00X> <http://purl.org/dc/terms/source> "dekc:dekc:lineage/registration-to-enrollment-roster@66544818b5ea9e77e64e85dc998fcc50a0fb6f8d4bc0588c40bcff72b41897fe#roster-path" .
+<https://onkc.invalid/pilot/01MAAYBR0A6RV9QHY3BS7TV00X> <http://purl.org/dc/terms/source> "pkc:pkc:decision/adr-advising-outreach-enrollment@3b8907d145ca8c58c95b6755b7e869c1614b473c63249acf40e8779b3b43655d#outreach-rule" .
+<https://onkc.invalid/pilot/01MAAYBR0A6RV9QHY3BS7TV00X> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://onkc.invalid/pilot/profile/rel001-export-v1/ScopedRule> .
+<https://onkc.invalid/pilot/01MAAYBR0A6RV9QHY3BS7TV00X> <http://www.w3.org/2004/02/skos/core#altLabel> "enrolled"@en .
+<https://onkc.invalid/pilot/01MAAYBR0A6RV9QHY3BS7TV00X> <http://www.w3.org/2004/02/skos/core#definition> "For advising outreach, a student is enrolled when they hold a registration with status registered or on-leave as of the supplied date. Each student counts once, by student ID."@en .
+<https://onkc.invalid/pilot/01MAAYBR0A6RV9QHY3BS7TV00X> <http://www.w3.org/2004/02/skos/core#inScheme> <https://onkc.invalid/pilot/01MAAYBR00Y8MEQB3W2P092EDY> .
+<https://onkc.invalid/pilot/01MAAYBR0A6RV9QHY3BS7TV00X> <http://www.w3.org/2004/02/skos/core#prefLabel> "Advising outreach enrollment"@en .
+<https://onkc.invalid/pilot/01MAAYBR0A6RV9QHY3BS7TV00X> <https://onkc.invalid/pilot/profile/rel001-export-v1/allowedStatus> "on-leave" .
+<https://onkc.invalid/pilot/01MAAYBR0A6RV9QHY3BS7TV00X> <https://onkc.invalid/pilot/profile/rel001-export-v1/allowedStatus> "registered" .
+<https://onkc.invalid/pilot/01MAAYBR0A6RV9QHY3BS7TV00X> <https://onkc.invalid/pilot/profile/rel001-export-v1/appliesTo> <https://onkc.invalid/pilot/01MAAYBR03NSAYFEXTJVJW04A7> .
+<https://onkc.invalid/pilot/01MAAYBR0A6RV9QHY3BS7TV00X> <https://onkc.invalid/pilot/profile/rel001-export-v1/approvalStatus> "approved" .
+<https://onkc.invalid/pilot/01MAAYBR0A6RV9QHY3BS7TV00X> <https://onkc.invalid/pilot/profile/rel001-export-v1/distinctBy> <https://onkc.invalid/pilot/01MAAYBR060MHTW2FMS1MRDKNB> .
+<https://onkc.invalid/pilot/01MAAYBR0A6RV9QHY3BS7TV00X> <https://onkc.invalid/pilot/profile/rel001-export-v1/purpose> "advising-outreach" .
+<https://onkc.invalid/pilot/01MAAYBR0A6RV9QHY3BS7TV00X> <https://onkc.invalid/pilot/profile/rel001-export-v1/statusBy> <https://onkc.invalid/pilot/01MAAYBR071QVVJ0SXFN7DFFX1> .
+<https://onkc.invalid/pilot/01MAAYBR0A6RV9QHY3BS7TV00X> <https://onkc.invalid/pilot/profile/rel001-export-v1/validFrom> "2026-09-01"^^<http://www.w3.org/2001/XMLSchema#date> .
+<https://onkc.invalid/pilot/01MAAYBR0A6RV9QHY3BS7TV00X> <https://onkc.invalid/pilot/profile/rel001-export-v1/validTo> "2026-12-31"^^<http://www.w3.org/2001/XMLSchema#date> .

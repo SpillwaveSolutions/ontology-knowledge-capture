@@ -1,0 +1,24 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install hash-locked dependencies
+        run: |
+          pip install --require-hashes -r offline/requirements-lock.txt
+          pip install pytest jsonschema
+      - name: Contract lock (ticket A)
+        run: ./scripts/conformance contracts --offline
+      - name: Tests
+        run: python -m pytest -q

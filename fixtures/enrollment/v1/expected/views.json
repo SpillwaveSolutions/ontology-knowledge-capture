@@ -1,0 +1,73 @@
+{
+  "revision": "a",
+  "views": {
+    "concept": {
+      "nodes": [
+        "01MAAYBR01M1A69Q7NJD6HZAHA",
+        "01MAAYBR03NSAYFEXTJVJW04A7",
+        "01MAAYBR09W7D973DH25R87091",
+        "01MAAYBR0A6RV9QHY3BS7TV00X"
+      ],
+      "edges": [
+        [
+          "01MAAYBR01M1A69Q7NJD6HZAHA",
+          "01MAAYBR05VRZAZYPB7TBFZC3E",
+          "01MAAYBR03NSAYFEXTJVJW04A7"
+        ],
+        [
+          "01MAAYBR09W7D973DH25R87091",
+          "appliesTo",
+          "01MAAYBR03NSAYFEXTJVJW04A7"
+        ],
+        [
+          "01MAAYBR0A6RV9QHY3BS7TV00X",
+          "appliesTo",
+          "01MAAYBR03NSAYFEXTJVJW04A7"
+        ]
+      ]
+    },
+    "object": {
+      "nodes": [
+        "01MAAYBR0B139VXJ6QHJN3T8ZE",
+        "01MAAYBR0CG9SV4A4T932V473B"
+      ],
+      "edges": [
+        [
+          "01MAAYBR0B139VXJ6QHJN3T8ZE",
+          "01MAAYBR05VRZAZYPB7TBFZC3E",
+          "01MAAYBR0CG9SV4A4T932V473B"
+        ]
+      ]
+    },
+    "lifecycle": {
+      "subject": "01MAAYBR03NSAYFEXTJVJW04A7",
+      "states": [
+        "on-leave",
+        "registered"
+      ],
+      "transitions": [
+        [
+          "registered",
+          "on-leave",
+          "leave starts"
+        ]
+      ]
+    },
+    "schema": {
+      "table": "registration",
+      "fields": [
+        "01MAAYBR060MHTW2FMS1MRDKNB",
+        "01MAAYBR071QVVJ0SXFN7DFFX1",
+        "01MAAYBR08GQ9TN6APMAQVDGH2"
+      ],
+      "columns": [
+        "effective_date",
+        "status",
+        "student_id"
+      ]
+    }
+  },
+  "variant_without_lifecycle": {
+    "lifecycle": null
+  }
+}

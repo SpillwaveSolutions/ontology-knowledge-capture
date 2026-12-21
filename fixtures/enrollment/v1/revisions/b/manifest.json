@@ -1,0 +1,661 @@
+{
+  "schema_version": 1,
+  "fixture_id": "enrollment-v1",
+  "revision_label": "b",
+  "ontology_id": "01MAAYBR00Y8MEQB3W2P092EDY",
+  "subjects": [
+    {
+      "id": "01MAAYBR01M1A69Q7NJD6HZAHA",
+      "type": "OntologyConcept",
+      "kind": "class"
+    },
+    {
+      "id": "01MAAYBR02HMNZGN9EW5M083M0",
+      "type": "OntologyConcept",
+      "kind": "concept"
+    },
+    {
+      "id": "01MAAYBR03NSAYFEXTJVJW04A7",
+      "type": "OntologyConcept",
+      "kind": "class"
+    },
+    {
+      "id": "01MAAYBR04S0NEM1SN9XJ8A84S",
+      "type": "OntologyConcept",
+      "kind": "concept"
+    },
+    {
+      "id": "01MAAYBR05VRZAZYPB7TBFZC3E",
+      "type": "Property",
+      "kind": "object"
+    },
+    {
+      "id": "01MAAYBR060MHTW2FMS1MRDKNB",
+      "type": "Property",
+      "kind": "datatype"
+    },
+    {
+      "id": "01MAAYBR071QVVJ0SXFN7DFFX1",
+      "type": "Property",
+      "kind": "datatype"
+    },
+    {
+      "id": "01MAAYBR08GQ9TN6APMAQVDGH2",
+      "type": "Property",
+      "kind": "datatype"
+    },
+    {
+      "id": "01MAAYBR09W7D973DH25R87091",
+      "type": "BusinessRule",
+      "kind": "rule"
+    },
+    {
+      "id": "01MAAYBR0A6RV9QHY3BS7TV00X",
+      "type": "BusinessRule",
+      "kind": "rule"
+    },
+    {
+      "id": "01MAAYBR0B139VXJ6QHJN3T8ZE",
+      "type": "OntologyConcept",
+      "kind": "individual"
+    },
+    {
+      "id": "01MAAYBR0CG9SV4A4T932V473B",
+      "type": "OntologyConcept",
+      "kind": "individual"
+    }
+  ],
+  "entries": [
+    {
+      "entry_id": "registration-grain",
+      "family": "dekc",
+      "source_id": "dekc:table/enrollment.registration",
+      "root": "sources",
+      "relative_path": "dekc/tables/registration.md",
+      "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+      "sha256": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+      "anchor": "registration-grain",
+      "kind": "assertions",
+      "requested_scope": "enrollment-pilot",
+      "assertions": [
+        {
+          "subject": "01MAAYBR03NSAYFEXTJVJW04A7",
+          "predicate": "label",
+          "object": {
+            "value": "Registration"
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR03NSAYFEXTJVJW04A7",
+          "predicate": "definition",
+          "object": {
+            "value": "One row per registration of a student, with its status and the day that status takes effect."
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR04S0NEM1SN9XJ8A84S",
+          "predicate": "label",
+          "object": {
+            "value": "Registration"
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR04S0NEM1SN9XJ8A84S",
+          "predicate": "definition",
+          "object": {
+            "value": "One row per registration of a student, with its status and the day that status takes effect."
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR04S0NEM1SN9XJ8A84S",
+          "predicate": "conceptOf",
+          "object": {
+            "id": "01MAAYBR03NSAYFEXTJVJW04A7"
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR01M1A69Q7NJD6HZAHA",
+          "predicate": "label",
+          "object": {
+            "value": "Student"
+          },
+          "basis": "inferred"
+        },
+        {
+          "subject": "01MAAYBR01M1A69Q7NJD6HZAHA",
+          "predicate": "definition",
+          "object": {
+            "value": "A person identified by a stable student ID."
+          },
+          "basis": "inferred"
+        },
+        {
+          "subject": "01MAAYBR02HMNZGN9EW5M083M0",
+          "predicate": "label",
+          "object": {
+            "value": "Student"
+          },
+          "basis": "inferred"
+        },
+        {
+          "subject": "01MAAYBR02HMNZGN9EW5M083M0",
+          "predicate": "definition",
+          "object": {
+            "value": "A person identified by a stable student ID."
+          },
+          "basis": "inferred"
+        },
+        {
+          "subject": "01MAAYBR02HMNZGN9EW5M083M0",
+          "predicate": "conceptOf",
+          "object": {
+            "id": "01MAAYBR01M1A69Q7NJD6HZAHA"
+          },
+          "basis": "inferred"
+        },
+        {
+          "subject": "01MAAYBR05VRZAZYPB7TBFZC3E",
+          "predicate": "label",
+          "object": {
+            "value": "registers for"
+          },
+          "basis": "inferred"
+        },
+        {
+          "subject": "01MAAYBR05VRZAZYPB7TBFZC3E",
+          "predicate": "domain",
+          "object": {
+            "id": "01MAAYBR01M1A69Q7NJD6HZAHA"
+          },
+          "basis": "inferred"
+        },
+        {
+          "subject": "01MAAYBR05VRZAZYPB7TBFZC3E",
+          "predicate": "range",
+          "object": {
+            "id": "01MAAYBR03NSAYFEXTJVJW04A7"
+          },
+          "basis": "inferred"
+        },
+        {
+          "subject": "01MAAYBR060MHTW2FMS1MRDKNB",
+          "predicate": "label",
+          "object": {
+            "value": "student id"
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR060MHTW2FMS1MRDKNB",
+          "predicate": "domain",
+          "object": {
+            "id": "01MAAYBR03NSAYFEXTJVJW04A7"
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR060MHTW2FMS1MRDKNB",
+          "predicate": "datatype",
+          "object": {
+            "value": "xsd:string"
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR060MHTW2FMS1MRDKNB",
+          "predicate": "minCount",
+          "object": {
+            "value": 1
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR060MHTW2FMS1MRDKNB",
+          "predicate": "maxCount",
+          "object": {
+            "value": 1
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR060MHTW2FMS1MRDKNB",
+          "predicate": "field",
+          "object": {
+            "value": "registration.student_id"
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR071QVVJ0SXFN7DFFX1",
+          "predicate": "label",
+          "object": {
+            "value": "status"
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR071QVVJ0SXFN7DFFX1",
+          "predicate": "domain",
+          "object": {
+            "id": "01MAAYBR03NSAYFEXTJVJW04A7"
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR071QVVJ0SXFN7DFFX1",
+          "predicate": "datatype",
+          "object": {
+            "value": "xsd:string"
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR071QVVJ0SXFN7DFFX1",
+          "predicate": "minCount",
+          "object": {
+            "value": 1
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR071QVVJ0SXFN7DFFX1",
+          "predicate": "maxCount",
+          "object": {
+            "value": 1
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR071QVVJ0SXFN7DFFX1",
+          "predicate": "field",
+          "object": {
+            "value": "registration.status"
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR08GQ9TN6APMAQVDGH2",
+          "predicate": "label",
+          "object": {
+            "value": "effective date"
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR08GQ9TN6APMAQVDGH2",
+          "predicate": "domain",
+          "object": {
+            "id": "01MAAYBR03NSAYFEXTJVJW04A7"
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR08GQ9TN6APMAQVDGH2",
+          "predicate": "datatype",
+          "object": {
+            "value": "xsd:date"
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR08GQ9TN6APMAQVDGH2",
+          "predicate": "minCount",
+          "object": {
+            "value": 1
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR08GQ9TN6APMAQVDGH2",
+          "predicate": "maxCount",
+          "object": {
+            "value": 1
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR08GQ9TN6APMAQVDGH2",
+          "predicate": "field",
+          "object": {
+            "value": "registration.effective_date"
+          },
+          "basis": "observed"
+        }
+      ]
+    },
+    {
+      "entry_id": "registration-status-lifecycle",
+      "family": "dekc",
+      "source_id": "dekc:table/enrollment.registration",
+      "root": "sources",
+      "relative_path": "dekc/tables/registration.md",
+      "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+      "sha256": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+      "anchor": "registration-status-lifecycle",
+      "kind": "assertions",
+      "requested_scope": "enrollment-pilot",
+      "assertions": [
+        {
+          "subject": "01MAAYBR03NSAYFEXTJVJW04A7",
+          "predicate": "transition",
+          "object": {
+            "value": {
+              "event": "leave starts",
+              "from": "registered",
+              "to": "on-leave"
+            }
+          },
+          "basis": "observed"
+        }
+      ]
+    },
+    {
+      "entry_id": "registration-rows",
+      "family": "dekc",
+      "source_id": "dekc:table/enrollment.registration",
+      "root": "sources",
+      "relative_path": "dekc/tables/registration.md",
+      "revision": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+      "sha256": "8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490",
+      "anchor": "registration-rows",
+      "kind": "rows",
+      "requested_scope": "enrollment-pilot",
+      "assertions": [
+        {
+          "subject": "01MAAYBR0B139VXJ6QHJN3T8ZE",
+          "predicate": "label",
+          "object": {
+            "value": "Student S001"
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR0B139VXJ6QHJN3T8ZE",
+          "predicate": "instanceOf",
+          "object": {
+            "id": "01MAAYBR01M1A69Q7NJD6HZAHA"
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR0CG9SV4A4T932V473B",
+          "predicate": "label",
+          "object": {
+            "value": "Registration R001"
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR0CG9SV4A4T932V473B",
+          "predicate": "instanceOf",
+          "object": {
+            "id": "01MAAYBR03NSAYFEXTJVJW04A7"
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR0B139VXJ6QHJN3T8ZE",
+          "predicate": "relatesTo",
+          "object": {
+            "id": "01MAAYBR0CG9SV4A4T932V473B",
+            "via": "01MAAYBR05VRZAZYPB7TBFZC3E"
+          },
+          "basis": "observed"
+        }
+      ]
+    },
+    {
+      "entry_id": "roster-path",
+      "family": "dekc",
+      "source_id": "dekc:lineage/registration-to-enrollment-roster",
+      "root": "sources",
+      "relative_path": "dekc/lineage/roster.md",
+      "revision": "66544818b5ea9e77e64e85dc998fcc50a0fb6f8d4bc0588c40bcff72b41897fe",
+      "sha256": "66544818b5ea9e77e64e85dc998fcc50a0fb6f8d4bc0588c40bcff72b41897fe",
+      "anchor": "roster-path",
+      "kind": "assertions",
+      "requested_scope": "enrollment-pilot",
+      "assertions": [
+        {
+          "subject": "01MAAYBR0A6RV9QHY3BS7TV00X",
+          "predicate": "alias",
+          "object": {
+            "value": "enrolled"
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR0A6RV9QHY3BS7TV00X",
+          "predicate": "allowedStatus",
+          "object": {
+            "value": [
+              "registered"
+            ]
+          },
+          "basis": "observed"
+        }
+      ]
+    },
+    {
+      "entry_id": "census-rule",
+      "family": "pkc",
+      "source_id": "pkc:decision/adr-annual-census-enrollment",
+      "root": "revisions/b/sources",
+      "relative_path": "pkc/decisions/census.md",
+      "revision": "e90d3ed85e58d5ef58d7f7409b4d9fc56f03f220c9a51f4dce61e53ea9d7ab2f",
+      "sha256": "e90d3ed85e58d5ef58d7f7409b4d9fc56f03f220c9a51f4dce61e53ea9d7ab2f",
+      "anchor": "census-rule",
+      "kind": "assertions",
+      "requested_scope": "enrollment-pilot",
+      "assertions": [
+        {
+          "subject": "01MAAYBR09W7D973DH25R87091",
+          "predicate": "label",
+          "object": {
+            "value": "Annual census enrollment"
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR09W7D973DH25R87091",
+          "predicate": "alias",
+          "object": {
+            "value": "enrolled"
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR09W7D973DH25R87091",
+          "predicate": "definition",
+          "object": {
+            "value": "For the annual census, a student is enrolled when they hold at least one registration with status registered on the census date. Each student counts once, by student ID."
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR09W7D973DH25R87091",
+          "predicate": "purpose",
+          "object": {
+            "value": "annual-census"
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR09W7D973DH25R87091",
+          "predicate": "validFrom",
+          "object": {
+            "value": "2026-10-01"
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR09W7D973DH25R87091",
+          "predicate": "validTo",
+          "object": {
+            "value": "2026-10-01"
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR09W7D973DH25R87091",
+          "predicate": "allowedStatus",
+          "object": {
+            "value": [
+              "registered"
+            ]
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR09W7D973DH25R87091",
+          "predicate": "distinctBy",
+          "object": {
+            "id": "01MAAYBR060MHTW2FMS1MRDKNB"
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR09W7D973DH25R87091",
+          "predicate": "statusBy",
+          "object": {
+            "id": "01MAAYBR071QVVJ0SXFN7DFFX1"
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR09W7D973DH25R87091",
+          "predicate": "appliesTo",
+          "object": {
+            "id": "01MAAYBR03NSAYFEXTJVJW04A7"
+          },
+          "basis": "observed"
+        }
+      ]
+    },
+    {
+      "entry_id": "outreach-rule",
+      "family": "pkc",
+      "source_id": "pkc:decision/adr-advising-outreach-enrollment",
+      "root": "sources",
+      "relative_path": "pkc/decisions/advising.md",
+      "revision": "3b8907d145ca8c58c95b6755b7e869c1614b473c63249acf40e8779b3b43655d",
+      "sha256": "3b8907d145ca8c58c95b6755b7e869c1614b473c63249acf40e8779b3b43655d",
+      "anchor": "outreach-rule",
+      "kind": "assertions",
+      "requested_scope": "enrollment-pilot",
+      "assertions": [
+        {
+          "subject": "01MAAYBR0A6RV9QHY3BS7TV00X",
+          "predicate": "label",
+          "object": {
+            "value": "Advising outreach enrollment"
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR0A6RV9QHY3BS7TV00X",
+          "predicate": "alias",
+          "object": {
+            "value": "enrolled"
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR0A6RV9QHY3BS7TV00X",
+          "predicate": "definition",
+          "object": {
+            "value": "For advising outreach, a student is enrolled when they hold a registration with status registered or on-leave as of the supplied date. Each student counts once, by student ID."
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR0A6RV9QHY3BS7TV00X",
+          "predicate": "purpose",
+          "object": {
+            "value": "advising-outreach"
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR0A6RV9QHY3BS7TV00X",
+          "predicate": "validFrom",
+          "object": {
+            "value": "2026-09-01"
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR0A6RV9QHY3BS7TV00X",
+          "predicate": "validTo",
+          "object": {
+            "value": "2026-12-31"
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR0A6RV9QHY3BS7TV00X",
+          "predicate": "allowedStatus",
+          "object": {
+            "value": [
+              "on-leave",
+              "registered"
+            ]
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR0A6RV9QHY3BS7TV00X",
+          "predicate": "distinctBy",
+          "object": {
+            "id": "01MAAYBR060MHTW2FMS1MRDKNB"
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR0A6RV9QHY3BS7TV00X",
+          "predicate": "statusBy",
+          "object": {
+            "id": "01MAAYBR071QVVJ0SXFN7DFFX1"
+          },
+          "basis": "observed"
+        },
+        {
+          "subject": "01MAAYBR0A6RV9QHY3BS7TV00X",
+          "predicate": "appliesTo",
+          "object": {
+            "id": "01MAAYBR03NSAYFEXTJVJW04A7"
+          },
+          "basis": "observed"
+        }
+      ]
+    },
+    {
+      "entry_id": "restricted-policy",
+      "family": "pkc",
+      "source_id": "pkc:decision/adr-restricted-enrollment-exception",
+      "root": "sources",
+      "relative_path": "pkc/decisions/restricted.md",
+      "revision": "976d28c1af1302c8e4e7302d9418b898f54491cc86773d2f219fad25e6dbba52",
+      "sha256": "976d28c1af1302c8e4e7302d9418b898f54491cc86773d2f219fad25e6dbba52",
+      "anchor": "restricted-policy",
+      "kind": "assertions",
+      "requested_scope": "enrollment-pilot",
+      "assertions": [
+        {
+          "subject": "01MAAYBR09W7D973DH25R87091",
+          "predicate": "validTo",
+          "object": {
+            "value": "2027-12-31"
+          },
+          "basis": "observed"
+        }
+      ],
+      "declared_permission": "allow"
+    }
+  ]
+}

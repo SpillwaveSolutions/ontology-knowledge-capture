@@ -1,0 +1,64 @@
+{
+  "vectors": [
+    {
+      "name": "key-order",
+      "input": {
+        "b": 1,
+        "a": [
+          true,
+          null,
+          "x"
+        ]
+      },
+      "canonical": "{\"a\":[true,null,\"x\"],\"b\":1}",
+      "sha256": "54a65415ad370228851a1da4b31b6fd42dc58b19a50d35cae759325f7388ce64"
+    },
+    {
+      "name": "unicode-keys",
+      "input": {
+        "é": 1,
+        "e": 2,
+        "😀": 3,
+        "z": 4
+      },
+      "canonical": "{\"e\":2,\"z\":4,\"é\":1,\"😀\":3}",
+      "sha256": "c22cc5ff3cf09647e1e13db1406e2e19863a1285ce200f2e3df40f8e83ab1597"
+    },
+    {
+      "name": "escapes",
+      "input": {
+        "s": "quote\" backslash\\ newline\n tab\t ctl\u0001 é"
+      },
+      "canonical": "{\"s\":\"quote\\\" backslash\\\\ newline\\n tab\\t ctl\\u0001 é\"}",
+      "sha256": "88d28880adbaa989a4a66707e2106592b4c3ff0e2be8c1b66cdd555f79cc7d34"
+    },
+    {
+      "name": "nested",
+      "input": [
+        {
+          "z": {
+            "y": [
+              3,
+              2,
+              1
+            ]
+          }
+        },
+        [],
+        {}
+      ],
+      "canonical": "[{\"z\":{\"y\":[3,2,1]}},[],{}]",
+      "sha256": "b6672fbddf9e539021f47f869bbd7c2848a56ea9aa550f5e64dc1bad54dcec75"
+    },
+    {
+      "name": "integers",
+      "input": [
+        0,
+        -1,
+        9007199254740991
+      ],
+      "canonical": "[0,-1,9007199254740991]",
+      "sha256": "1cca31d110d87293e55513c481d9b16f8379e9c26518b24a62de54cc44eaa62e"
+    }
+  ]
+}
