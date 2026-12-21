@@ -1,0 +1,111 @@
+"""Records, conflict dispositions and the approval digest.
+
+The digest is SHA-256 of RFC 8785 canonical JSON of the snapshot manifest:
+schema version, ontology ID, semantic records (sorted by ID, claims by claim ID),
+authorized source pins, scope, and the path and byte hash of every review-visible
+document. It leaves out the digest itself, version labels, review events, exports
+and receipts, so nothing it covers can depend on it.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+from .canon import digest, sha256_hex
+
+
+class DispositionError(ValueError):
+    pass
+
+
+def apply_dispositions(candidates: dict, dispositions: list[dict]) -> dict:
+    """Validate the reviewer's conflict dispositions against the conflict groups.
+
+    Returns {group_id: disposition}. A disposition must name exactly the claims
+    of its group, split into credited and excluded, with a rationale.
+    """
+    groups = {g["id"]: g for g in candidates["conflicts"]}
+    out = {}
+    for d in dispositions:
+        g = groups.get(d["conflict_group"])
+        if g is None:
+            raise DispositionError(f"unknown conflict group {d['conflict_group']}")
+        if d["subject"] != g["subject"] or d["predicate"] != g["predicate"]:
+            raise DispositionError(f"disposition does not match group {g['id']}")
+        named = set(d["credited"]) | set(d["excluded"])
+        if named != set(g["claims"]) or set(d["credited"]) & set(d["excluded"]):
+            raise DispositionError(f"disposition must split group {g['id']} exactly")
+        if not d.get("rationale", "").strip():
+            raise DispositionError("a disposition needs a rationale")
+        out[g["id"]] = d
+    return out
+
+
+def build_records(candidates: dict, dispositions: list[dict]) -> list[dict]:
+    disp = apply_dispositions(candidates, dispositions)
+    recs = {s["id"]: {"id": s["id"], "type": s["type"], "kind": s["kind"], "claims": [], "dispositions": []}
+            for s in candidates["subjects"]}
+    for c in candidates["claims"]:
+        recs[c["subject"]]["claims"].append(c)
+    for d in disp.values():
+        recs[d["subject"]]["dispositions"].append(d)
+    for r in recs.values():
+        r["claims"].sort(key=lambda c: c["id"])
+        r["dispositions"].sort(key=lambda d: d["conflict_group"])
+    return [recs[k] for k in sorted(recs)]
+
+
+def snapshot_manifest(candidates: dict, records: list[dict], scope, documents: dict[str, bytes]) -> dict:
+    return {
+        "schema_version": 1,
+        "ontology_id": candidates["ontology_id"],
+        "records": records,
+        "pins": candidates["pins"],
+        "scope": {"scope_id": scope.scope_id, "actor": scope.actor,
+                  "requested_scope": candidates["requested_scope"]},
+        "documents": [{"path": p, "sha256": sha256_hex(b)} for p, b in sorted(documents.items())],
+    }
+
+
+def seal(candidates: dict, records: list[dict], scope, documents: dict[str, bytes]) -> dict:
+    """Return the sealed snapshot envelope: manifest plus digest and blocking conflicts."""
+    m = snapshot_manifest(candidates, records, scope, documents)
+    blocked = blocked_subjects(records)
+    return {"envelope": "onkc.snapshot/1", "digest": digest(m), "manifest": m,
+            "blocked": sorted(blocked), "rows": candidates.get("rows", {})}
+
+
+def blocked_subjects(records: list[dict]) -> set[str]:
+    """Subjects with a conflict group that has no disposition cannot be sealed for use."""
+    out = set()
+    for r in records:
+        resolved = {d["conflict_group"] for d in r["dispositions"]}
+        for c in r["claims"]:
+            if c["conflict_group"] and c["conflict_group"] not in resolved:
+                out.add(r["id"])
+    return out
+
+
+def effective_claims(record: dict) -> list[dict]:
+    excluded = {x for d in record["dispositions"] for x in d["excluded"]}
+    return [c for c in record["claims"] if c["id"] not in excluded and c["status"] != "deprecated"]
+
+
+def values(record: dict, predicate: str) -> list:
+    seen, out = set(), []
+    from .canon import jcs
+    for c in effective_claims(record):
+        if c["predicate"] == predicate and jcs(c["object"]) not in seen:
+            seen.add(jcs(c["object"]))
+            out.append(c["object"])
+    return out
+
+
+def value(record: dict, predicate: str):
+    v = values(record, predicate)
+    if len(v) > 1:
+        raise ValueError(f"{record['id']} has {len(v)} values for {predicate}")
+    return v[0] if v else None
+
+
+def read_documents(review_dir: Path) -> dict[str, bytes]:
+    return {"review/ontology.md": (review_dir / "ontology.md").read_bytes()}

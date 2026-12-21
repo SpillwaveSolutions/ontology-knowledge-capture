@@ -1,0 +1,128 @@
+"""Authorized, pinned access to source bytes.
+
+The order is fixed: authorize against the trusted evidence scope, confine the
+path, then open, hash and resolve the anchor. A source that is not granted is
+never opened, and its contents never leave this module.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from .canon import digest, jcs, sha256_hex
+
+ANCHOR_RE = re.compile(r"^(#{1,6}) .*\{#([a-z0-9-]+)\}\s*$")
+GRANT_KEYS = ("family", "source_id", "root", "relative_path", "revision", "anchor")
+PIN_KEYS = ("family", "source_id", "relative_path", "revision", "anchor")
+
+
+class Refusal(Exception):
+    def __init__(self, code: str, entry: dict):
+        self.code = code
+        self.ref = "ref_" + digest({k: entry.get(k) for k in GRANT_KEYS})[:16]
+        self.entry_id = entry.get("entry_id")
+        super().__init__(f"{code} {self.ref}")
+
+    def record(self) -> dict:
+        # Safe: an opaque reference and a reason code. No path text or content.
+        return {"entry_id": self.entry_id, "reason": self.code, "ref": self.ref}
+
+
+@dataclass
+class SourceReader:
+    """Opens source files and keeps a log of every path it read."""
+
+    opened: list = field(default_factory=list)
+
+    def read(self, path: Path) -> bytes:
+        self.opened.append(str(path.resolve()))
+        return path.read_bytes()
+
+
+@dataclass
+class EvidenceScope:
+    scope_id: str
+    actor: str
+    grants: frozenset
+
+    @classmethod
+    def from_json(cls, data: dict) -> "EvidenceScope":
+        return cls(data["scope_id"], data["actor"],
+                   frozenset(jcs({k: g[k] for k in GRANT_KEYS}) for g in data["grants"]))
+
+    def allows(self, entry: dict) -> bool:
+        try:
+            return jcs({k: entry[k] for k in GRANT_KEYS}) in self.grants
+        except KeyError:
+            return False
+
+
+def pin_of(entry: dict) -> dict:
+    return {k: entry[k] for k in PIN_KEYS}
+
+
+def section(text: str, anchor: str) -> str | None:
+    lines, out, level = text.splitlines(), None, 0
+    for line in lines:
+        m = ANCHOR_RE.match(line)
+        if m:
+            lvl = len(m.group(1))
+            if out is not None and lvl <= level:
+                break
+            if m.group(2) == anchor:
+                out, level = [], lvl
+                continue
+        if out is not None:
+            out.append(line)
+    return None if out is None else "\n".join(out)
+
+
+def open_pinned(entry: dict, fixture_root: Path, scope: EvidenceScope, reader: SourceReader) -> str:
+    """Return the anchored section text of an authorized, pinned source, or raise Refusal."""
+    if not scope.allows(entry):
+        raise Refusal("not-granted", entry)
+    # A manifest field such as declared_permission is ignored: only the scope grants.
+    rp = entry["relative_path"]
+    parts = Path(rp).parts
+    if Path(rp).is_absolute() or ".." in parts or not parts:
+        raise Refusal("path-escape", entry)
+    base = (fixture_root / entry["root"]).resolve()
+    target = fixture_root / entry["root"] / rp
+    probe = target
+    while probe != fixture_root and probe != probe.parent:
+        if probe.is_symlink():
+            raise Refusal("symlink", entry)
+        probe = probe.parent
+    if base not in target.resolve().parents:
+        raise Refusal("path-escape", entry)
+    if not target.is_file():
+        raise Refusal("missing-file", entry)
+    data = reader.read(target)
+    actual = sha256_hex(data)
+    if actual != entry["sha256"] or actual != entry["revision"]:
+        raise Refusal("sha256-mismatch", entry)
+    text = data.decode("utf-8")
+    body = section(text, entry["anchor"])
+    if body is None:
+        raise Refusal("anchor-missing", entry)
+    return body
+
+
+def parse_rows(section_text: str) -> list[dict]:
+    """Parse the first Markdown table in a section into row dicts."""
+    rows, header = [], None
+    for line in section_text.splitlines():
+        line = line.strip()
+        if not line.startswith("|"):
+            if header and rows:
+                break
+            continue
+        cells = [c.strip() for c in line.strip("|").split("|")]
+        if header is None:
+            header = cells
+        elif set("".join(cells)) <= set("-: "):
+            continue
+        else:
+            rows.append(dict(zip(header, cells)))
+    return rows

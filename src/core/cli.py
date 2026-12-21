@@ -1,0 +1,119 @@
+"""onkc: semantic core commands (ticket B). Output is JSON on stdout."""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from .ingest import ingest
+from .okf import write_records
+from .pipeline import load_json, seal_revision
+from .resolve import compare, resolve
+from .review import ReviewSource, decide
+from .snapshot import build_records
+from .sources import EvidenceScope
+from .store import Store, StoreError
+
+
+def _print(obj) -> None:
+    json.dump(obj, sys.stdout, indent=2, ensure_ascii=False, sort_keys=True)
+    sys.stdout.write("\n")
+
+
+def _ids(path: str) -> list[str]:
+    return [x.strip().split(",")[0] for x in Path(path).read_text(encoding="utf-8").splitlines() if x.strip()]
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="onkc", description="Ontology Knowledge Capture semantic core")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    def src_args(p):
+        p.add_argument("--manifest", required=True)
+        p.add_argument("--scope", required=True, help="trusted evidence-scope.json (never from the pack)")
+        p.add_argument("--fixture-root", required=True)
+
+    p = sub.add_parser("ingest", help="admit authorized, pinned claims as candidates")
+    src_args(p)
+    p.add_argument("--records-out", help="also write OKF Markdown records here")
+    p.add_argument("--dispositions", help="reviewer dispositions.json for the records")
+
+    p = sub.add_parser("seal", help="seal a revision and store its snapshot (does not approve it)")
+    src_args(p)
+    p.add_argument("--review", required=True, help="folder with ontology.md and dispositions.json")
+    p.add_argument("--state", required=True)
+
+    p = sub.add_parser("review", help="apply one trusted review event")
+    p.add_argument("--replay", required=True)
+    p.add_argument("--roster", required=True)
+    p.add_argument("--event", required=True)
+    p.add_argument("--state", required=True)
+
+    p = sub.add_parser("resolve", help="resolve a term by purpose and date from an approved snapshot")
+    p.add_argument("--state", required=True)
+    p.add_argument("--term", required=True)
+    p.add_argument("--purpose")
+    p.add_argument("--as-of")
+    p.add_argument("--digest", help="a specific approved digest; never falls back")
+
+    p = sub.add_parser("compare", help="compare two rosters by ID, beyond the total")
+    p.add_argument("expected")
+    p.add_argument("observed")
+
+    p = sub.add_parser("status", help="approved digests and the decision log")
+    p.add_argument("--state", required=True)
+
+    a = ap.parse_args(argv)
+    if a.cmd in ("ingest", "seal"):
+        scope = EvidenceScope.from_json(load_json(Path(a.scope)))
+    if a.cmd == "ingest":
+        cand = ingest(load_json(Path(a.manifest)), Path(a.fixture_root), scope)
+        if a.records_out:
+            disp = load_json(Path(a.dispositions))["dispositions"] if a.dispositions else []
+            write_records(build_records(cand, disp), Path(a.records_out))
+        _print({k: v for k, v in cand.items() if k != "rows"})
+        return 0
+    if a.cmd == "seal":
+        snap = seal_revision(Path(a.manifest), Path(a.review), Path(a.fixture_root), scope)
+        Store(Path(a.state)).put({k: snap[k] for k in ("envelope", "digest", "manifest", "blocked", "rows")})
+        _print({"envelope": "onkc.sealed/1", "digest": snap["digest"], "blocked": snap["blocked"],
+                "refusals": snap["candidates"]["refusals"], "approved": False})
+        return 0
+    if a.cmd == "review":
+        store = Store(Path(a.state))
+        src = ReviewSource(load_json(Path(a.replay)))
+        ev = src.events[a.event]
+        head_digest = src.prs.get(ev["pr"], {}).get("digest_by_head", {}).get(ev["reviewed_head"])
+        try:
+            local = store.get(head_digest)["digest"] if head_digest else None
+        except StoreError:
+            local = None
+        rec = decide(ev, src, load_json(Path(a.roster)), local)
+        store.record(rec)
+        _print(rec)
+        return 0 if rec["outcome"] in ("approved", "returned", "rejected") else 3
+    if a.cmd == "resolve":
+        store = Store(Path(a.state))
+        try:
+            snap = store.read_approved(a.digest)
+        except StoreError:
+            _print(resolve(None, a.term, a.purpose, a.as_of, approved=False))
+            return 0
+        rows = next(iter(snap.get("rows", {}).values()), {}).get("rows")
+        _print(resolve(snap, a.term, a.purpose, a.as_of, approved=True, rows=rows))
+        return 0
+    if a.cmd == "compare":
+        r = compare(_ids(a.expected), _ids(a.observed))
+        _print(r)
+        return 0 if r["equal"] else 1
+    if a.cmd == "status":
+        store = Store(Path(a.state))
+        _print({"envelope": "onkc.status/1", "approved": store.approved(), "current": store.current(),
+                "decisions": store.decisions()})
+        return 0
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
