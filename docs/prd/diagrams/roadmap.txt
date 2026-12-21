@@ -1,0 +1,18 @@
++----------------------------------------------------------+
+| Now                                                      |
++----------------------------------------------------------+
+  RM-001 Foundation and one complete enrollment loop
+         (not-started, REL-001)
+
++----------------------------------------------------------+
+| Next                                                     |
++----------------------------------------------------------+
+  RM-002 More evidence and analytics interchange
+         (not-started, REL-002)
+
++----------------------------------------------------------+
+| Later                                                    |
++----------------------------------------------------------+
+  RM-003 Discovery and governed operations (not-started,
+         REL-003)
+  RM-004 Enterprise integrations (not-started, REL-004)

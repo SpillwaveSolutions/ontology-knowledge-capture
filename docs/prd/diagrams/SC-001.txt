@@ -1,0 +1,41 @@
++----------------------------------------------------------+
+| SC-001 happy path, must                                  |
+| Given: Authorized DEKC and PKC evidence for a synthetic  |
+| enrollment ontology                                      |
++----------------------------------------------------------+
+    |
+    v
++----------------------------------------------------------+
+| When: Prepare an annual census with a steward and a data |
+| engineer                                                 |
++----------------------------------------------------------+
+    |
+    v
++----------------------------------------------------------+
+| Does: Capture pinned assertions and resolve the advising |
+| conflict                                                 |
++----------------------------------------------------------+
+    |
+    v
++----------------------------------------------------------+
+| Does: Inspect the generated review document and approve  |
+| the exact revision                                       |
++----------------------------------------------------------+
+    |
+    v
++----------------------------------------------------------+
+| Does: Resolve annual census on the fixture date and      |
+| compare student IDs                                      |
++----------------------------------------------------------+
+    |
+    v
++----------------------------------------------------------+
+| Does: Export and inspect each format receipt             |
++----------------------------------------------------------+
+    |
+    v
++----------------------------------------------------------+
+| Then: The approved census rule resolves to a             |
+| source-cited, de-duplicated roster and independently     |
+| validated local exports                                  |
++----------------------------------------------------------+

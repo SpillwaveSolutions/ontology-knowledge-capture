@@ -1,0 +1,37 @@
++----------------------------------------------------------+
+| Trigger: Conflicting answers to a question with real     |
+| business consequences                                    |
++----------------------------------------------------------+
+    |
+    v
++----------------------------------------------------------+
+| ST-001 Collect evidence                                  |
+| Actor: Data engineer                                     |
++----------------------------------------------------------+
+    |
+    | hand-off to Data steward
+    v
++----------------------------------------------------------+
+| ST-002 Propose and review meaning                        |
+| Actor: Data steward                                      |
++----------------------------------------------------------+
+    |
+    | hand-off to Agent-enabled analyst
+    v
++----------------------------------------------------------+
+| ST-003 Resolve and verify                                |
+| Actor: Agent-enabled analyst                             |
++----------------------------------------------------------+
+    |
+    | hand-off to Data engineer
+    v
++----------------------------------------------------------+
+| ST-004 Share approved meaning                            |
+| Actor: Data engineer                                     |
++----------------------------------------------------------+
+    |
+    v
++----------------------------------------------------------+
+| End state: A cited rule answers or clarifies the         |
+| question; a vetted export is available                   |
++----------------------------------------------------------+

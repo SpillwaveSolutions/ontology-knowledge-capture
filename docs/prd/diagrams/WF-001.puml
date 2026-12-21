@@ -1,0 +1,9 @@
+@startsalt
+title WF-001 Ontology Markdown preview
+{+
+  {/ <b>Ontology Markdown preview</b> }
+  Revision and review status <1>
+  Concepts, relationships and examples <2>
+  Source schema links, lifecycle and evidence <3>
+}
+@endsalt

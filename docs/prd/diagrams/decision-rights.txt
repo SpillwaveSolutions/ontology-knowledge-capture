@@ -1,0 +1,12 @@
+Steward decides:
+  - TR-001 Approve, reject, supersede or retire a business
+           definition (never delegated)
+  - TR-002 Release an outward-facing ontology or export
+           (never delegated)
+
+Engineer decides:
+  - TR-003 Authorize evidence scope (never delegated)
+
+Analyst decides:
+  - TR-004 Name the intended business context (never
+           delegated)
