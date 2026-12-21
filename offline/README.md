@@ -32,4 +32,4 @@ These are local prerequisites. Their exact pins are in `contracts/rel-001/v1/loc
 
 ## Namespace
 
-The lock carries the namespace literal. Until Rick decides Q-011, it is the placeholder `https://onkc.invalid/pilot/`, which is valid for synthetic vectors only and fails the release contract.
+The lock carries the namespace literal `https://ns.spillwave.com/onkc/` (Q-011, decided by Rick on 2026-12-21). It is never dereferenced.

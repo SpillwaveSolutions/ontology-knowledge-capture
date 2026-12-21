@@ -5,12 +5,12 @@
       "id": "rel001-export-v1",
       "version": 1,
       "namespace": {
-        "literal": "https://onkc.invalid/pilot/",
-        "status": "placeholder",
-        "decision": "Q-011 open: Rick chooses the literal Spillwave base",
+        "literal": "https://ns.spillwave.com/onkc/",
+        "status": "decided",
+        "decision": "Q-011 decided 2026-12-21 by Rick Hightower: separate ns host on spillwave.com",
         "dereference": false
       },
-      "profile_vocabulary": "https://onkc.invalid/pilot/profile/rel001-export-v1/",
+      "profile_vocabulary": "https://ns.spillwave.com/onkc/profile/rel001-export-v1/",
       "iri_rule": "base + ULID; versionIRI = base + ontology ULID + '/v/' + approved digest; shapes = subject IRI + '/shape' and property shapes + '/shape/' + property ULID",
       "blank_nodes": "forbidden",
       "files": {

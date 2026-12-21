@@ -1,23 +1,23 @@
-<https://onkc.invalid/pilot/01MAAYBR00Y8MEQB3W2P092EDY> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Ontology> .
-<https://onkc.invalid/pilot/01MAAYBR00Y8MEQB3W2P092EDY> <http://www.w3.org/2000/01/rdf-schema#label> "Enrollment ontology"@en .
-<https://onkc.invalid/pilot/01MAAYBR00Y8MEQB3W2P092EDY> <http://www.w3.org/2002/07/owl#versionIRI> <https://onkc.invalid/pilot/01MAAYBR00Y8MEQB3W2P092EDY/v/4f905ea10cdbd6a126d0291832a150271efb0fe74798c871783b2ff9617b861e> .
-<https://onkc.invalid/pilot/01MAAYBR01M1A69Q7NJD6HZAHA> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
-<https://onkc.invalid/pilot/01MAAYBR01M1A69Q7NJD6HZAHA> <http://www.w3.org/2000/01/rdf-schema#comment> "A person identified by a stable student ID."@en .
-<https://onkc.invalid/pilot/01MAAYBR01M1A69Q7NJD6HZAHA> <http://www.w3.org/2000/01/rdf-schema#isDefinedBy> <https://onkc.invalid/pilot/01MAAYBR00Y8MEQB3W2P092EDY> .
-<https://onkc.invalid/pilot/01MAAYBR01M1A69Q7NJD6HZAHA> <http://www.w3.org/2000/01/rdf-schema#label> "Student"@en .
-<https://onkc.invalid/pilot/01MAAYBR03NSAYFEXTJVJW04A7> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
-<https://onkc.invalid/pilot/01MAAYBR03NSAYFEXTJVJW04A7> <http://www.w3.org/2000/01/rdf-schema#comment> "One row per registration of a student, with its status and the day that status takes effect."@en .
-<https://onkc.invalid/pilot/01MAAYBR03NSAYFEXTJVJW04A7> <http://www.w3.org/2000/01/rdf-schema#isDefinedBy> <https://onkc.invalid/pilot/01MAAYBR00Y8MEQB3W2P092EDY> .
-<https://onkc.invalid/pilot/01MAAYBR03NSAYFEXTJVJW04A7> <http://www.w3.org/2000/01/rdf-schema#label> "Registration"@en .
-<https://onkc.invalid/pilot/01MAAYBR05VRZAZYPB7TBFZC3E> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#ObjectProperty> .
-<https://onkc.invalid/pilot/01MAAYBR05VRZAZYPB7TBFZC3E> <http://www.w3.org/2000/01/rdf-schema#isDefinedBy> <https://onkc.invalid/pilot/01MAAYBR00Y8MEQB3W2P092EDY> .
-<https://onkc.invalid/pilot/01MAAYBR05VRZAZYPB7TBFZC3E> <http://www.w3.org/2000/01/rdf-schema#label> "registers for"@en .
-<https://onkc.invalid/pilot/01MAAYBR060MHTW2FMS1MRDKNB> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#DatatypeProperty> .
-<https://onkc.invalid/pilot/01MAAYBR060MHTW2FMS1MRDKNB> <http://www.w3.org/2000/01/rdf-schema#isDefinedBy> <https://onkc.invalid/pilot/01MAAYBR00Y8MEQB3W2P092EDY> .
-<https://onkc.invalid/pilot/01MAAYBR060MHTW2FMS1MRDKNB> <http://www.w3.org/2000/01/rdf-schema#label> "student id"@en .
-<https://onkc.invalid/pilot/01MAAYBR071QVVJ0SXFN7DFFX1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#DatatypeProperty> .
-<https://onkc.invalid/pilot/01MAAYBR071QVVJ0SXFN7DFFX1> <http://www.w3.org/2000/01/rdf-schema#isDefinedBy> <https://onkc.invalid/pilot/01MAAYBR00Y8MEQB3W2P092EDY> .
-<https://onkc.invalid/pilot/01MAAYBR071QVVJ0SXFN7DFFX1> <http://www.w3.org/2000/01/rdf-schema#label> "status"@en .
-<https://onkc.invalid/pilot/01MAAYBR08GQ9TN6APMAQVDGH2> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#DatatypeProperty> .
-<https://onkc.invalid/pilot/01MAAYBR08GQ9TN6APMAQVDGH2> <http://www.w3.org/2000/01/rdf-schema#isDefinedBy> <https://onkc.invalid/pilot/01MAAYBR00Y8MEQB3W2P092EDY> .
-<https://onkc.invalid/pilot/01MAAYBR08GQ9TN6APMAQVDGH2> <http://www.w3.org/2000/01/rdf-schema#label> "effective date"@en .
+<https://ns.spillwave.com/onkc/01MAAYBR00Y8MEQB3W2P092EDY> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Ontology> .
+<https://ns.spillwave.com/onkc/01MAAYBR00Y8MEQB3W2P092EDY> <http://www.w3.org/2000/01/rdf-schema#label> "Enrollment ontology"@en .
+<https://ns.spillwave.com/onkc/01MAAYBR00Y8MEQB3W2P092EDY> <http://www.w3.org/2002/07/owl#versionIRI> <https://ns.spillwave.com/onkc/01MAAYBR00Y8MEQB3W2P092EDY/v/4f905ea10cdbd6a126d0291832a150271efb0fe74798c871783b2ff9617b861e> .
+<https://ns.spillwave.com/onkc/01MAAYBR01M1A69Q7NJD6HZAHA> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
+<https://ns.spillwave.com/onkc/01MAAYBR01M1A69Q7NJD6HZAHA> <http://www.w3.org/2000/01/rdf-schema#comment> "A person identified by a stable student ID."@en .
+<https://ns.spillwave.com/onkc/01MAAYBR01M1A69Q7NJD6HZAHA> <http://www.w3.org/2000/01/rdf-schema#isDefinedBy> <https://ns.spillwave.com/onkc/01MAAYBR00Y8MEQB3W2P092EDY> .
+<https://ns.spillwave.com/onkc/01MAAYBR01M1A69Q7NJD6HZAHA> <http://www.w3.org/2000/01/rdf-schema#label> "Student"@en .
+<https://ns.spillwave.com/onkc/01MAAYBR03NSAYFEXTJVJW04A7> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
+<https://ns.spillwave.com/onkc/01MAAYBR03NSAYFEXTJVJW04A7> <http://www.w3.org/2000/01/rdf-schema#comment> "One row per registration of a student, with its status and the day that status takes effect."@en .
+<https://ns.spillwave.com/onkc/01MAAYBR03NSAYFEXTJVJW04A7> <http://www.w3.org/2000/01/rdf-schema#isDefinedBy> <https://ns.spillwave.com/onkc/01MAAYBR00Y8MEQB3W2P092EDY> .
+<https://ns.spillwave.com/onkc/01MAAYBR03NSAYFEXTJVJW04A7> <http://www.w3.org/2000/01/rdf-schema#label> "Registration"@en .
+<https://ns.spillwave.com/onkc/01MAAYBR05VRZAZYPB7TBFZC3E> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#ObjectProperty> .
+<https://ns.spillwave.com/onkc/01MAAYBR05VRZAZYPB7TBFZC3E> <http://www.w3.org/2000/01/rdf-schema#isDefinedBy> <https://ns.spillwave.com/onkc/01MAAYBR00Y8MEQB3W2P092EDY> .
+<https://ns.spillwave.com/onkc/01MAAYBR05VRZAZYPB7TBFZC3E> <http://www.w3.org/2000/01/rdf-schema#label> "registers for"@en .
+<https://ns.spillwave.com/onkc/01MAAYBR060MHTW2FMS1MRDKNB> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#DatatypeProperty> .
+<https://ns.spillwave.com/onkc/01MAAYBR060MHTW2FMS1MRDKNB> <http://www.w3.org/2000/01/rdf-schema#isDefinedBy> <https://ns.spillwave.com/onkc/01MAAYBR00Y8MEQB3W2P092EDY> .
+<https://ns.spillwave.com/onkc/01MAAYBR060MHTW2FMS1MRDKNB> <http://www.w3.org/2000/01/rdf-schema#label> "student id"@en .
+<https://ns.spillwave.com/onkc/01MAAYBR071QVVJ0SXFN7DFFX1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#DatatypeProperty> .
+<https://ns.spillwave.com/onkc/01MAAYBR071QVVJ0SXFN7DFFX1> <http://www.w3.org/2000/01/rdf-schema#isDefinedBy> <https://ns.spillwave.com/onkc/01MAAYBR00Y8MEQB3W2P092EDY> .
+<https://ns.spillwave.com/onkc/01MAAYBR071QVVJ0SXFN7DFFX1> <http://www.w3.org/2000/01/rdf-schema#label> "status"@en .
+<https://ns.spillwave.com/onkc/01MAAYBR08GQ9TN6APMAQVDGH2> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#DatatypeProperty> .
+<https://ns.spillwave.com/onkc/01MAAYBR08GQ9TN6APMAQVDGH2> <http://www.w3.org/2000/01/rdf-schema#isDefinedBy> <https://ns.spillwave.com/onkc/01MAAYBR00Y8MEQB3W2P092EDY> .
+<https://ns.spillwave.com/onkc/01MAAYBR08GQ9TN6APMAQVDGH2> <http://www.w3.org/2000/01/rdf-schema#label> "effective date"@en .

@@ -29,5 +29,5 @@ python3 contracts/rel-001/v1/oracle/build_contract.py
 
 ## Open gates
 
-- **Q-011 namespace.** The lock uses the placeholder `https://onkc.invalid/pilot/`. `--release` fails with `namespace-unapproved` until Rick's literal is recorded and the lock is rebuilt.
+- **Q-011 namespace.** Decided by Rick on 2026-12-21: `https://ns.spillwave.com/onkc/`, a separate ns host that does not resolve during the pilot. The lock, profile and expected graphs use it.
 - **Tool pins.** The exact Protégé 5.6 patch and the three host builds are open. `--release` fails with `pin-open` until tickets C and D record them.

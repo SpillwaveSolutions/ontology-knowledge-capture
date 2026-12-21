@@ -30,12 +30,12 @@ FIX = ROOT / "fixtures" / "enrollment" / "v1"
 
 SCHEMA_VERSION = 1
 FIXTURE_ID = "enrollment-v1"
-# Q-011 is open. This placeholder is for synthetic vectors only and never
-# passes the release contract (see check_contracts.py --release).
+# Q-011 decided by Rick on 2026-12-21: a separate ns host on spillwave.com.
+# The base never resolves during the pilot (Q-005).
 NAMESPACE = {
-    "literal": "https://onkc.invalid/pilot/",
-    "status": "placeholder",
-    "decision": "Q-011 open: Rick chooses the literal Spillwave base",
+    "literal": "https://ns.spillwave.com/onkc/",
+    "status": "decided",
+    "decision": "Q-011 decided 2026-12-21 by Rick Hightower: separate ns host on spillwave.com",
     "dereference": False,
 }
 ACTOR = "data-engineer-01"
