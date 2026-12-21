@@ -1,0 +1,82 @@
+"""ingest(manifest) -> candidate claims, conflict groups, refusals and pins."""
+from __future__ import annotations
+
+from pathlib import Path
+
+from .canon import digest, jcs
+from .sources import EvidenceScope, Refusal, SourceReader, open_pinned, parse_rows, pin_of
+
+# Predicates that hold one value per subject. Distinct values on one subject form a conflict group.
+SINGLE_VALUED = frozenset({
+    "label", "definition", "purpose", "validFrom", "validTo", "allowedStatus", "distinctBy", "statusBy",
+    "appliesTo", "domain", "range", "datatype", "minCount", "maxCount", "field", "conceptOf", "instanceOf",
+})
+PREDICATES = SINGLE_VALUED | {"alias", "relatesTo", "transition", "subClassOf", "subPropertyOf", "deprecated"}
+
+
+def claim_id(subject: str, predicate: str, obj: dict, pin: dict) -> str:
+    return "clm_" + digest([subject, predicate, obj, pin])[:24]
+
+
+def conflict_group_id(subject: str, predicate: str) -> str:
+    return "cg_" + digest([subject, predicate])[:16]
+
+
+def ingest(manifest: dict, fixture_root: Path, scope: EvidenceScope, reader: SourceReader | None = None,
+           drafted_by: str = "extractor") -> dict:
+    """Admit every authorized, pinned assertion as a candidate claim.
+
+    Entry order does not matter: claim IDs hash the claim and its pin, and every
+    list in the result is sorted. A refused entry contributes nothing except a safe
+    refusal record.
+    """
+    reader = reader or SourceReader()
+    if manifest.get("schema_version") != 1:
+        raise ValueError("unsupported manifest schema_version")
+    claims: dict[str, dict] = {}
+    refusals, pins, rows, scopes = [], {}, {}, set()
+    for entry in manifest["entries"]:
+        try:
+            body = open_pinned(entry, fixture_root, scope, reader)
+        except Refusal as r:
+            refusals.append(r.record())
+            continue
+        pin = pin_of(entry)
+        pins[jcs(pin)] = pin
+        scopes.add(entry["requested_scope"])
+        if entry["kind"] == "rows":
+            rows[entry["entry_id"]] = {"pin": pin, "rows": parse_rows(body)}
+        for a in entry["assertions"]:
+            if a["predicate"] not in PREDICATES:
+                refusals.append({"entry_id": entry["entry_id"], "reason": "unknown-predicate",
+                                 "ref": "ref_" + digest([a["subject"], a["predicate"]])[:16]})
+                continue
+            cid = claim_id(a["subject"], a["predicate"], a["object"], pin)
+            claims[cid] = {
+                "id": cid, "subject": a["subject"], "predicate": a["predicate"], "object": a["object"],
+                "basis": a["basis"], "status": "candidate", "scope": entry["requested_scope"], "pin": pin,
+                "drafted_by": drafted_by, "conflict_group": None,
+            }
+    groups: dict = {}
+    for c in claims.values():
+        groups.setdefault((c["subject"], c["predicate"]), []).append(c)
+    conflicts = []
+    for (s, p), cs in sorted(groups.items()):
+        if p in SINGLE_VALUED and len({jcs(c["object"]) for c in cs}) > 1:
+            gid = conflict_group_id(s, p)
+            for c in cs:
+                c["conflict_group"] = gid
+            conflicts.append({"id": gid, "subject": s, "predicate": p, "claims": sorted(c["id"] for c in cs)})
+    if len(scopes) > 1:
+        raise ValueError("one ingest must use one requested scope")
+    return {
+        "envelope": "onkc.candidates/1",
+        "ontology_id": manifest["ontology_id"],
+        "subjects": sorted(manifest["subjects"], key=lambda s: s["id"]),
+        "claims": sorted(claims.values(), key=lambda c: c["id"]),
+        "conflicts": conflicts,
+        "refusals": sorted(refusals, key=lambda r: (r["entry_id"] or "", r["reason"])),
+        "pins": sorted(pins.values(), key=jcs),
+        "rows": rows,
+        "requested_scope": next(iter(scopes)) if scopes else None,
+    }

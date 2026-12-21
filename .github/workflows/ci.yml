@@ -21,5 +21,7 @@ jobs:
           pip install pytest jsonschema
       - name: Contract lock (ticket A)
         run: ./scripts/conformance contracts --offline
+      - name: Semantic core (ticket B)
+        run: ./scripts/conformance core --offline
       - name: Tests
         run: python -m pytest -q
