@@ -142,6 +142,23 @@ def test_tool_results_are_read_from_all_three_protocols():
         assert unwrap(parse_request(path, body)["results"]["call_1000"]) == ("{}", 4)
 
 
+def test_grok_2_forms_are_understood():
+    prompt = ("<manually_attached_skills>\nThe user attached these.\n\nSkill Name: onkc-export\nPath: x\n"
+              "call `/p/x/scripts/onkc`.\n</manually_attached_skills>")
+    assert activation("grok-build", "onkc-export", prompt) == "/p/x"
+    assert activation("grok-build", "onkc-resolve", prompt) is None
+    body = {"tools": [{"type": "function", "function": {"name": "Shell"}}], "messages": [
+        {"role": "tool", "tool_call_id": "call_1000", "content": json.dumps(f"exit: 0\n{BEGIN}\n{{}}\n{END} 0")}]}
+    r = parse_request("/v1/chat/completions", body)
+    assert r["tool"] == "Shell" and unwrap(r["results"]["call_1000"]) == ("{}", 0)
+
+
+def test_the_macos_sandbox_opens_only_loopback():
+    rules = H.seatbelt(Path("/tmp/w"), Path("/Users/x")).splitlines()
+    assert "(deny network*)" in rules
+    assert not [r for r in rules if r.startswith("(allow network* (") and " ip " in r]
+
+
 def test_expected_answers_never_enter_the_host_workspace():
     text = json.dumps(H.plan())
     assert "expected/" not in text and "S001" not in text

@@ -18,7 +18,8 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 BEGIN, END = "__ONKC_BEGIN__", "__ONKC_END__"
-SHELL_TOOLS = {"Bash": "command", "run_terminal_command": "command", "exec_command": "cmd"}
+SHELL_TOOLS = {"Bash": "command", "run_terminal_command": "command", "Shell": "command",
+               "exec_command": "cmd"}
 
 
 def activation(host: str, command: str, prompt: str) -> str | None:
@@ -28,7 +29,8 @@ def activation(host: str, command: str, prompt: str) -> str | None:
                       prompt)
         return m.group(1) if m else None
     head = {"claude-code": rf"<command-name>/ontology-knowledge-capture:{command}</command-name>",
-            "grok-build": rf'<skill name="{command}" args='}[host]
+            # Grok 1 names the command in a skill tag; Grok 2 attaches it as a named skill.
+            "grok-build": rf'<skill name="{command}" args=|<manually_attached_skills>[\s\S]*?\nSkill Name: {command}\n'}[host]
     if not re.search(head, prompt):
         return None
     m = re.search(r"call `([^`]+)/scripts/onkc`", prompt)
@@ -45,6 +47,15 @@ def _texts(x) -> str:
     return ""
 
 
+def _plain(text: str) -> str:
+    """Grok 2 sends a tool result as one JSON string literal."""
+    try:
+        v = json.loads(text)
+    except ValueError:
+        return text
+    return v if isinstance(v, str) else text
+
+
 def parse_request(path: str, body: dict) -> dict:
     """Protocol, shell tool, prompt text and the tool results sent so far."""
     if path.endswith("/messages"):
@@ -56,7 +67,8 @@ def parse_request(path: str, body: dict) -> dict:
         results = {i["call_id"]: _texts(i.get("output")) for i in items if i.get("type") == "function_call_output"}
     else:
         proto, items = "chat", body.get("messages", [])
-        results = {m["tool_call_id"]: _texts(m.get("content")) for m in items if m.get("role") == "tool"}
+        results = {m["tool_call_id"]: _plain(_texts(m.get("content"))) for m in items
+                   if m.get("role") == "tool"}
     prompt = "\n".join(_texts(i.get("content")) for i in items if i.get("role") == "user")
     names = [(t.get("function") or t).get("name") for t in body.get("tools") or []]
     return {"proto": proto, "tool": next((n for n in names if n in SHELL_TOOLS), None), "prompt": prompt,

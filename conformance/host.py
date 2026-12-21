@@ -52,6 +52,9 @@ ARRANGEMENTS = {
     "all": ["The model provider is a scripted loopback endpoint. It holds no model and calls no provider; it asks the "
             "host's shell tool to run a fixed list of packaged commands under the plugin root the host expanded.",
             "The API key is the literal text offline-loopback-not-a-credential."],
+    "claude-code": ["Claude Code runs a plugin from a local marketplace in place, so the installed root is the unpacked "
+                    "package folder. Its file digests are checked against the package manifest.",
+                    "Claude Code lists its own built-in plugins next to this one."],
     "codex": ["The curated plugin list at github.com/openai/plugins resolves to an empty local repository, because "
               "Codex syncs it at every start and has no switch for it.",
               "Codex has no plugin commands, so the packaged onkc skill is activated instead.",
@@ -89,7 +92,9 @@ def seatbelt(work: Path, home: Path) -> str:
                                   "Library/Keychains", ".ssh", ".aws", ".config/gh", ".netrc")]
     return "\n".join([
         "(version 1)", "(allow default)", "(deny network*)",
-        '(allow network* (local ip "localhost:*"))', '(allow network* (remote ip "localhost:*"))',
+        # Under network*, `local ip` also matches an unbound outbound socket and lets it reach any address.
+        '(allow network-bind network-inbound (local ip "localhost:*"))',
+        '(allow network-outbound (remote ip "localhost:*"))',
         f"(allow network* (local unix-socket (subpath {q(str(work))})))",
         f"(allow network* (remote unix-socket (subpath {q(str(work))})))",
         *(f"(deny file-read* file-write* (subpath {q(str(s))}))" for s in secrets)])
@@ -130,7 +135,9 @@ import json, socket
 def t(f):
     try: f(); return "open"
     except OSError as e: return "blocked:" + type(e).__name__
-print(json.dumps({"tcp 1.1.1.1:443": t(lambda: socket.create_connection(("1.1.1.1", 443), 4)),
+udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+print(json.dumps({"udp 1.1.1.1:53": t(lambda: udp.sendto(b"onkc", ("1.1.1.1", 53))),
+                  "tcp 1.1.1.1:443": t(lambda: socket.create_connection(("1.1.1.1", 443), 4)),
                   "dns example.com": t(lambda: socket.getaddrinfo("example.com", 443))}))
 """
 
