@@ -822,9 +822,9 @@ TOOLS = {
                    "archive_sha256": "064fa8695197e52f6e2c5010586cd5d6767391b9d2e30a8da2b9801325772ea8",
                    "note": "Recorded by the ticket D operator who witnessed the offline open (2026-12-21)."},
     "hosts": {
-        "claude-code": {"build": None, "status": "open"},
-        "codex": {"build": None, "status": "open"},
-        "grok-build": {"build": None, "status": "open"},
+        "claude-code": {"build": "2.1.348", "status": "pinned"},
+        "codex": {"build": "0.179.0", "status": "pinned"},
+        "grok-build": {"build": "2.0.15", "status": "pinned"},
     },
 }
 
