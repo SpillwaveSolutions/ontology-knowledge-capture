@@ -441,7 +441,7 @@ def render_review(records: list, rev_key: str) -> tuple[str, dict]:
     disp = []
     for r in records:
         for d in r["dispositions"]:
-            disp.append(f"- `{d['conflict_group']}` on `{SYM[r['id']]}` {d['predicate']}: credited "
+            disp.append(f"- `{d['conflict_group']}` on `{r['id']}` {d['predicate']}: credited "
                         f"{', '.join(f'`{x}`' for x in d['credited'])}; excluded "
                         f"{', '.join(f'`{x}`' for x in d['excluded'])}. {d['rationale']}")
     doc = "\n".join([

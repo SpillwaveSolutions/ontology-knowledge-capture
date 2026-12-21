@@ -11,7 +11,7 @@ Synthetic ONKC REL-001 fixture. Every identity, date and record here is invented
 
 ## Conflicts and dispositions
 
-- `cg_0d26339c64ee4f41` on `ADVISING` allowedStatus: credited `clm_5541e9a8304be3c7f96dcd75`; excluded `clm_5f5ba7307bca7468fc022472`. The PKC decision is recorded advising policy. The DEKC extract is legacy query behavior and is not policy (R-001).
+- `cg_0d26339c64ee4f41` on `01MAAYBR0A6RV9QHY3BS7TV00X` allowedStatus: credited `clm_5541e9a8304be3c7f96dcd75`; excluded `clm_5f5ba7307bca7468fc022472`. The PKC decision is recorded advising policy. The DEKC extract is legacy query behavior and is not policy (R-001).
 
 ## Concept view
 

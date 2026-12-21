@@ -1,6 +1,6 @@
 <https://onkc.invalid/pilot/01MAAYBR00Y8MEQB3W2P092EDY> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Ontology> .
 <https://onkc.invalid/pilot/01MAAYBR00Y8MEQB3W2P092EDY> <http://www.w3.org/2000/01/rdf-schema#label> "Enrollment ontology"@en .
-<https://onkc.invalid/pilot/01MAAYBR00Y8MEQB3W2P092EDY> <http://www.w3.org/2002/07/owl#versionIRI> <https://onkc.invalid/pilot/01MAAYBR00Y8MEQB3W2P092EDY/v/7302e32608c3ab51e3826e66d69e66643b59d69079588dd24c5c26ea91429e7e> .
+<https://onkc.invalid/pilot/01MAAYBR00Y8MEQB3W2P092EDY> <http://www.w3.org/2002/07/owl#versionIRI> <https://onkc.invalid/pilot/01MAAYBR00Y8MEQB3W2P092EDY/v/4f905ea10cdbd6a126d0291832a150271efb0fe74798c871783b2ff9617b861e> .
 <https://onkc.invalid/pilot/01MAAYBR01M1A69Q7NJD6HZAHA> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
 <https://onkc.invalid/pilot/01MAAYBR01M1A69Q7NJD6HZAHA> <http://www.w3.org/2000/01/rdf-schema#comment> "A person identified by a stable student ID."@en .
 <https://onkc.invalid/pilot/01MAAYBR01M1A69Q7NJD6HZAHA> <http://www.w3.org/2000/01/rdf-schema#isDefinedBy> <https://onkc.invalid/pilot/01MAAYBR00Y8MEQB3W2P092EDY> .
