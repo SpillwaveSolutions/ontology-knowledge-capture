@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "domain": "enrollment",
+  "note": "Test-only trusted roster for the offline replay. It cannot authorize a real artifact.",
+  "stewards": [
+    "steward-01"
+  ],
+  "principals": {
+    "steward-01": {
+      "kind": "human"
+    },
+    "author-01": {
+      "kind": "human"
+    },
+    "guest-01": {
+      "kind": "human"
+    },
+    "bot-01": {
+      "kind": "bot"
+    }
+  }
+}

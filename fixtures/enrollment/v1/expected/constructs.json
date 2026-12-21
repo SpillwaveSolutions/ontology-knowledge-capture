@@ -1,0 +1,425 @@
+{
+  "profile": "rel001-export-v1",
+  "constructs": [
+    {
+      "construct": "ontology:identity",
+      "subject": "01MAAYBR00Y8MEQB3W2P092EDY",
+      "what": "ontology IRI and version",
+      "material": true
+    },
+    {
+      "construct": "ontology:approval",
+      "subject": "01MAAYBR00Y8MEQB3W2P092EDY",
+      "what": "approved digest and approval status",
+      "material": true
+    },
+    {
+      "construct": "01MAAYBR01M1A69Q7NJD6HZAHA:identity",
+      "subject": "01MAAYBR01M1A69Q7NJD6HZAHA",
+      "what": "stable IRI",
+      "material": true
+    },
+    {
+      "construct": "01MAAYBR01M1A69Q7NJD6HZAHA:label",
+      "subject": "01MAAYBR01M1A69Q7NJD6HZAHA",
+      "what": "preferred label",
+      "material": false
+    },
+    {
+      "construct": "01MAAYBR01M1A69Q7NJD6HZAHA:provenance",
+      "subject": "01MAAYBR01M1A69Q7NJD6HZAHA",
+      "what": "authorized source pins",
+      "material": true
+    },
+    {
+      "construct": "01MAAYBR03NSAYFEXTJVJW04A7:identity",
+      "subject": "01MAAYBR03NSAYFEXTJVJW04A7",
+      "what": "stable IRI",
+      "material": true
+    },
+    {
+      "construct": "01MAAYBR03NSAYFEXTJVJW04A7:label",
+      "subject": "01MAAYBR03NSAYFEXTJVJW04A7",
+      "what": "preferred label",
+      "material": false
+    },
+    {
+      "construct": "01MAAYBR03NSAYFEXTJVJW04A7:provenance",
+      "subject": "01MAAYBR03NSAYFEXTJVJW04A7",
+      "what": "authorized source pins",
+      "material": true
+    },
+    {
+      "construct": "01MAAYBR02HMNZGN9EW5M083M0:identity",
+      "subject": "01MAAYBR02HMNZGN9EW5M083M0",
+      "what": "stable IRI",
+      "material": true
+    },
+    {
+      "construct": "01MAAYBR02HMNZGN9EW5M083M0:label",
+      "subject": "01MAAYBR02HMNZGN9EW5M083M0",
+      "what": "preferred label",
+      "material": false
+    },
+    {
+      "construct": "01MAAYBR02HMNZGN9EW5M083M0:provenance",
+      "subject": "01MAAYBR02HMNZGN9EW5M083M0",
+      "what": "authorized source pins",
+      "material": true
+    },
+    {
+      "construct": "01MAAYBR04S0NEM1SN9XJ8A84S:identity",
+      "subject": "01MAAYBR04S0NEM1SN9XJ8A84S",
+      "what": "stable IRI",
+      "material": true
+    },
+    {
+      "construct": "01MAAYBR04S0NEM1SN9XJ8A84S:label",
+      "subject": "01MAAYBR04S0NEM1SN9XJ8A84S",
+      "what": "preferred label",
+      "material": false
+    },
+    {
+      "construct": "01MAAYBR04S0NEM1SN9XJ8A84S:provenance",
+      "subject": "01MAAYBR04S0NEM1SN9XJ8A84S",
+      "what": "authorized source pins",
+      "material": true
+    },
+    {
+      "construct": "01MAAYBR05VRZAZYPB7TBFZC3E:identity",
+      "subject": "01MAAYBR05VRZAZYPB7TBFZC3E",
+      "what": "stable IRI",
+      "material": true
+    },
+    {
+      "construct": "01MAAYBR05VRZAZYPB7TBFZC3E:label",
+      "subject": "01MAAYBR05VRZAZYPB7TBFZC3E",
+      "what": "preferred label",
+      "material": false
+    },
+    {
+      "construct": "01MAAYBR05VRZAZYPB7TBFZC3E:provenance",
+      "subject": "01MAAYBR05VRZAZYPB7TBFZC3E",
+      "what": "authorized source pins",
+      "material": true
+    },
+    {
+      "construct": "01MAAYBR060MHTW2FMS1MRDKNB:identity",
+      "subject": "01MAAYBR060MHTW2FMS1MRDKNB",
+      "what": "stable IRI",
+      "material": true
+    },
+    {
+      "construct": "01MAAYBR060MHTW2FMS1MRDKNB:label",
+      "subject": "01MAAYBR060MHTW2FMS1MRDKNB",
+      "what": "preferred label",
+      "material": false
+    },
+    {
+      "construct": "01MAAYBR060MHTW2FMS1MRDKNB:provenance",
+      "subject": "01MAAYBR060MHTW2FMS1MRDKNB",
+      "what": "authorized source pins",
+      "material": true
+    },
+    {
+      "construct": "01MAAYBR071QVVJ0SXFN7DFFX1:identity",
+      "subject": "01MAAYBR071QVVJ0SXFN7DFFX1",
+      "what": "stable IRI",
+      "material": true
+    },
+    {
+      "construct": "01MAAYBR071QVVJ0SXFN7DFFX1:label",
+      "subject": "01MAAYBR071QVVJ0SXFN7DFFX1",
+      "what": "preferred label",
+      "material": false
+    },
+    {
+      "construct": "01MAAYBR071QVVJ0SXFN7DFFX1:provenance",
+      "subject": "01MAAYBR071QVVJ0SXFN7DFFX1",
+      "what": "authorized source pins",
+      "material": true
+    },
+    {
+      "construct": "01MAAYBR08GQ9TN6APMAQVDGH2:identity",
+      "subject": "01MAAYBR08GQ9TN6APMAQVDGH2",
+      "what": "stable IRI",
+      "material": true
+    },
+    {
+      "construct": "01MAAYBR08GQ9TN6APMAQVDGH2:label",
+      "subject": "01MAAYBR08GQ9TN6APMAQVDGH2",
+      "what": "preferred label",
+      "material": false
+    },
+    {
+      "construct": "01MAAYBR08GQ9TN6APMAQVDGH2:provenance",
+      "subject": "01MAAYBR08GQ9TN6APMAQVDGH2",
+      "what": "authorized source pins",
+      "material": true
+    },
+    {
+      "construct": "01MAAYBR09W7D973DH25R87091:identity",
+      "subject": "01MAAYBR09W7D973DH25R87091",
+      "what": "stable IRI",
+      "material": true
+    },
+    {
+      "construct": "01MAAYBR09W7D973DH25R87091:label",
+      "subject": "01MAAYBR09W7D973DH25R87091",
+      "what": "preferred label",
+      "material": false
+    },
+    {
+      "construct": "01MAAYBR09W7D973DH25R87091:provenance",
+      "subject": "01MAAYBR09W7D973DH25R87091",
+      "what": "authorized source pins",
+      "material": true
+    },
+    {
+      "construct": "01MAAYBR0A6RV9QHY3BS7TV00X:identity",
+      "subject": "01MAAYBR0A6RV9QHY3BS7TV00X",
+      "what": "stable IRI",
+      "material": true
+    },
+    {
+      "construct": "01MAAYBR0A6RV9QHY3BS7TV00X:label",
+      "subject": "01MAAYBR0A6RV9QHY3BS7TV00X",
+      "what": "preferred label",
+      "material": false
+    },
+    {
+      "construct": "01MAAYBR0A6RV9QHY3BS7TV00X:provenance",
+      "subject": "01MAAYBR0A6RV9QHY3BS7TV00X",
+      "what": "authorized source pins",
+      "material": true
+    },
+    {
+      "construct": "01MAAYBR01M1A69Q7NJD6HZAHA:definition",
+      "subject": "01MAAYBR01M1A69Q7NJD6HZAHA",
+      "what": "definition",
+      "material": false
+    },
+    {
+      "construct": "01MAAYBR03NSAYFEXTJVJW04A7:definition",
+      "subject": "01MAAYBR03NSAYFEXTJVJW04A7",
+      "what": "definition",
+      "material": false
+    },
+    {
+      "construct": "01MAAYBR02HMNZGN9EW5M083M0:definition",
+      "subject": "01MAAYBR02HMNZGN9EW5M083M0",
+      "what": "definition",
+      "material": false
+    },
+    {
+      "construct": "01MAAYBR04S0NEM1SN9XJ8A84S:definition",
+      "subject": "01MAAYBR04S0NEM1SN9XJ8A84S",
+      "what": "definition",
+      "material": false
+    },
+    {
+      "construct": "01MAAYBR02HMNZGN9EW5M083M0:approval",
+      "subject": "01MAAYBR02HMNZGN9EW5M083M0",
+      "what": "approval status",
+      "material": true
+    },
+    {
+      "construct": "01MAAYBR04S0NEM1SN9XJ8A84S:approval",
+      "subject": "01MAAYBR04S0NEM1SN9XJ8A84S",
+      "what": "approval status",
+      "material": true
+    },
+    {
+      "construct": "01MAAYBR09W7D973DH25R87091:approval",
+      "subject": "01MAAYBR09W7D973DH25R87091",
+      "what": "approval status",
+      "material": true
+    },
+    {
+      "construct": "01MAAYBR0A6RV9QHY3BS7TV00X:approval",
+      "subject": "01MAAYBR0A6RV9QHY3BS7TV00X",
+      "what": "approval status",
+      "material": true
+    },
+    {
+      "construct": "01MAAYBR05VRZAZYPB7TBFZC3E:approval",
+      "subject": "01MAAYBR05VRZAZYPB7TBFZC3E",
+      "what": "approval status",
+      "material": true
+    },
+    {
+      "construct": "01MAAYBR060MHTW2FMS1MRDKNB:approval",
+      "subject": "01MAAYBR060MHTW2FMS1MRDKNB",
+      "what": "approval status",
+      "material": true
+    },
+    {
+      "construct": "01MAAYBR071QVVJ0SXFN7DFFX1:approval",
+      "subject": "01MAAYBR071QVVJ0SXFN7DFFX1",
+      "what": "approval status",
+      "material": true
+    },
+    {
+      "construct": "01MAAYBR08GQ9TN6APMAQVDGH2:approval",
+      "subject": "01MAAYBR08GQ9TN6APMAQVDGH2",
+      "what": "approval status",
+      "material": true
+    },
+    {
+      "construct": "01MAAYBR02HMNZGN9EW5M083M0:conceptOf",
+      "subject": "01MAAYBR02HMNZGN9EW5M083M0",
+      "what": "link from SKOS concept to its class (distinct IDs)",
+      "material": false
+    },
+    {
+      "construct": "01MAAYBR04S0NEM1SN9XJ8A84S:conceptOf",
+      "subject": "01MAAYBR04S0NEM1SN9XJ8A84S",
+      "what": "link from SKOS concept to its class (distinct IDs)",
+      "material": false
+    },
+    {
+      "construct": "01MAAYBR05VRZAZYPB7TBFZC3E:domain-range",
+      "subject": "01MAAYBR05VRZAZYPB7TBFZC3E",
+      "what": "domain Student, range Registration",
+      "material": false
+    },
+    {
+      "construct": "01MAAYBR060MHTW2FMS1MRDKNB:cardinality",
+      "subject": "01MAAYBR060MHTW2FMS1MRDKNB",
+      "what": "exactly one per registration",
+      "material": false
+    },
+    {
+      "construct": "01MAAYBR060MHTW2FMS1MRDKNB:datatype",
+      "subject": "01MAAYBR060MHTW2FMS1MRDKNB",
+      "what": "literal datatype",
+      "material": false
+    },
+    {
+      "construct": "01MAAYBR060MHTW2FMS1MRDKNB:field",
+      "subject": "01MAAYBR060MHTW2FMS1MRDKNB",
+      "what": "source field mapping",
+      "material": false
+    },
+    {
+      "construct": "01MAAYBR071QVVJ0SXFN7DFFX1:cardinality",
+      "subject": "01MAAYBR071QVVJ0SXFN7DFFX1",
+      "what": "exactly one per registration",
+      "material": false
+    },
+    {
+      "construct": "01MAAYBR071QVVJ0SXFN7DFFX1:datatype",
+      "subject": "01MAAYBR071QVVJ0SXFN7DFFX1",
+      "what": "literal datatype",
+      "material": false
+    },
+    {
+      "construct": "01MAAYBR071QVVJ0SXFN7DFFX1:field",
+      "subject": "01MAAYBR071QVVJ0SXFN7DFFX1",
+      "what": "source field mapping",
+      "material": false
+    },
+    {
+      "construct": "01MAAYBR08GQ9TN6APMAQVDGH2:cardinality",
+      "subject": "01MAAYBR08GQ9TN6APMAQVDGH2",
+      "what": "exactly one per registration",
+      "material": false
+    },
+    {
+      "construct": "01MAAYBR08GQ9TN6APMAQVDGH2:datatype",
+      "subject": "01MAAYBR08GQ9TN6APMAQVDGH2",
+      "what": "literal datatype",
+      "material": false
+    },
+    {
+      "construct": "01MAAYBR08GQ9TN6APMAQVDGH2:field",
+      "subject": "01MAAYBR08GQ9TN6APMAQVDGH2",
+      "what": "source field mapping",
+      "material": false
+    },
+    {
+      "construct": "01MAAYBR09W7D973DH25R87091:purpose",
+      "subject": "01MAAYBR09W7D973DH25R87091",
+      "what": "purpose scope",
+      "material": true
+    },
+    {
+      "construct": "01MAAYBR09W7D973DH25R87091:period",
+      "subject": "01MAAYBR09W7D973DH25R87091",
+      "what": "inclusive validity dates",
+      "material": true
+    },
+    {
+      "construct": "01MAAYBR09W7D973DH25R87091:allowedStatus",
+      "subject": "01MAAYBR09W7D973DH25R87091",
+      "what": "inclusion status set",
+      "material": true
+    },
+    {
+      "construct": "01MAAYBR09W7D973DH25R87091:distinctBy",
+      "subject": "01MAAYBR09W7D973DH25R87091",
+      "what": "distinct-student grain",
+      "material": true
+    },
+    {
+      "construct": "01MAAYBR09W7D973DH25R87091:alias",
+      "subject": "01MAAYBR09W7D973DH25R87091",
+      "what": "alias enrolled with source",
+      "material": false
+    },
+    {
+      "construct": "01MAAYBR09W7D973DH25R87091:definition",
+      "subject": "01MAAYBR09W7D973DH25R87091",
+      "what": "rule text",
+      "material": false
+    },
+    {
+      "construct": "01MAAYBR0A6RV9QHY3BS7TV00X:purpose",
+      "subject": "01MAAYBR0A6RV9QHY3BS7TV00X",
+      "what": "purpose scope",
+      "material": true
+    },
+    {
+      "construct": "01MAAYBR0A6RV9QHY3BS7TV00X:period",
+      "subject": "01MAAYBR0A6RV9QHY3BS7TV00X",
+      "what": "inclusive validity dates",
+      "material": true
+    },
+    {
+      "construct": "01MAAYBR0A6RV9QHY3BS7TV00X:allowedStatus",
+      "subject": "01MAAYBR0A6RV9QHY3BS7TV00X",
+      "what": "inclusion status set",
+      "material": true
+    },
+    {
+      "construct": "01MAAYBR0A6RV9QHY3BS7TV00X:distinctBy",
+      "subject": "01MAAYBR0A6RV9QHY3BS7TV00X",
+      "what": "distinct-student grain",
+      "material": true
+    },
+    {
+      "construct": "01MAAYBR0A6RV9QHY3BS7TV00X:alias",
+      "subject": "01MAAYBR0A6RV9QHY3BS7TV00X",
+      "what": "alias enrolled with source",
+      "material": false
+    },
+    {
+      "construct": "01MAAYBR0A6RV9QHY3BS7TV00X:definition",
+      "subject": "01MAAYBR0A6RV9QHY3BS7TV00X",
+      "what": "rule text",
+      "material": false
+    },
+    {
+      "construct": "01MAAYBR03NSAYFEXTJVJW04A7:lifecycle",
+      "subject": "01MAAYBR03NSAYFEXTJVJW04A7",
+      "what": "status transition registered to on-leave",
+      "material": false
+    },
+    {
+      "construct": "01MAAYBR0B139VXJ6QHJN3T8ZE:example",
+      "subject": "01MAAYBR0B139VXJ6QHJN3T8ZE",
+      "what": "example Student S001 linked to Registration R001",
+      "material": false
+    }
+  ]
+}

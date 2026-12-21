@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""ONKC REL-001 conformance dispatcher.
+
+    ./scripts/conformance contracts [--offline] [--release]   ticket A
+    ./scripts/conformance core      [--offline]               ticket B
+    ./scripts/conformance outputs   [--offline]               ticket C
+    ./scripts/conformance host <codex|claude-code|grok-build> [--offline]   ticket D
+    ./scripts/conformance all       [--offline]               ticket D
+
+Each stage lives in conformance/<stage>.py and exposes main(argv) -> int. Later
+tickets add their stage module; they never replace an earlier stage. A stage that
+has not been delivered exits 2 and names the ticket that owns it.
+"""
+import importlib
+import os
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.dont_write_bytecode = True
+
+STAGES = {
+    "contracts": ("conformance.contracts", "A (#1)"),
+    "core": ("conformance.core", "B (#2)"),
+    "outputs": ("conformance.outputs", "C (#3)"),
+    "host": ("conformance.host", "D (#4)"),
+    "all": ("conformance.all", "D (#4)"),
+}
+
+
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help") or argv[0] not in STAGES:
+        print(__doc__.strip())
+        return 0 if argv and argv[0] in ("-h", "--help") else 64
+    stage, rest = argv[0], argv[1:]
+    if "--offline" in rest:
+        # Belt and braces: an offline run must never reach the network through pip or a proxy.
+        os.environ["PIP_NO_INDEX"] = "1"
+        for k in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"):
+            os.environ.pop(k, None)
+    module, owner = STAGES[stage]
+    try:
+        mod = importlib.import_module(module)
+    except ModuleNotFoundError as e:
+        if e.name == module:
+            print(f"stage '{stage}' is not delivered yet (owned by ticket {owner})")
+            return 2
+        raise
+    return mod.main(rest)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

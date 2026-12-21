@@ -1,0 +1,689 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/SpillwaveSolutions/ontology-knowledge-capture/contracts/rel-001/v1/schema.json",
+  "title": "ONKC REL-001 contract v1 shared schemas",
+  "$defs": {
+    "ulid": {
+      "type": "string",
+      "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "pin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "family",
+        "source_id",
+        "relative_path",
+        "revision",
+        "anchor"
+      ],
+      "properties": {
+        "family": {
+          "enum": [
+            "dekc",
+            "pkc"
+          ]
+        },
+        "source_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "relative_path": {
+          "type": "string",
+          "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$)).+$"
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "anchor": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$"
+        }
+      }
+    },
+    "object": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "via"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+            },
+            "via": {
+              "type": "string",
+              "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value"
+          ],
+          "properties": {
+            "value": {}
+          }
+        }
+      ]
+    },
+    "predicate": {
+      "enum": [
+        "label",
+        "alias",
+        "definition",
+        "conceptOf",
+        "instanceOf",
+        "relatesTo",
+        "transition",
+        "domain",
+        "range",
+        "datatype",
+        "minCount",
+        "maxCount",
+        "field",
+        "purpose",
+        "validFrom",
+        "validTo",
+        "allowedStatus",
+        "distinctBy",
+        "statusBy",
+        "appliesTo",
+        "subClassOf",
+        "subPropertyOf",
+        "deprecated"
+      ]
+    },
+    "assertion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "subject",
+        "predicate",
+        "object",
+        "basis"
+      ],
+      "properties": {
+        "subject": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "predicate": {
+          "$ref": "#/$defs/predicate"
+        },
+        "object": {
+          "$ref": "#/$defs/object"
+        },
+        "basis": {
+          "enum": [
+            "observed",
+            "inferred"
+          ]
+        }
+      }
+    },
+    "manifest_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entry_id",
+        "family",
+        "source_id",
+        "root",
+        "relative_path",
+        "revision",
+        "sha256",
+        "anchor",
+        "kind",
+        "requested_scope",
+        "assertions"
+      ],
+      "properties": {
+        "entry_id": {
+          "type": "string"
+        },
+        "family": {
+          "enum": [
+            "dekc",
+            "pkc"
+          ]
+        },
+        "source_id": {
+          "type": "string"
+        },
+        "root": {
+          "type": "string"
+        },
+        "relative_path": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "anchor": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "assertions",
+            "rows"
+          ]
+        },
+        "requested_scope": {
+          "type": "string"
+        },
+        "declared_permission": {
+          "type": "string",
+          "description": "Ignored. A manifest cannot authorize itself."
+        },
+        "assertions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/assertion"
+          }
+        }
+      }
+    },
+    "manifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "fixture_id",
+        "revision_label",
+        "ontology_id",
+        "subjects",
+        "entries"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "fixture_id": {
+          "type": "string"
+        },
+        "revision_label": {
+          "type": "string"
+        },
+        "ontology_id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "subjects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "type",
+              "kind"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+              },
+              "type": {
+                "enum": [
+                  "OntologyConcept",
+                  "Property",
+                  "BusinessRule"
+                ]
+              },
+              "kind": {
+                "enum": [
+                  "class",
+                  "concept",
+                  "individual",
+                  "object",
+                  "datatype",
+                  "rule"
+                ]
+              }
+            }
+          }
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/manifest_entry"
+          }
+        }
+      }
+    },
+    "claim": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "subject",
+        "predicate",
+        "object",
+        "basis",
+        "status",
+        "scope",
+        "pin",
+        "drafted_by",
+        "conflict_group"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^clm_[0-9a-f]{24}$"
+        },
+        "subject": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "predicate": {
+          "$ref": "#/$defs/predicate"
+        },
+        "object": {
+          "$ref": "#/$defs/object"
+        },
+        "basis": {
+          "enum": [
+            "observed",
+            "inferred"
+          ]
+        },
+        "status": {
+          "enum": [
+            "candidate",
+            "deprecated"
+          ],
+          "description": "Approval is never written on a claim; it comes only from a verified review of the snapshot."
+        },
+        "scope": {
+          "type": "string"
+        },
+        "pin": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "family",
+            "source_id",
+            "relative_path",
+            "revision",
+            "anchor"
+          ],
+          "properties": {
+            "family": {
+              "enum": [
+                "dekc",
+                "pkc"
+              ]
+            },
+            "source_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "relative_path": {
+              "type": "string",
+              "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$)).+$"
+            },
+            "revision": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "anchor": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]+$"
+            }
+          }
+        },
+        "drafted_by": {
+          "enum": [
+            "extractor",
+            "ai",
+            "steward"
+          ]
+        },
+        "conflict_group": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^cg_[0-9a-f]{16}$"
+        }
+      }
+    },
+    "disposition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "subject",
+        "conflict_group",
+        "predicate",
+        "credited",
+        "excluded",
+        "rationale"
+      ],
+      "properties": {
+        "subject": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "conflict_group": {
+          "type": "string"
+        },
+        "predicate": {
+          "type": "string"
+        },
+        "credited": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "excluded": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "rationale": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "kind",
+        "claims",
+        "dispositions"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "type": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "claims": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/claim"
+          }
+        },
+        "dispositions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/disposition"
+          }
+        }
+      }
+    },
+    "snapshot_manifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "ontology_id",
+        "records",
+        "pins",
+        "scope",
+        "documents"
+      ],
+      "description": "Approval digest = SHA-256 of RFC 8785 canonical JSON of this object. Excludes the digest itself, version labels, review events, exports and receipts.",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "ontology_id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "records": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/record"
+          }
+        },
+        "pins": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "family",
+              "source_id",
+              "relative_path",
+              "revision",
+              "anchor"
+            ],
+            "properties": {
+              "family": {
+                "enum": [
+                  "dekc",
+                  "pkc"
+                ]
+              },
+              "source_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "relative_path": {
+                "type": "string",
+                "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$)).+$"
+              },
+              "revision": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "anchor": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]+$"
+              }
+            }
+          }
+        },
+        "scope": {
+          "type": "object",
+          "required": [
+            "scope_id",
+            "actor",
+            "requested_scope"
+          ]
+        },
+        "documents": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "path",
+              "sha256"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "review_event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "event_id",
+        "repository",
+        "pr",
+        "reviewed_head",
+        "snapshot_digest",
+        "principal",
+        "review_id",
+        "decision",
+        "state"
+      ],
+      "properties": {
+        "event_id": {
+          "type": "string"
+        },
+        "repository": {
+          "type": "string"
+        },
+        "pr": {
+          "type": "integer"
+        },
+        "reviewed_head": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "snapshot_digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "principal": {
+          "type": "string"
+        },
+        "review_id": {
+          "type": "integer"
+        },
+        "decision": {
+          "enum": [
+            "APPROVED",
+            "CHANGES_REQUESTED",
+            "REJECTED"
+          ]
+        },
+        "state": {
+          "enum": [
+            "active",
+            "dismissed"
+          ]
+        }
+      }
+    },
+    "evidence_scope": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "scope_id",
+        "actor",
+        "grants"
+      ],
+      "properties": {
+        "grants": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "family",
+              "source_id",
+              "root",
+              "relative_path",
+              "revision",
+              "anchor"
+            ],
+            "properties": {
+              "family": {
+                "type": "string"
+              },
+              "source_id": {
+                "type": "string"
+              },
+              "root": {
+                "type": "string"
+              },
+              "relative_path": {
+                "type": "string"
+              },
+              "revision": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "anchor": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "resolve_result": {
+      "type": "object",
+      "required": [
+        "result"
+      ],
+      "properties": {
+        "result": {
+          "enum": [
+            "resolved",
+            "clarify",
+            "no_match"
+          ]
+        },
+        "reason": {
+          "enum": [
+            "missing-purpose",
+            "missing-as-of",
+            "unsupported-purpose",
+            "no-rule-in-effect",
+            "unknown-term",
+            "snapshot-not-approved",
+            "ambiguous"
+          ]
+        }
+      }
+    },
+    "review_outcome": {
+      "enum": [
+        "approved",
+        "returned",
+        "rejected",
+        "refused:not-steward",
+        "refused:bot",
+        "refused:self-review",
+        "refused:stale-head",
+        "refused:dismissed",
+        "refused:digest-mismatch",
+        "refused:unknown-principal"
+      ]
+    }
+  }
+}

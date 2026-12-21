@@ -1,0 +1,59 @@
+{
+  "events": [
+    {
+      "event_id": "ev-guest-approves-a",
+      "revision": "a",
+      "outcome": "refused:not-steward"
+    },
+    {
+      "event_id": "ev-bot-approves-a",
+      "revision": "a",
+      "outcome": "refused:bot"
+    },
+    {
+      "event_id": "ev-author-approves-a",
+      "revision": "a",
+      "outcome": "refused:self-review"
+    },
+    {
+      "event_id": "ev-steward-approves-a",
+      "revision": "a",
+      "outcome": "approved"
+    },
+    {
+      "event_id": "ev-steward-returns-b",
+      "revision": "b",
+      "outcome": "returned"
+    },
+    {
+      "event_id": "ev-steward-rejects-b",
+      "revision": "b",
+      "outcome": "rejected"
+    },
+    {
+      "event_id": "ev-steward-stale-b",
+      "revision": "b",
+      "outcome": "refused:stale-head"
+    },
+    {
+      "event_id": "ev-steward-dismissed-b",
+      "revision": "b",
+      "outcome": "refused:dismissed"
+    },
+    {
+      "event_id": "ev-steward-wrong-digest",
+      "revision": "b",
+      "outcome": "refused:digest-mismatch"
+    },
+    {
+      "event_id": "ev-unknown-approves-b",
+      "revision": "b",
+      "outcome": "refused:unknown-principal"
+    },
+    {
+      "event_id": "ev-steward-approves-holdout",
+      "revision": "holdout",
+      "outcome": "approved"
+    }
+  ]
+}

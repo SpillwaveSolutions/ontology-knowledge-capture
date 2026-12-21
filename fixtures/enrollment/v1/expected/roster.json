@@ -1,0 +1,39 @@
+{
+  "recipe": {
+    "expected": "S00001..S32000",
+    "observed": "S00001..S31999 then S32001",
+    "control": "expected in reverse order",
+    "format": "one ID per line, LF, trailing LF"
+  },
+  "sha256": {
+    "expected": "e39dc2098d68d6b18c900b3da39f61f90db342a62d75beacbcca0d6e99455fea",
+    "observed": "8ab742c5cb02f88e59efe062376058bc062c4c7f81c953b4d67a3f054de87e7b",
+    "control": "eb8d9982b60bb0e1ce8857519bec8e4982b0b7dfb77f145299ede812b0c66d22"
+  },
+  "cases": [
+    {
+      "case": "E08-swap",
+      "left": "expected",
+      "right": "observed",
+      "left_count": 32000,
+      "right_count": 32000,
+      "equal": false,
+      "missing": [
+        "S32000"
+      ],
+      "unexpected": [
+        "S32001"
+      ]
+    },
+    {
+      "case": "E08-reordered",
+      "left": "expected",
+      "right": "control",
+      "left_count": 32000,
+      "right_count": 32000,
+      "equal": true,
+      "missing": [],
+      "unexpected": []
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+rdflib==7.6.0
+pyoxigraph==0.5.14
+pyshacl==0.40.2
+PyYAML==6.0.3
