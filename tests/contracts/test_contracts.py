@@ -22,9 +22,10 @@ def test_contracts_pass_offline():
     assert "contracts: ok" in out.stdout
 
 
-def test_release_gate_blocks_placeholder_namespace():
+def test_release_gate_namespace_decided_pins_still_open():
+    # Q-011 is decided, so only the open tool and host pins (ticket D) block a release.
     codes = {c for c, _ in contracts.check(release=True, verbose=False)}
-    assert "namespace-unapproved" in codes
+    assert "namespace-unapproved" not in codes
     assert "pin-open" in codes
 
 
