@@ -634,6 +634,9 @@ def build_graphs(records: list, digest: str, pins_by_subject: dict) -> dict:
               f"{R(sym)} {iri(P+'approvalStatus')} {lit('approved')}"]
         sources(sym, o)
     o.append(f"{R('STUDENT_CONCEPT')} {R('REGISTERS_FOR')} {R('REGISTRATION_CONCEPT')}")
+    for sym in ("STUDENT_CLASS", "REGISTRATION_CLASS"):
+        # class provenance is material; the OWL file carries no annotations beyond the allowlist
+        sources(sym, o)
     for sym in ("STUDENT_ID", "STATUS", "EFFECTIVE_DATE", "REGISTERS_FOR"):
         o += [f"{R(sym)} {iri(RDF+'type')} {iri(RDF+'Property')}",
               f"{R(sym)} {iri(RDFS+'label')} {lit(v(sym, 'label')['value'], lang='en')}",
