@@ -23,7 +23,7 @@ jobs:
         run: ./scripts/conformance contracts --offline
       - name: Semantic core (ticket B)
         run: ./scripts/conformance core --offline
-      - name: Pinned Mermaid renderer (lock: @mermaid-js/mermaid-cli 12.2.0)
+      - name: "Pinned Mermaid renderer (lock: @mermaid-js/mermaid-cli 12.2.0)"
         run: |
           npm install --no-save --prefix "$RUNNER_TEMP/mmdc" @mermaid-js/mermaid-cli@12.2.0
           echo "ONKC_MMDC=$RUNNER_TEMP/mmdc/node_modules/.bin/mmdc" >> "$GITHUB_ENV"
