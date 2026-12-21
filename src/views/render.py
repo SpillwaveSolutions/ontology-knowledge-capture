@@ -77,12 +77,18 @@ def render(records: list[dict]) -> str:
            "## Scoped rules", "",
            "| ID | Rule | Purpose | Valid from | Valid to | Allowed status | Distinct by |",
            "|---|---|---|---|---|---|---|"]
+    def cell(r, pred, fmt=lambda v: v["value"]):
+        # An undisposed conflict shows every candidate value, so a reviewer sees it.
+        vs = values(r, pred)
+        if len(vs) > 1:
+            return "CONFLICT: " + " vs ".join(fmt(v) for v in vs)
+        return fmt(vs[0]) if vs else ""
+
     for r in rules:
-        grain = value(r, "distinctBy")
-        out.append(f"| `{r['id']}` | {_label(r)} | {value(r, 'purpose')['value']} | "
-                   f"{value(r, 'validFrom')['value']} | {value(r, 'validTo')['value']} | "
-                   f"{', '.join(value(r, 'allowedStatus')['value'])} | "
-                   f"{_label(by[grain['id']]) if grain else ''} |")
+        out.append(f"| `{r['id']}` | {_label(r)} | {cell(r, 'purpose')} | "
+                   f"{cell(r, 'validFrom')} | {cell(r, 'validTo')} | "
+                   f"{cell(r, 'allowedStatus', lambda v: ', '.join(v['value']))} | "
+                   f"{cell(r, 'distinctBy', lambda v: _label(by[v['id']]))} |")
     out += ["", "## Conflicts and dispositions", ""]
     disp = []
     for r in records:
@@ -90,6 +96,16 @@ def render(records: list[dict]) -> str:
             disp.append(f"- `{d['conflict_group']}` on `{r['id']}` {d['predicate']}: credited "
                         f"{', '.join(f'`{x}`' for x in d['credited'])}; excluded "
                         f"{', '.join(f'`{x}`' for x in d['excluded'])}. {d['rationale']}")
+    disposed = {d["conflict_group"] for r in records for d in r["dispositions"]}
+    open_groups = {}
+    for r in records:
+        for c in r["claims"]:
+            g = c.get("conflict_group")
+            if g and g not in disposed:
+                open_groups.setdefault((g, r["id"], c["predicate"]), []).append(c["id"])
+    for (g, rid, pred), ids in sorted(open_groups.items()):
+        disp.append(f"- `{g}` on `{rid}` {pred}: UNRESOLVED between "
+                    f"{', '.join(f'`{x}`' for x in sorted(ids))}. Needs a steward disposition before approval.")
     out += disp or ["None."]
     out += ["", "## Concept view", "", "```mermaid", "classDiagram"]
     for r in classes + rules:

@@ -817,13 +817,14 @@ TOOLS = {
     "shacl_validator": {"name": "pyshacl", "version": "0.40.2"},
     "mermaid_renderer": {"name": "@mermaid-js/mermaid-cli", "version": "12.2.0",
                          "integrity": "sha512-oPfUxf4ly4MEf2wIgJh7DvtCz5mQFn9KFqCOZv5k2Vo7AtCAXO3NULy3W3UpNHDrP05Lbld7Gn6XeUgUWVpA2g=="},
-    "owl_editor": {"name": "Protege", "version": "5.6.x", "status": "open",
-                   "note": "Exact 5.6 patch and archive SHA-256 to be recorded by the operator who witnesses "
-                           "the offline open (ticket C/D)."},
+    "owl_editor": {"name": "Protege", "version": "5.6.9", "status": "pinned",
+                   "archive": "Protege-5.6.9-linux.tar.gz",
+                   "archive_sha256": "064fa8695197e52f6e2c5010586cd5d6767391b9d2e30a8da2b9801325772ea8",
+                   "note": "Recorded by the ticket D operator who witnessed the offline open (2026-12-21)."},
     "hosts": {
-        "claude-code": {"build": None, "status": "open"},
-        "codex": {"build": None, "status": "open"},
-        "grok-build": {"build": None, "status": "open"},
+        "claude-code": {"build": "2.1.348", "status": "pinned"},
+        "codex": {"build": "0.179.0", "status": "pinned"},
+        "grok-build": {"build": "2.0.15", "status": "pinned"},
     },
 }
 

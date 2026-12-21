@@ -83,13 +83,18 @@ def main(argv=None) -> int:
     if a.cmd == "review":
         store = Store(Path(a.state))
         src = ReviewSource(load_json(Path(a.replay)))
-        ev = src.events[a.event]
+        ev = src.events.get(a.event)
+        if ev is None:
+            _print({"envelope": "onkc.error/1", "error": "unknown-event", "event_id": a.event})
+            return 2
         head_digest = src.prs.get(ev["pr"], {}).get("digest_by_head", {}).get(ev["reviewed_head"])
         try:
-            local = store.get(head_digest)["digest"] if head_digest else None
+            local_snap = store.get(head_digest) if head_digest else None
         except StoreError:
-            local = None
-        rec = decide(ev, src, load_json(Path(a.roster)), local)
+            local_snap = None
+        local = local_snap["digest"] if local_snap else None
+        blocked = bool(local_snap and local_snap.get("blocked"))
+        rec = decide(ev, src, load_json(Path(a.roster)), local, blocked=blocked)
         store.record(rec)
         _print(rec)
         return 0 if rec["outcome"] in ("approved", "returned", "rejected") else 3
@@ -97,8 +102,11 @@ def main(argv=None) -> int:
         store = Store(Path(a.state))
         try:
             snap = store.read_approved(a.digest)
-        except StoreError:
-            _print(resolve(None, a.term, a.purpose, a.as_of, approved=False))
+        except StoreError as e:
+            out = resolve(None, a.term, a.purpose, a.as_of, approved=False)
+            if str(e) in ("rows-not-bound", "invalid-digest", "snapshot-blocked", "stored snapshot fails its digest"):
+                out["reason"] = str(e).replace(" ", "-")
+            _print(out)
             return 0
         rows = next(iter(snap.get("rows", {}).values()), {}).get("rows")
         _print(resolve(snap, a.term, a.purpose, a.as_of, approved=True, rows=rows))

@@ -32,12 +32,33 @@ def _scope(rule: dict) -> dict:
             "valid_from": value(rule, "validFrom")["value"], "valid_to": value(rule, "validTo")["value"]}
 
 
-def _members(rule: dict, snapshot: dict, rows: list[dict]) -> list[str]:
+def _date_column(rule: dict, snapshot: dict) -> str | None:
+    """The one xsd:date field on the class the rule applies to, if there is exactly one."""
+    target = value(rule, "appliesTo")["id"]
+    cols = []
+    for r in snapshot["manifest"]["records"]:
+        if r["kind"] != "datatype":
+            continue
+        dom, dt, f = value(r, "domain"), value(r, "datatype"), value(r, "field")
+        if dom and dom["id"] == target and dt and dt["value"] == "xsd:date" and f:
+            cols.append(f["value"].split(".")[-1])
+    return cols[0] if len(cols) == 1 else None
+
+
+def _members(rule: dict, snapshot: dict, rows: list[dict], as_of: _dt.date | None = None) -> list[str]:
+    """Distinct members whose status is in the rule's set. When the target class has
+    one date field, a row counts only once it is effective on the as-of date: a
+    registration that starts later does not exist yet."""
     recs = _by_id(snapshot)
     status_col = value(recs[value(rule, "statusBy")["id"]], "field")["value"].split(".")[-1]
     key_col = value(recs[value(rule, "distinctBy")["id"]], "field")["value"].split(".")[-1]
     allowed = set(value(rule, "allowedStatus")["value"])
-    return sorted({r[key_col] for r in rows if r.get(status_col) in allowed})
+    date_col = _date_column(rule, snapshot) if as_of else None
+
+    def live(r):
+        return date_col is None or (r.get(date_col) and _date(r[date_col]) <= as_of)
+
+    return sorted({r[key_col] for r in rows if r.get(status_col) in allowed and live(r)})
 
 
 def resolve(snapshot: dict | None, term: str, purpose: str | None, as_of: str | None,
@@ -66,7 +87,7 @@ def resolve(snapshot: dict | None, term: str, purpose: str | None, as_of: str | 
     try:
         day = _date(as_of)
     except ValueError:
-        return res("clarify", "missing-as-of")
+        return res("clarify", "invalid-as-of")
     for_purpose = [r for r in named if value(r, "purpose")["value"] == purpose]
     if not for_purpose:
         return res("no_match", "unsupported-purpose")
@@ -85,7 +106,7 @@ def resolve(snapshot: dict | None, term: str, purpose: str | None, as_of: str | 
               approved_digest=snapshot["digest"],
               citations=[{"family": f, "source_id": s, "revision": v, "anchor": a} for f, s, v, a in citations])
     if rows is not None:
-        out["members"] = _members(rule, snapshot, rows)
+        out["members"] = _members(rule, snapshot, rows, day)
     return out
 
 

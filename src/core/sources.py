@@ -78,8 +78,12 @@ def section(text: str, anchor: str) -> str | None:
     return None if out is None else "\n".join(out)
 
 
-def open_pinned(entry: dict, fixture_root: Path, scope: EvidenceScope, reader: SourceReader) -> str:
-    """Return the anchored section text of an authorized, pinned source, or raise Refusal."""
+def open_pinned(entry: dict, fixture_root: Path, scope: EvidenceScope, reader: SourceReader,
+                with_text: bool = False):
+    """Return the anchored section text of an authorized, pinned source, or raise Refusal.
+
+    With with_text, return (whole file text, section text) so a caller can bind
+    derived data to the pinned revision."""
     if not scope.allows(entry):
         raise Refusal("not-granted", entry)
     # A manifest field such as declared_permission is ignored: only the scope grants.
@@ -106,7 +110,7 @@ def open_pinned(entry: dict, fixture_root: Path, scope: EvidenceScope, reader: S
     body = section(text, entry["anchor"])
     if body is None:
         raise Refusal("anchor-missing", entry)
-    return body
+    return (text, body) if with_text else body
 
 
 def parse_rows(section_text: str) -> list[dict]:

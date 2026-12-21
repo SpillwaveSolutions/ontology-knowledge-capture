@@ -326,6 +326,34 @@ def mutations(run, snaps, p, tmp):
             "count-registrations": count_regs,
             "drop-approval": drop(lambda t: t[1] in (IRI(P + "approvalStatus"), IRI(P + "approvedDigest"))),
             "drop-purpose": drop(lambda t: on(A)(t[0]) and t[1] == IRI(P + "purpose"))}
+    def sub(files, pred, new):
+        return lambda g: {f: [(s, q, new(o)) if f in files and pred(s, q, o) else (s, q, o) for s, q, o in ts]
+                          for f, ts in g.items()}
+
+    isA = lambda s: s.startswith(p.iri(A))  # noqa: E731
+    xd = "http://www.w3.org/2001/XMLSchema#date"
+    # Changed values, not only dropped ones (ticket D review): each must still block delivery.
+    extra = [
+        ("period changed in shapes.ttl only", "fail:period",
+         sub(("shapes.ttl",), lambda s, q, o: isA(s) and q == P + "validTo", lambda o: Lit("2099-12-31", xd))),
+        ("period changed in every file", "refuse:period",
+         sub(("ontology.ttl", "shapes.ttl"), lambda s, q, o: isA(s) and q == P + "validTo",
+             lambda o: Lit("2099-12-31", xd))),
+        ("purpose changed in ontology.ttl only", "fail:purpose",
+         sub(("ontology.ttl",), lambda s, q, o: isA(s) and q == P + "purpose", lambda o: Lit("annual-census"))),
+        ("shape status pattern widened", "fail:status-set",
+         sub(("shapes.ttl",), lambda s, q, o: isA(s) and q == SH + "pattern",
+             lambda o: Lit("^(registered|on-leave|withdrawn)$"))),
+    ]
+    for name, want, mut in extra:
+        out = tmp / ("mut-" + name.replace(" ", "-"))
+        try:
+            export(snaps["a"], True, out, p, mutate=mut)
+            code = "ok"
+        except ExportRefused as e:
+            code = e.code
+        run.check(f"E11 mutation {name} -> {want}", code == want and (not out.exists() or not any(out.iterdir())),
+                  code)
     for m in load_json(EXP / "fidelity.json")["mutations"]:
         out = tmp / f"mut-{m['id']}"
         try:

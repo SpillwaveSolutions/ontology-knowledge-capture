@@ -37,7 +37,7 @@ def ingest(manifest: dict, fixture_root: Path, scope: EvidenceScope, reader: Sou
     refusals, pins, rows, scopes = [], {}, {}, set()
     for entry in manifest["entries"]:
         try:
-            body = open_pinned(entry, fixture_root, scope, reader)
+            text, body = open_pinned(entry, fixture_root, scope, reader, with_text=True)
         except Refusal as r:
             refusals.append(r.record())
             continue
@@ -45,7 +45,9 @@ def ingest(manifest: dict, fixture_root: Path, scope: EvidenceScope, reader: Sou
         pins[jcs(pin)] = pin
         scopes.add(entry["requested_scope"])
         if entry["kind"] == "rows":
-            rows[entry["entry_id"]] = {"pin": pin, "rows": parse_rows(body)}
+            # The file text travels with the rows so a store can re-check them against the
+            # pinned revision, which the snapshot digest covers.
+            rows[entry["entry_id"]] = {"pin": pin, "rows": parse_rows(body), "source_text": text}
         for a in entry["assertions"]:
             if a["predicate"] not in PREDICATES:
                 refusals.append({"entry_id": entry["entry_id"], "reason": "unknown-predicate",
