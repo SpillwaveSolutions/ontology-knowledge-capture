@@ -1,0 +1,44 @@
+{
+  "name": "ontology-knowledge-capture",
+  "version": "0.1.0",
+  "description": "Ontology Knowledge Capture (ONKC): turn DEKC and PKC evidence into a reviewed, versioned OKF ontology with Mermaid review views and Turtle, OWL declaration and SHACL exports with loss receipts. Codex-native skills port.",
+  "author": {
+    "name": "Rick Hightower",
+    "url": "https://github.com/RichardHightower"
+  },
+  "homepage": "https://github.com/SpillwaveSolutions/ontology-knowledge-capture",
+  "repository": "https://github.com/SpillwaveSolutions/ontology-knowledge-capture",
+  "license": "MIT",
+  "keywords": [
+    "onkc",
+    "okf",
+    "ontology",
+    "skos",
+    "owl",
+    "shacl",
+    "dekc",
+    "pkc",
+    "claude-code",
+    "grok-build",
+    "codex"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Ontology Knowledge Capture",
+    "shortDescription": "Reviewed ontology from DEKC and PKC evidence",
+    "longDescription": "Capture pinned claims from authorized DEKC and PKC sources, review them as OKF Markdown with Mermaid views, resolve terms by purpose and date from approved versions only, and export Turtle, OWL declarations and SHACL with per-file loss receipts.",
+    "developerName": "Spillwave Solutions",
+    "category": "Productivity",
+    "capabilities": [
+      "Read",
+      "Write"
+    ],
+    "websiteURL": "https://github.com/SpillwaveSolutions/ontology-knowledge-capture",
+    "defaultPrompt": [
+      "Capture the enrollment ontology from these packs.",
+      "Who counts as enrolled for advising outreach on 2026-10-01?",
+      "Export the approved ontology with receipts."
+    ],
+    "brandColor": "#4F46E5"
+  }
+}

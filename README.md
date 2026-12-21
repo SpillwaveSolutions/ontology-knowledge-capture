@@ -5,3 +5,40 @@ ONKC is a Second Brain ContentPack that turns DEKC and PKC project evidence into
 Status: REL-001 pilot in progress. Requirements live in [`docs/prd/`](docs/prd/prd.md) (PRD 0.3.0), with the enrollment contract in [`docs/prd/appendix/rel-001-contract.md`](docs/prd/appendix/rel-001-contract.md) and the work plan in [`docs/prd/appendix/rel-001-plan.md`](docs/prd/appendix/rel-001-plan.md).
 
 Umbrella ticket: SpillwaveSolutions/planning-board#510.
+
+## Use
+
+```bash
+F=fixtures/enrollment/v1; C=contracts/rel-001/v1
+./scripts/onkc render --manifest $F/manifest.json --scope $C/evidence-scope.json --fixture-root $F \
+  --dispositions $F/review/dispositions.json --out /tmp/ontology.md      # candidate review text
+./scripts/onkc seal --manifest $F/manifest.json --scope $C/evidence-scope.json --fixture-root $F \
+  --review $F/review --state .onkc                                        # sealed, not approved
+./scripts/onkc review --replay $C/review-replay.json --roster $C/steward-roster.json \
+  --event ev-steward-approves-a --state .onkc                             # test-only review replay
+./scripts/onkc resolve --state .onkc --term enrolled --purpose advising-outreach --as-of 2026-10-01
+./scripts/onkc export --state .onkc --out out/                            # Turtle, OWL, SHACL + receipts
+```
+
+An export refuses an unapproved version, a lost material construct (approval,
+identity, purpose, period, provenance) and any rule whose exported status set
+or grain no longer reproduces the roster. A refusal writes no files.
+
+## Package
+
+`python3 pack/build.py` writes a reproducible `dist/onkc-<version>.tgz` with one
+core (`src/`) and the Claude Code, Codex and Grok Build entry points.
+`python3 pack/install.py dist/onkc-<version>.tgz <dir>` installs it from the
+local file and verifies every file digest.
+
+## Conformance
+
+```bash
+./scripts/conformance contracts --offline   # A: contract lock
+./scripts/conformance core --offline        # B: E01-E09 core cases
+ONKC_MMDC=<mmdc 12.2.0> ./scripts/conformance outputs --offline   # C: E10, E05b, E11, package
+```
+
+The Protégé offline open of `declarations.ttl` is workstation evidence, recorded
+at `evidence/protege/<declarations sha256>.json`; until it exists the outputs
+stage reports it as pending (exit 3).
