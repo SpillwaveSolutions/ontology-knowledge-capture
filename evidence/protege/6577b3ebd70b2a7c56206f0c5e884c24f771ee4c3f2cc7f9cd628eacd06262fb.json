@@ -1,0 +1,36 @@
+{
+  "schema": "onkc.editor-receipt/1",
+  "declarations_sha256": "6577b3ebd70b2a7c56206f0c5e884c24f771ee4c3f2cc7f9cd628eacd06262fb",
+  "offline": true,
+  "offline_proof": "Linux network namespace with loopback only; a connect to 1.1.1.1:443 failed, and Protégé's own registry checks were refused.",
+  "protege_version": "5.6.9",
+  "protege_archive": "Protege-5.6.9-linux.tar.gz",
+  "protege_archive_sha256": "064fa8695197e52f6e2c5010586cd5d6767391b9d2e30a8da2b9801325772ea8",
+  "platform": "Linux x86_64, bundled JRE, Xvfb display",
+  "witness": "ticket D session (Claude Code), from the Protégé window",
+  "observed_at": "2026-12-21T23:14Z",
+  "ontology_iri": "https://ns.spillwave.com/onkc/01MAAYBR00Y8MEQB3W2P092EDY",
+  "classes": [
+    "Registration",
+    "Student"
+  ],
+  "object_properties": [
+    "registers for"
+  ],
+  "data_properties": [
+    "effective date",
+    "status",
+    "student id"
+  ],
+  "metrics": {
+    "axioms": 20,
+    "logical_axioms": 0,
+    "classes": 2,
+    "object_properties": 1,
+    "data_properties": 3,
+    "individuals": 0
+  },
+  "load_message": "Loading for ontology and imports closure successfully completed",
+  "screenshot": "6577b3ebd70b2a7c56206f0c5e884c24f771ee4c3f2cc7f9cd628eacd06262fb.png",
+  "screenshot_sha256": "367cc45b792d7123b5b3c6f143c7c5d4668d0bb8cee8995f93630836863fb948"
+}
