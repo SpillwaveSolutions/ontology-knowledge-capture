@@ -172,9 +172,9 @@
     "contracts/rel-001/v1/schema.json": "673126a2c43be115e11c4a06b8b175ea9fac79d654d5934375f1931f5db57f73",
     "contracts/rel-001/v1/steward-roster.json": "7f020ce4ca0b861049f02e69c7e72d7d59dfcddbce7c8ba8afbbe7b83c0a7aaa",
     "offline/README.md": "9a7bb2e5bcb952f71979246e916700240a9cb79348a1bb8213c88453736672a1",
-    "offline/cache-inventory.sha256": "046b4f39ae435edad19d18d769a040f408e2d5cf5dda518336703bda495a37f5",
+    "offline/cache-inventory.sha256": "d1d5b6e02bc3db6fc6ca5c6634c793aa8311b47095fd3ea8636a500988b1ec41",
     "offline/make-cache.sh": "e4639c5b7d0bf05bf7dda8ebc9c551dbb7f6ea1d06fd93ac197dd55898eac489",
-    "offline/requirements-lock.txt": "e36a54c1bd0b9389a7b5df449d80dc2af7eb30cf3acb99b95403bd3460c8b830",
+    "offline/requirements-lock.txt": "e2d194528a96b9c0f4fa2068073bd403806fc4be99b9d53e97b4675e632be526",
     "offline/requirements.in": "94c37cd45fefcc6a6b4640b489773ffaee824a8acd58caaaac1c78843d8728b2"
   }
 }

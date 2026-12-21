@@ -42,3 +42,11 @@ wcwidth==0.9.6 \
     --hash=sha256:282021de86c9a0df4e256368e23fb3051e125a796e3e1c23a127a0f7facfe08c \
     --hash=sha256:588d1eca0332b5032ac36d659a429f6a0ed37e30a9160101d08352568d9f7349 \
     --hash=sha256:a1e564ff7fc57c735e8d798048c2be7ccad6f6e8caa5e2e44979ec56b98aa85c
+
+# Needed by pyshacl on CPython < 3.12 only.
+importlib-metadata==10.2.0 ; python_version < "3.12" \
+    --hash=sha256:c7a4bf1c7479601f6b8e437cfc14f4f77028ba62a8f34ae95cd93d9774dfba51
+lazy-importer==0.1.0 ; python_version < "3.12" \
+    --hash=sha256:bd93fab7bef18e842eea02b839410954d37889140dc64ca4d9680aec6880c739
+zipp==4.1.2 ; python_version < "3.12" \
+    --hash=sha256:b30cb6cd253122169c47de245ca24a86bac2a5d3802ba15bf7ba6414eb9e144d
