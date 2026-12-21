@@ -102,16 +102,16 @@
     },
     "hosts": {
       "claude-code": {
-        "build": null,
-        "status": "open"
+        "build": "2.1.348",
+        "status": "pinned"
       },
       "codex": {
-        "build": null,
-        "status": "open"
+        "build": "0.179.0",
+        "status": "pinned"
       },
       "grok-build": {
-        "build": null,
-        "status": "open"
+        "build": "2.0.15",
+        "status": "pinned"
       }
     }
   },
@@ -167,7 +167,7 @@
     "fixtures/enrollment/v1/sources/pkc/decisions/restricted.md": "976d28c1af1302c8e4e7302d9418b898f54491cc86773d2f219fad25e6dbba52",
     "contracts/rel-001/v1/README.md": "599ecf5ed448928f5dba950ad154220dfdd32a012aba0232dc96bbe34f7ea457",
     "contracts/rel-001/v1/evidence-scope.json": "eedf7f8f4d4103a77a849c63c70f066f3234b3eb7ae220fa215ce54cdfde1107",
-    "contracts/rel-001/v1/oracle/build_contract.py": "129326b13cfa42b1a407d262c27a29d2ab457ba1b7dd8b5cf4fd55c023901b8d",
+    "contracts/rel-001/v1/oracle/build_contract.py": "378879a1e6c373b4405b7e8d8397b2b061e6970c94885cda83a663f08c44f450",
     "contracts/rel-001/v1/oracle/jcs.py": "793ee7821946aa8ef0c275a44210fc941ff108e0ce704ef0f70c30e05238bec4",
     "contracts/rel-001/v1/profiles.json": "0ef8377cbcf25daff9e8174d74c58bbf2b4b1bd826583e2ec43caea49fa35ee4",
     "contracts/rel-001/v1/review-replay.json": "79188c8268df3a5db3d4a221c7ee402947f906c91305c53521c244bce29e8e77",
