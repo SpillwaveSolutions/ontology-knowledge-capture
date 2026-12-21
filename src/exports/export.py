@@ -1,0 +1,117 @@
+"""Export an approved snapshot to <out>/{ontology.md, *.ttl, receipts/}.
+
+Order: refuse an unapproved snapshot before building anything; build the
+graphs; write them to a staging folder; parse them back; derive receipts from
+the parsed graphs; refuse material loss or failed fidelity. Only a bundle that
+passes moves into <out>. A refusal leaves <out> without deliverable files.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from views.render import render  # noqa: E402
+
+from . import fidelity, receipts as rc  # noqa: E402
+from .mapping import FILES, Profile, build_graphs, title_of  # noqa: E402
+from .terms import IRI, Lit, turtle  # noqa: E402
+
+
+class ExportRefused(RuntimeError):
+    def __init__(self, code: str, detail=None):
+        super().__init__(code)
+        self.code, self.detail = code, detail
+
+
+def parse_file(path: Path) -> set:
+    """Parse a Turtle file with RDFLib into plain terms. Blank nodes are refused."""
+    import rdflib
+    g = rdflib.Graph()
+    g.parse(path, format="turtle")
+    out = set()
+
+    def t(x):
+        if isinstance(x, rdflib.BNode):
+            raise ExportRefused("refuse:blank-node")
+        if isinstance(x, rdflib.URIRef):
+            return IRI(str(x))
+        dt = str(x.datatype) if x.datatype else None
+        return Lit(str(x), None if dt == "http://www.w3.org/2001/XMLSchema#string" else dt, x.language)
+
+    for s, p, o in g:
+        out.add((t(s), t(p), t(o)))
+    return out
+
+
+def assess(manifest: dict, digest: str, graphs: dict, sha: dict, rows, prof: Profile) -> dict:
+    recs = rc.receipts(manifest, digest, graphs, sha, prof)
+    losses = rc.material_losses(recs)
+    fid = fidelity.check(manifest, graphs, rows, prof)
+    verdict = rc.refusal(losses) or fid["failure"] or "ok"
+    return {"verdict": verdict, "losses": losses, "fidelity": fid, "receipts": recs}
+
+
+def _dump(obj) -> bytes:
+    return (json.dumps(obj, indent=2, sort_keys=True, ensure_ascii=False) + "\n").encode("utf-8")
+
+
+def export(snap: dict, approved: bool, out: Path, prof: Profile, mutate=None) -> dict:
+    """Export one sealed snapshot. `mutate(graphs)` is a test hook applied before writing."""
+    if not approved:
+        raise ExportRefused("refuse:not-approved")
+    m, digest = snap["manifest"], snap["digest"]
+    doc = render(m["records"]).encode("utf-8")
+    want = next(d["sha256"] for d in m["documents"] if d["path"] == "review/ontology.md")
+    if hashlib.sha256(doc).hexdigest() != want:
+        raise ExportRefused("refuse:review-text-mismatch")
+    graphs = build_graphs(m, digest, title_of({"review/ontology.md": doc}), prof)
+    if mutate:
+        graphs = mutate(graphs)
+    rows = next(iter(snap.get("rows", {}).values()), {}).get("rows", [])
+    with tempfile.TemporaryDirectory(prefix="onkc-export-") as tmp:
+        stage = Path(tmp)
+        files = {"ontology.md": doc}
+        for f in FILES:
+            files[f] = turtle(graphs[f], prof.prefixes()).encode("utf-8")
+        for f, b in files.items():
+            (stage / f).write_bytes(b)
+        parsed = {f: parse_file(stage / f) for f in FILES}
+        sha = {f: hashlib.sha256(files[f]).hexdigest() for f in FILES}
+        result = assess(m, digest, parsed, sha, rows, prof)
+        if result["verdict"] != "ok":
+            raise ExportRefused(result["verdict"], result)
+        (stage / "receipts").mkdir()
+        for f, r in result["receipts"].items():
+            files[f"receipts/{f}.json"] = _dump(r)
+        summary = {"schema": "onkc.export/1", "snapshot_digest": digest, "profile": prof.id,
+                   "verdict": "ok", "fidelity": result["fidelity"],
+                   "files": {f: hashlib.sha256(b).hexdigest() for f, b in sorted(files.items())}}
+        files["receipts/export.json"] = _dump(summary)
+        out = Path(out)
+        out.mkdir(parents=True, exist_ok=True)
+        if any(out.iterdir()):
+            raise ExportRefused("refuse:output-not-empty")
+        for f, b in files.items():
+            (stage / f).parent.mkdir(parents=True, exist_ok=True)
+            (stage / f).write_bytes(b)
+        for f in files:
+            (out / f).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(stage / f, out / f)
+        return summary
+
+
+def export_from_store(store, out: Path, prof: Profile, digest: str | None = None) -> dict:
+    """Export an approved version from the store. An unapproved digest is refused, never replaced."""
+    d = digest or store.current()
+    if d is None:
+        raise ExportRefused("refuse:not-approved")
+    try:
+        snap = store.get(d)
+    except Exception:
+        raise ExportRefused("refuse:unknown-snapshot")
+    return export(snap, store.is_approved(d), out, prof)

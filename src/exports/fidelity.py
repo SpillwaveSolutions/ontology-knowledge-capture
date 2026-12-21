@@ -1,0 +1,82 @@
+"""Re-evaluate the small roster from the exported scoped rule descriptions.
+
+Rule facts come from the files, not from the snapshot: ontology.ttl first, and
+the rule shape in shapes.ttl when ontology.ttl lost the fact. The result must
+match the approved snapshot's own evaluation, and the status set and grain must
+be the approved ones, whatever the receipts claim.
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from core.snapshot import value  # noqa: E402
+
+from .mapping import Profile, _status_set  # noqa: E402
+from .receipts import G  # noqa: E402
+from .terms import RDF, SH, IRI  # noqa: E402
+
+
+def _members(rows, status_col, key_col, allowed) -> list[str] | None:
+    if not status_col or not key_col or allowed is None:
+        return None
+    return sorted({r.get(key_col) for r in rows if r.get(status_col) in allowed})
+
+
+def _col(field) -> str | None:
+    return field.split(".")[-1] if field else None
+
+
+def exported_rule(onto: G, shapes: G, rule_iri: IRI, prof: Profile) -> dict:
+    P = prof.vocab
+    shape = IRI(rule_iri + "/shape")
+
+    def one(s, p):
+        v = sorted(onto.objs(s, p)) or sorted(shapes.objs(shape, p))
+        return v[0] if v else None
+
+    statuses = {o.value for o in onto.objs(rule_iri, P + "allowedStatus")}
+    if not statuses:
+        for ps in shapes.objs(shape, SH + "property"):
+            for pat in shapes.objs(ps, SH + "pattern"):
+                statuses |= set(pat.value.removeprefix("^(").removesuffix(")$").split("|"))
+    distinct = one(rule_iri, P + "distinctBy")
+    status_by = sorted(onto.objs(rule_iri, P + "statusBy"))
+    if not status_by:
+        status_by = [p for ps in shapes.objs(shape, SH + "property") for p in shapes.objs(ps, SH + "path")]
+    status_by = status_by[0] if status_by else None
+    field = lambda p: next(iter(onto.objs(p, P + "field")), None) if p else None  # noqa: E731
+    f_d, f_s = field(distinct), field(status_by)
+    return {"purpose": getattr(one(rule_iri, P + "purpose"), "value", None),
+            "allowed": sorted(statuses) or None, "distinct_by": distinct,
+            "distinct_field": f_d.value if f_d else None, "status_field": f_s.value if f_s else None}
+
+
+def check(manifest: dict, graphs: dict, rows: list[dict], prof: Profile) -> dict:
+    """Return {"ok", "failure", "rules": [...]} for every approved rule."""
+    by = {r["id"]: r for r in manifest["records"]}
+    onto, shapes = G(graphs["ontology.ttl"]), G(graphs["shapes.ttl"])
+    out, failure = [], None
+    for rule in sorted((r for r in manifest["records"] if r["kind"] == "rule"), key=lambda r: r["id"]):
+        x = prof.iri(rule["id"])
+        approved_allowed = sorted(_status_set(rule))
+        d_id = value(rule, "distinctBy")["id"]
+        s_id = value(rule, "statusBy")["id"]
+        approved_d_field = value(by[d_id], "field")["value"]
+        expect = _members(rows, _col(value(by[s_id], "field")["value"]), _col(approved_d_field), approved_allowed)
+        got = exported_rule(onto, shapes, x, prof)
+        members = _members(rows, _col(got["status_field"]), _col(got["distinct_field"]), got["allowed"])
+        status_ok = got["allowed"] == approved_allowed
+        grain_ok = got["distinct_by"] == prof.iri(d_id) and got["distinct_field"] == approved_d_field
+        res = {"rule": rule["id"], "purpose": got["purpose"], "members": members, "expected": expect,
+               "status_set": "ok" if status_ok else "changed", "grain": "ok" if grain_ok else "changed"}
+        out.append(res)
+        if failure is None:
+            if not status_ok:
+                failure = "fail:status-set"
+            elif not grain_ok:
+                failure = "fail:grain"
+            elif members != expect:
+                failure = "fail:members"
+    return {"ok": failure is None, "failure": failure, "rules": out}
