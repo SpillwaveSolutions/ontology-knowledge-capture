@@ -64,6 +64,8 @@ def export(snap: dict, approved: bool, out: Path, prof: Profile, mutate=None) ->
     """Export one sealed snapshot. `mutate(graphs)` is a test hook applied before writing."""
     if not approved:
         raise ExportRefused("refuse:not-approved")
+    if snap.get("blocked"):
+        raise ExportRefused("refuse:blocked-conflict", {"blocked": snap["blocked"]})
     m, digest = snap["manifest"], snap["digest"]
     doc = render(m["records"]).encode("utf-8")
     want = next(d["sha256"] for d in m["documents"] if d["path"] == "review/ontology.md")

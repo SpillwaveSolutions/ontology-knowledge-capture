@@ -19,7 +19,8 @@ class ReviewSource:
         self.events = {e["event_id"]: e for e in replay["events"]}
 
 
-def decide(event: dict, source: ReviewSource, roster: dict, local_digest: str | None) -> dict:
+def decide(event: dict, source: ReviewSource, roster: dict, local_digest: str | None,
+           blocked: bool = False) -> dict:
     """Return a decision receipt for one review event.
 
     `local_digest` is the digest this core computed for the snapshot at the reviewed
@@ -56,6 +57,8 @@ def decide(event: dict, source: ReviewSource, roster: dict, local_digest: str | 
     if event["snapshot_digest"] != expected or local_digest is None or local_digest != expected:
         return out("refused:digest-mismatch", "the reviewed digest does not match the snapshot at this head")
     decision = event["decision"]
+    if decision == "APPROVED" and blocked:
+        return out("refused:blocked-conflict", "the snapshot has a conflict with no disposition")
     if decision == "APPROVED":
         return out("approved", "steward approved this exact head and digest")
     if decision == "CHANGES_REQUESTED":

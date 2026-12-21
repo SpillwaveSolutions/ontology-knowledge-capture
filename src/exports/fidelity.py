@@ -53,8 +53,29 @@ def exported_rule(onto: G, shapes: G, rule_iri: IRI, prof: Profile) -> dict:
             "distinct_field": f_d.value if f_d else None, "status_field": f_s.value if f_s else None}
 
 
+def representations(onto: G, shapes: G, rule_iri: IRI, prof: Profile) -> dict:
+    """Every exported representation of a rule's material facts, per file."""
+    P = prof.vocab
+    shape = IRI(rule_iri + "/shape")
+    patterns = [frozenset(pat.value.removeprefix("^(").removesuffix(")$").split("|"))
+                for ps in shapes.objs(shape, SH + "property") for pat in shapes.objs(ps, SH + "pattern")]
+    out = {}
+    for f, g, s in (("ontology.ttl", onto, rule_iri), ("shapes.ttl", shapes, shape)):
+        out[f] = {"purpose": {o.value for o in g.objs(s, P + "purpose")},
+                  "validFrom": {o.value for o in g.objs(s, P + "validFrom")},
+                  "validTo": {o.value for o in g.objs(s, P + "validTo")},
+                  "distinctBy": set(g.objs(s, P + "distinctBy"))}
+    out["ontology.ttl"]["status"] = [frozenset(o.value for o in onto.objs(rule_iri, P + "allowedStatus"))]
+    out["ontology.ttl"]["status"] = [x for x in out["ontology.ttl"]["status"] if x]
+    out["shapes.ttl"]["status"] = patterns
+    return out
+
+
 def check(manifest: dict, graphs: dict, rows: list[dict], prof: Profile) -> dict:
-    """Return {"ok", "failure", "rules": [...]} for every approved rule."""
+    """Return {"ok", "failure", "rules": [...]} for every approved rule.
+
+    Every representation that a file carries must equal the approved value:
+    an extra, changed or widened value fails even when another file is right."""
     by = {r["id"]: r for r in manifest["records"]}
     onto, shapes = G(graphs["ontology.ttl"]), G(graphs["shapes.ttl"])
     out, failure = [], None
@@ -67,16 +88,32 @@ def check(manifest: dict, graphs: dict, rows: list[dict], prof: Profile) -> dict
         expect = _members(rows, _col(value(by[s_id], "field")["value"]), _col(approved_d_field), approved_allowed)
         got = exported_rule(onto, shapes, x, prof)
         members = _members(rows, _col(got["status_field"]), _col(got["distinct_field"]), got["allowed"])
-        status_ok = got["allowed"] == approved_allowed
-        grain_ok = got["distinct_by"] == prof.iri(d_id) and got["distinct_field"] == approved_d_field
+        reps = representations(onto, shapes, x, prof)
+        want = {"purpose": {value(rule, "purpose")["value"]}, "validFrom": {value(rule, "validFrom")["value"]},
+                "validTo": {value(rule, "validTo")["value"]}, "distinctBy": {prof.iri(d_id)}}
+        bad = {"status": False, "grain": False, "purpose": False, "period": False}
+        for f, r in reps.items():
+            bad["status"] |= any(set(s) != set(approved_allowed) for s in r["status"])
+            bad["grain"] |= bool(r["distinctBy"]) and r["distinctBy"] != want["distinctBy"]
+            bad["purpose"] |= bool(r["purpose"]) and r["purpose"] != want["purpose"]
+            bad["period"] |= any(bool(r[k]) and r[k] != want[k] for k in ("validFrom", "validTo"))
+        status_ok = got["allowed"] == approved_allowed and not bad["status"]
+        grain_ok = (got["distinct_by"] == prof.iri(d_id) and got["distinct_field"] == approved_d_field
+                    and not bad["grain"])
         res = {"rule": rule["id"], "purpose": got["purpose"], "members": members, "expected": expect,
-               "status_set": "ok" if status_ok else "changed", "grain": "ok" if grain_ok else "changed"}
+               "status_set": "ok" if status_ok else "changed", "grain": "ok" if grain_ok else "changed",
+               "purpose_check": "changed" if bad["purpose"] else "ok",
+               "period": "changed" if bad["period"] else "ok"}
         out.append(res)
         if failure is None:
             if not status_ok:
                 failure = "fail:status-set"
             elif not grain_ok:
                 failure = "fail:grain"
+            elif bad["purpose"]:
+                failure = "fail:purpose"
+            elif bad["period"]:
+                failure = "fail:period"
             elif members != expect:
                 failure = "fail:members"
     return {"ok": failure is None, "failure": failure, "rules": out}

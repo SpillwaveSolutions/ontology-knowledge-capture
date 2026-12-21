@@ -190,9 +190,15 @@ def _rule_probe(facet, g: G, x, rec, shape_of, prof: Profile) -> dict:
             return _ok("transformed", "rule shape prof:purpose")
         return _lost("purpose missing" if on_rule or on_shape else "rule not in this file")
     if facet == "period":
+        want = ({value(rec, "validFrom")["value"]}, {value(rec, "validTo")["value"]})
+        seen = False
         for s, how in ((x, "preserved"), (shape_of, "transformed")):
-            if g.objs(s, P + "validFrom") and g.objs(s, P + "validTo"):
+            got = ({o.value for o in g.objs(s, P + "validFrom")}, {o.value for o in g.objs(s, P + "validTo")})
+            seen |= bool(got[0] or got[1])
+            if got == want:
                 return _ok(how, "prof:validFrom + prof:validTo")
+        if seen:
+            return _lost("validity dates differ from the approved rule")
         return _lost("validity dates missing" if on_rule or on_shape else "rule not in this file")
     if facet == "allowedStatus":
         want = set(_status_set(rec))
