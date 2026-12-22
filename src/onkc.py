@@ -51,7 +51,7 @@ def main(argv=None) -> int:
         return _main(sys.argv[1:] if argv is None else argv)
     except InvalidRowDate as e:
         _print({"envelope": "onkc.error/1", "error": "invalid-row-date", "value": str(e),
-                "note": "A row in the approved data has a date that does not exist, so nobody can be counted. "
+                "note": "A row that this request needs has a value that is not a valid YYYY-MM-DD date, so there is no list for it. "
                         "The source needs a correction, a new revision and a new review."})
         return 2
 

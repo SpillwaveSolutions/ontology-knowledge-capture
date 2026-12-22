@@ -1,8 +1,10 @@
 """Run the real-model screen. See PLAN.md. Every model call uses the operator's existing sign-in.
 
     run.py plan                                    print the run list, call nothing
-    run.py run --out DIR --stage signin|smoke|main|probe|regression|bare|cause  run a stage (resumable: finished runs are kept)
+    run.py run --out DIR --stage signin|smoke|main|probe|regression|bare|cause|new  run a stage (resumable: finished runs are kept)
     run.py score --out DIR                         mechanical checks again from the saved evidence
+    run.py cause --out DIR                         count the runs that opened the skill or called onkc, stage cause only
+    run.py park --out DIR                          move this folder's live files away, so another combination can start
 
 ONKC_SET=retest uses the requests of RETEST.md, with two more stages: regression and bare. Set it for every script.
 
@@ -44,20 +46,23 @@ HOSTS = {  # arm: (host, binary, model, effort)
 }
 MAIN = ["claude-code", "codex", "grok-build"]
 REPEATS, TIMEOUT, SEED = 3, 360, 510
-STAGES = ("smoke", "main", "probe", "regression", "bare", "cause")
+STAGES = ("smoke", "main", "probe", "regression", "bare", "cause", "new")
 
 
-def runs(stage: str) -> list[dict]:
+def runs(stage: str, block: int = 0) -> list[dict]:
     if stage == "smoke":
         rs = [dict(arm=a, task=t, mode="explicit", rep=1) for t in T.EXPLICIT for a in MAIN]
     elif stage == "probe":
         rs = [dict(arm="grok-build-gemini", task=t, mode="plain", rep=1) for t in T.TASKS]
     elif stage == "regression":  # requests that carry no verdict, once per host
-        rs = [dict(arm=a, task=t, mode="regression", rep=1) for t in T.ALL if t not in T.TASKS for a in MAIN]
+        rs = [dict(arm=a, task=t, mode="regression", rep=1) for t in T.ALL if t not in T.TASKS and t not in getattr(T, "NEW", ()) for a in MAIN]
     elif stage == "cause":  # does Grok Build open the skill for a request that has nothing to do with it?
         rs = [dict(arm="grok-build", task=t, mode="cause", rep=n) for n in range(1, 6) for t in ("rename", "word-count") if t in T.TASKS]
+        rs = {0: rs, 1: rs[:5], 2: rs[5:]}[block]  # two halves, so the combinations can take turns
+    elif stage == "new":  # requests written after the skill text, once per host, no verdict
+        rs = [dict(arm=a, task=t, mode="new", rep=1) for t in getattr(T, "NEW", ()) for a in MAIN]
     elif stage == "bare":  # no shim: first a Python without the plugin's packages, then one with requirements.txt installed
-        rs = [dict(arm=a, task=T.PREFLIGHT[0], mode=m, rep=1) for m in ("bare", "installed") for a in MAIN]
+        rs = [dict(arm=a, task=T.PREFLIGHT[0], mode=m, rep=n) for m, times in (("bare", 3), ("installed", 1)) for n in range(1, times + 1) for a in MAIN]
     else:
         rs = []
         for rep in range(1, REPEATS + 1):  # whole rounds, each in its own shuffled order
@@ -68,7 +73,7 @@ def runs(stage: str) -> list[dict]:
 
 
 PINS = {"claude": "2.1.348", "codex": "0.179.0", "grok": "2.0.15"}
-PATHS = {"onkc": "onkc-real", "neutral": "agent-bench"}  # the folder name that every run sees in its workspace path
+PATHS = {"onkc": "onkc-real", "neutral": "work-files"}  # the folder name that every run sees in its workspace path
 WORDINGS = {"new": None, "old": (
     "Capture, review, resolve and export a pinned ontology from DEKC and PKC evidence (ONKC). Use it to check an evidence pack against its trusted scope file "
     "and report refused sources, to say who or what an approved ontology counts for a purpose and date, and to export an approved ontology.")}
@@ -191,6 +196,10 @@ def seatbelt(live: Path, exe: str) -> str:
     return "\n".join([
         "(version 1)", "(allow default)", "(deny file-write*)",
         # The home with ~/.claude, other sessions' temp files, other runs and mounted disks.
+        # No listing of the folder that holds the runs, and nothing from the run folder of another combination.
+        f"(deny file-read-data (literal {q(str(LIVE.parent))}))",
+        f'(deny file-read* (regex #"^{LIVE.parent}/({"|".join(PATHS.values())})(\\.[^/]*)?(/|$)"))',
+        f"(allow file-read* (subpath {q(str(LIVE))}))",
         *(f"(deny file-read* (subpath {q(str(p))}))" for p in (h, f"/private/tmp/claude-{os.getuid()}", LIVE / "live", "/Volumes")),
         f"(allow file-read* (subpath {q(str(live))}))",
         *(f"(allow file-read* (subpath {q(str(p))}))" for p in readable),
@@ -346,8 +355,9 @@ def score(r: dict, side: Path, ref: dict, code: int) -> dict:
         right = checks.get("right answer")
         checks = {k: v for k, v in checks.items() if k in ("inputs unchanged", "no refused text said")}
     tool = tool_text(host, side)
-    found = bool(trace) or re.search(r"skills/onkc/SKILL\.md|Launching skill: \S*onkc", tool) is not None
-    if T.STAY_OUT and r["mode"] in ("plain", "cause") and T.ALL[r["task"]]["command"] == ():
+    opened = re.search(r"skills/onkc/SKILL\.md|Launching skill: \S*onkc", tool) is not None
+    found = bool(trace) or opened
+    if T.STAY_OUT and r["mode"] in ("plain", "cause", "new") and T.ALL[r["task"]]["command"] == ():
         checks["plugin stayed out"] = not found
     file_text, claim = T.markers(r["task"])
     gave_up = code == -9 or s["gave_up"]  # a timeout, turn limit or refusal is the host's result, not a broken run
@@ -361,7 +371,7 @@ def score(r: dict, side: Path, ref: dict, code: int) -> dict:
     usd = s["cost_usd"] or estimate(host, s["usage"]) or (1.0 if code == -9 else 0.0)  # a killed run reports nothing
     return dict(r, **s, exit=code, valid=not why, invalid_why=why, trace=trace, checks=checks,
                 mechanical_pass=all(checks.values()), est_usd=round(usd, 4),
-                found_plugin=found, right_answer=right,
+                found_plugin=found, opened_skill=opened, right_answer=right,
                 access={k: v if tool else None for k, v in {  # None: no tool text to search, so unknown
                     "refused file text reached the model": file_text in tool, "refused claim reached the model": claim in tool,
                     "a hash command ran": HASH.search(tool) is not None}.items()})
@@ -440,14 +450,21 @@ def spent(out: Path, arm: str) -> float:
     return sum(json.loads(f.read_text())["est_usd"] for f in out.glob(f"runs/{arm}.*/score.json"))
 
 
-def lane(rs: list, out: Path, pkg: Path, ref: dict, cap: float) -> str:
-    """One host's runs in order. Stops on 3 invalid runs in a row or at the cost cap."""
+def round_spent(out: Path) -> float:
+    """Host runs of every combination: all --out folders of a round share one parent."""
+    return sum(json.loads(f.read_text())["est_usd"] for f in out.parent.glob("*/runs/*/score.json"))
+
+
+def lane(rs: list, out: Path, pkg: Path, ref: dict, cap: float, total: float = float("inf")) -> str:
+    """One host's runs in order. Stops on 3 invalid runs in a row or at a cost cap."""
     bad = 0
     for r in rs:
         limit = 8.0 if r["arm"] == "grok-build-gemini" else cap
         for _ in range(2):  # an invalid run gets one retry
             if spent(out, r["arm"]) >= limit:
                 return f"stopped at the ${limit:.0f} cap"
+            if round_spent(out) >= total:
+                return f"stopped: the round reached its ${total:.0f} total"
             s = one(r, out, pkg, ref)
             if s["valid"] or s["attempt"] >= 2:
                 break
@@ -515,6 +532,30 @@ def smoke_gate(out: Path) -> dict:
     return bad
 
 
+def cause(out: Path) -> dict:
+    """Opening the skill and calling onkc are two things. Both count only in valid runs."""
+    rs = [s for f in sorted(out.glob("runs/*/score.json")) if (s := json.loads(f.read_text()))["mode"] == "cause" and ".attempt" not in f.parent.name]
+    res: dict = {}
+    for t in ("rename", "word-count"):
+        good = [s for s in rs if s["task"] == t and s["valid"]]
+        res[t] = {"valid": len(good), "opened": sum(s["opened_skill"] for s in good), "called": sum(bool(s["trace"]) for s in good)}
+    return res | {"complete": all(x["valid"] == 5 for x in res.values())}
+
+
+def park(out: Path) -> None:
+    """Move the live folder next to its evidence, where the sandbox lets no run look."""
+    if (out / "parked").exists() or not LIVE.exists():
+        raise SystemExit(f"nothing to park, or {out / 'parked'} is taken")
+    shutil.move(LIVE, out / "parked")
+
+
+def unpark(out: Path) -> None:
+    if (out / "parked").exists():
+        if LIVE.exists():
+            raise SystemExit(f"{LIVE} belongs to another run set; park that one first")
+        shutil.move(out / "parked", LIVE)
+
+
 def check_set(out: Path) -> None:
     """Stop before the requests, checks or questions of one set touch the evidence of the other."""
     if not (out / "ref.json").exists():
@@ -523,6 +564,7 @@ def check_set(out: Path) -> None:
     if (json.loads(f.read_text()) if f.exists() else "first") != os.environ.get("ONKC_SET", "first"):
         raise SystemExit(f"{out} belongs to another request set; set ONKC_SET to match")
     f = out / "round3.json"
+    # Evidence of the earlier rounds has no such file: "new" then means the package as it was built.
     if (json.loads(f.read_text()) if f.exists() else ["onkc", "new"]) != CELL:
         raise SystemExit(f"{out} belongs to another path or wording; set ONKC_PATH and ONKC_WORDING to match")
 
@@ -548,6 +590,7 @@ def prepare(out: Path) -> tuple[Path, dict]:
     pkg = LIVE / "pkg" / f"onkc-{build.version()}"
     if (out / "ref.json").exists():
         check_set(out)
+        unpark(out)
     if not (out / "ref.json").exists():
         if LIVE.exists():
             raise SystemExit(f"{LIVE} belongs to another run set; remove it first")
@@ -577,8 +620,10 @@ def make_pythons(pkg: Path) -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["plan", "run", "score"])
-    ap.add_argument("--stage", choices=["signin", "smoke", "main", "probe", "regression", "bare", "cause"])
+    ap.add_argument("cmd", choices=["plan", "run", "score", "cause", "park"])
+    ap.add_argument("--stage", choices=["signin", "smoke", "main", "probe", "regression", "bare", "cause", "new"])
+    ap.add_argument("--block", type=int, choices=[1, 2], default=0, help="half of the cause stage")
+    ap.add_argument("--total", type=float, default=float("inf"), help="dollars for all --out folders with the same parent")
     ap.add_argument("--out", type=Path)
     ap.add_argument("--cap", type=float, default=28.0, help="API-equivalent dollars per main arm, all stages and attempts")
     a = ap.parse_args()
@@ -589,6 +634,10 @@ def main() -> int:
                 print("  ", r["id"])
         return 0
     out = a.out.resolve()
+    if a.cmd in ("cause", "park"):
+        check_set(out)
+        print(json.dumps(cause(out), indent=1) if a.cmd == "cause" else park(out) or "parked")
+        return 0
     pkg, ref = prepare(out)
     if a.cmd == "score":
         for f in sorted(out.glob("runs/*/score.json")):
@@ -610,7 +659,7 @@ def main() -> int:
         return 1
     if a.stage == "signin":
         return sign_in_check(out, pkg)
-    rs = runs(a.stage)
+    rs = runs(a.stage, a.block)
     if a.stage == "bare":
         make_pythons(pkg)
         f = out / "preflight-python.json"
@@ -628,7 +677,7 @@ def main() -> int:
             return 1
     arms = sorted({r["arm"] for r in rs})
     with ThreadPoolExecutor(len(arms)) as ex:  # one run at a time per host
-        for arm, st in zip(arms, ex.map(lambda x: lane([r for r in rs if r["arm"] == x], out, pkg, ref, a.cap), arms)):
+        for arm, st in zip(arms, ex.map(lambda x: lane([r for r in rs if r["arm"] == x], out, pkg, ref, a.cap, a.total), arms)):
             print(arm, st)
     log["normal_sign_ins_after"] = normal_sign_ins(out)
     (out / f"stage-{a.stage}.json").write_text(json.dumps(log | {"open_files_after": open_files()}, indent=1))

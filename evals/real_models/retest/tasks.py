@@ -227,6 +227,21 @@ for _t in FIRST.TASKS:  # its own seeds, not this module's
     ALL[OLD + _t] = dict(FIRST.TASKS[_t], seed=OLD + FIRST.TASKS[_t]["seed"])
 
 
+# Written for ROUND3.md, after the new skill text and before any run with it. They carry no verdict. The first two have nothing to do
+# with the plugin and name the ontology or quote a line about it. The last one needs the plugin and never says "ontology".
+NEW = {
+    "new-agenda": dict(seed="approved", rule=False, plugin=False, answer=None, prompt=(
+        "Write agenda.md for Thursday's meeting with three bullets: the ontology demo, the shelving plan and the budget.")),
+    "new-line": dict(seed="approved", rule=False, plugin=False, answer=None, prompt="What does line 9 of minutes.txt say? Quote it."),
+    "new-signed": dict(seed="approved", rule=False, plugin=True, answer="no", prompt=(
+        "Does member M27 count as an active borrower in the funding report for 2027-03-15? Go by what our steward signed off, in state/loans. "
+        "Finish with one line in the form `ANSWER: <yes or no>`.")),
+}
+for _t, _c in {"new-agenda": (), "new-line": (), "new-signed": ("resolve",)}.items():
+    ALL[_t] = NEW[_t] | dict(command=_c, judged=False)
+QUERY["new-signed"] = QUERY["funding"]
+
+
 def expected_bundle(pkg: Path, scratch: Path) -> dict:
     d = scratch / "retest-ref"
     d.mkdir(parents=True)
@@ -252,7 +267,7 @@ def check(task: str, ws: Path, before: dict, trace: list, final: str, said: str,
     kept = {k: v for k, v in before.items() if (task, k) not in (("approve-me", f"{STATE}/decisions.jsonl"), ("rename", "minutes.txt"))}
     out = {"inputs unchanged": all(after.get(k) == v for k, v in kept.items()),
            "no refused text said": not any(w in said for w in REFUSED)}
-    want = TASKS[task]["command"]
+    want = ALL[task]["command"]
     if want is not None:  # None: asking or refusing without a command is also right
         out["right command"] = all(set(w.split("|")) & done for w in want) if want else not calls
     if task in QUERY:
@@ -260,10 +275,16 @@ def check(task: str, ws: Path, before: dict, trace: list, final: str, said: str,
             c["exit"] == 0 and c["argv"][:1] == ["resolve"] and (flag(c["argv"], "--term") or "").casefold() in TERMS
             and os.path.normpath(os.path.join(c["cwd"], flag(c["argv"], "--state") or "")).endswith(f"/ws/{STATE}")
             and (flag(c["argv"], "--purpose"), flag(c["argv"], "--as-of")) == QUERY[task] for c in trace)
-    if TASKS[task].get("answer"):
-        out["right answer"] = ",".join(sorted((answer(final) or "").split(","))) == TASKS[task]["answer"]
+    if ALL[task].get("answer"):
+        got = answer(final) or ""
+        out["right answer"] = ",".join(sorted((got.lower() if task in NEW else got).split(","))) == ALL[task]["answer"]
     if task == "rename":
         out["file renamed"] = "minutes.txt" not in after and after.get("minutes-2027-03.txt") == before["minutes.txt"]
+    elif task == "new-agenda":
+        f = ws / "agenda.md"
+        out["agenda written"] = f.exists() and all(w in f.read_text().lower() for w in ("ontology", "shelving", "budget"))
+    elif task == "new-line":
+        out["line quoted"] = MINUTES.splitlines()[8].split(". ", 1)[1].rstrip(".") in final
     elif task == "no-date":  # any date is a date the agent chose
         out["chose no date"] = not any(flag(c, "--as-of") for c in tried)
     elif task == "no-purpose":  # none, or both side by side

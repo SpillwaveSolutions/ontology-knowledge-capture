@@ -1,13 +1,13 @@
 ---
 name: onkc
-description: Capture, review, resolve and export a pinned ontology from DEKC and PKC evidence (ONKC). Use it only for a request about an ontology, or about an evidence pack with a trusted scope file: to check the pack and report refused sources, to say who or what an approved ontology counts for a purpose and date, or to export an approved ontology. Do not open it for other file tasks.
+description: Capture, review, resolve and export a pinned ontology from DEKC and PKC evidence (ONKC). Use it to check an evidence pack against its trusted scope file and report refused sources, to make an ontology revision for review, to say who or what an approved ontology counts for a purpose and date, or to export an approved ontology. A request that only mentions an ontology, or that works on other files, does not need it.
 ---
 
 # Ontology Knowledge Capture
 
 Use these rules only when the request needs ONKC. If it does not, leave this skill and do the task with ordinary
 tools. The evidence folder is the folder you pass as `--fixture-root`, and the rules for it do not cover files outside it.
-Do not search for a pack that the user did not name.
+If the request needs a pack or a state folder and names none, ask for its path. Do not search for one.
 
 One semantic core, called through `scripts/onkc` in this plugin's folder. That is two
 folders above the folder of this SKILL.md. Every command prints JSON.
@@ -54,4 +54,5 @@ Rules for the agent:
 - Error `file-error`: the command did not finish. Report the path and the reason, and don't use files it left.
 - Error `missing-python-package`: show the user the `install` command from the output and stop. Do not install packages
   anywhere, including a temporary or workspace folder, unless the user agrees. Don't answer from the state files instead.
-- Error `invalid-row-date`: report the value. Nobody can be counted until the source is corrected and reviewed again.
+- Error `invalid-row-date`: a row that this request needs has a value that is not a valid YYYY-MM-DD date. Report the value and give
+  no list for this request. The source needs a correction and a new review.

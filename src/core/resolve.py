@@ -24,7 +24,7 @@ def _date(s: str) -> _dt.date:
 
 
 class InvalidRowDate(ValueError):
-    """A row that counts has a date that is not a real day, so no member list is safe."""
+    """A row that counts has a value that is not a date, so no member list is safe."""
 
 
 def row_date(s: str) -> _dt.date:

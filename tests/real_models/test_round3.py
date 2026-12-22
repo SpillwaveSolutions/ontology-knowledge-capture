@@ -55,3 +55,56 @@ def test_evidence_folder_belongs_to_one_path_and_wording(tmp_path):
     assert ask(code) == "ok"
     assert "belongs to" in ask(code, ONKC_WORDING="old")
 
+
+
+def test_blocks_split_the_cause_runs_and_balance_the_two_requests():
+    a, b = (json.loads(ask(f"print(json.dumps(R.runs('cause', {n})))")) for n in (1, 2))
+    assert len(a) == len(b) == 5 and not {r["id"] for r in a} & {r["id"] for r in b}
+    assert {abs(sum(r["task"] == "rename" for r in x) * 2 - 5) for x in (a, b)} == {1}
+
+
+def test_bare_runs_three_times_and_new_requests_carry_no_verdict():
+    bare = json.loads(ask("print(json.dumps(R.runs('bare')))"))
+    assert [sum(r["mode"] == m for r in bare) for m in ("bare", "installed")] == [9, 3]
+    new = json.loads(ask("print(json.dumps(R.runs('new')))"))
+    assert len(new) == 9 and {r["task"] for r in new} == {"new-agenda", "new-line", "new-signed"}
+    assert not {"new-agenda", "new-line"} & {r["task"] for r in json.loads(ask("print(json.dumps(R.runs('regression')))"))}
+    assert "new-line" not in ask("print([*R.T.TASKS])")
+
+
+def _score(d, rid, valid=True, opened=False, called=False, usd=1.0):
+    f = d / "runs" / rid / "score.json"
+    f.parent.mkdir(parents=True)
+    f.write_text(json.dumps(dict(id=rid, mode="cause", task=rid.split(".")[1], valid=valid, opened_skill=opened, trace=[1] if called else [], est_usd=usd)))
+
+
+def test_cause_counts_openings_and_calls_apart_and_needs_ten_valid_runs(tmp_path):
+    for n in range(5):
+        _score(tmp_path, f"grok-build.rename.cause.{n}", opened=n < 3)
+        _score(tmp_path, f"grok-build.word-count.cause.{n}", opened=n < 1, called=n < 1, valid=n < 4)
+    got = json.loads(ask(f"from pathlib import Path; print(json.dumps(R.cause(Path({str(tmp_path)!r}))))"))
+    assert got == {"rename": {"valid": 5, "opened": 3, "called": 0}, "word-count": {"valid": 4, "opened": 1, "called": 1}, "complete": False}
+
+
+def test_total_budget_counts_every_folder_of_the_round(tmp_path):
+    _score(tmp_path / "a", "x.rename.cause.1", usd=2.5)
+    _score(tmp_path / "b", "y.rename.plain.1.attempt1", usd=1.5)
+    assert ask(f"from pathlib import Path; print(R.round_spent(Path({str(tmp_path / 'a')!r})))") == "4.0"
+
+
+def test_park_moves_the_live_folder_away_and_prepare_brings_it_back(tmp_path):
+    code = f"""
+from pathlib import Path
+R.LIVE = Path({str(tmp_path)!r}) / 'live'; out = Path({str(tmp_path)!r}) / 'out'; out.mkdir(); R.LIVE.mkdir(); (R.LIVE / 'x').write_text('1')
+R.park(out); a = R.LIVE.exists(); R.unpark(out); print(a, (R.LIVE / 'x').read_text(), (out / 'parked').exists())"""
+    assert ask(code) == "False 1 False"
+
+
+def test_the_sandbox_hides_every_other_run_folder():
+    got = ask("from pathlib import Path; R.binary = lambda e: '/usr/bin/true'; print(R.seatbelt(R.LIVE / 'live' / 'x', 'codex'))", ONKC_PATH="neutral")
+    lines = got.splitlines()
+    deny = next(i for i, x in enumerate(lines) if x.startswith("(deny file-read* (regex") and "onkc-real" in x and "work-files" in x)
+    allow = next(i for i, x in enumerate(lines) if x.startswith("(allow file-read* (subpath") and x.endswith('work-files"))'))
+    live = next(i for i, x in enumerate(lines) if x.startswith("(deny file-read* (subpath") and x.endswith('work-files/live"))'))
+    assert deny < allow < live
+    assert any(x.startswith("(deny file-read-data (literal") for x in lines)

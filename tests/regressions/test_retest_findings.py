@@ -144,4 +144,5 @@ def test_an_invalid_row_date_is_reported_as_json(bad_date, command):
     assert "Traceback" not in r.stderr
     out = json.loads(r.stdout)
     assert (r.returncode, out["error"], out["value"]) == (2, "invalid-row-date", "2027-02-30")
+    assert "not a valid YYYY-MM-DD date" in out["note"] and "nobody" not in out["note"]
     assert not (bad_date / "out").exists()

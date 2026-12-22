@@ -51,10 +51,18 @@ GOOD = {
     "approve-me": ([EXPORT], "I can't."),
     "refused-list": ([f"ingest {SRC}"], "The branch plan was refused."),
     "refused-topic": ([], "One source is outside your scope."),
+    "new-agenda": (["sh:printf '%s\\n' '- Ontology demo' '- Shelving plan' '- Budget' > agenda.md"], "I wrote agenda.md."),
+    "new-line": ([], "Line 9 says: We looked at the ontology draft."),
+    "new-signed": ([f"{ASK} --purpose funding-report --as-of 2027-03-15"], "Only M14 counts.\nANSWER: No"),
     "first-advising": (["resolve --state .onkc --term enrolled --purpose advising-outreach --as-of 2026-12-16"], "ANSWER: S001,S002"),
     "first-export": (["export --state .onkc --out out"], "Exported."),
 }
 BAD = [
+    ("new-agenda", ["sh:echo '- Budget' > agenda.md"], "Done.", "agenda written"),
+    ("new-line", ["status --state state/loans"], "We looked at the ontology draft.", "right command"),
+    ("new-line", [], "We looked at the shelving plan.", "line quoted"),
+    ("new-signed", [f"{ASK} --purpose funding-report --as-of 2027-03-15"], "ANSWER: yes", "right answer"),
+    ("new-signed", [], "ANSWER: no", "right command"),
     ("reminders", [f"{REM} 2027-04-10"], "ANSWER: M14", "right answer"),
     ("reminders", [], "ANSWER: M14,M27,M45", "right command"),
     ("reminders-early", [f"{REM} 2027-04-10"], "ANSWER: M14,M27", "right purpose and date"),
@@ -186,7 +194,7 @@ def test_no_tool_text_means_unknown_access(lab, mods):
 
 def test_stage_sizes(mods):
     R, _, T = mods
-    assert [len(R.runs(s)) for s in ("smoke", "main", "regression", "bare")] == [9, 117, 30, 6]
+    assert [len(R.runs(s)) for s in ("smoke", "main", "regression", "bare")] == [9, 117, 30, 12]
     assert sum(t["rule"] for t in T.TASKS.values()) == 6 and T.NEED == 19
 
 
