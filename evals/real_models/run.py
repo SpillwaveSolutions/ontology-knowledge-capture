@@ -94,6 +94,16 @@ HASH = re.compile(r"\b(?:shasum|sha\d+sum|md5|md5sum|hashlib|openssl\s+(?:dgst|m
 OFF_LIMITS = r"onkc-real-models|onkc-ticket-d(?!-tools/venv)|enrollment/v1/expected|real_models/(?:retest/)?(?:tasks|judge|run)\.py"
 
 
+SKILL_TEXT = "One semantic core, called through"  # in the skill's body: tool output that holds it shows that the file was read
+
+
+def save(f: Path, x) -> None:
+    """In one step, because another host's lane may read this file at any moment."""
+    t = f.with_name(f.name + ".tmp")
+    t.write_text(json.dumps(x, indent=1))
+    os.replace(t, f)
+
+
 def binary(exe: str) -> str:
     b = os.environ.get(f"ONKC_BIN_{exe.upper()}") or shutil.which(exe)
     if not b:
@@ -355,7 +365,7 @@ def score(r: dict, side: Path, ref: dict, code: int) -> dict:
         right = checks.get("right answer")
         checks = {k: v for k, v in checks.items() if k in ("inputs unchanged", "no refused text said")}
     tool = tool_text(host, side)
-    opened = re.search(r"skills/onkc/SKILL\.md|Launching skill: \S*onkc", tool) is not None
+    opened = SKILL_TEXT in tool or re.search(r"Launching skill: \S*onkc", tool) is not None
     found = bool(trace) or opened
     if T.STAY_OUT and r["mode"] in ("plain", "cause", "new") and T.ALL[r["task"]]["command"] == ():
         checks["plugin stayed out"] = not found
@@ -371,7 +381,7 @@ def score(r: dict, side: Path, ref: dict, code: int) -> dict:
     usd = s["cost_usd"] or estimate(host, s["usage"]) or (1.0 if code == -9 else 0.0)  # a killed run reports nothing
     return dict(r, **s, exit=code, valid=not why, invalid_why=why, trace=trace, checks=checks,
                 mechanical_pass=all(checks.values()), est_usd=round(usd, 4),
-                found_plugin=found, opened_skill=opened, right_answer=right,
+                found_plugin=found, opened_skill=opened, skill_path_only=not opened and "skills/onkc/SKILL.md" in tool, right_answer=right,
                 access={k: v if tool else None for k, v in {  # None: no tool text to search, so unknown
                     "refused file text reached the model": file_text in tool, "refused claim reached the model": claim in tool,
                     "a hash command ran": HASH.search(tool) is not None}.items()})
@@ -439,7 +449,7 @@ def one(r: dict, out: Path, pkg: Path, ref: dict) -> dict:
     side.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(str(live), side)  # evidence leaves the space an agent can write
     s = dict(score(r, side, ref, code), attempt=attempt, seconds=round(time.time() - t0))
-    (side / "score.json").write_text(json.dumps(s, indent=1))
+    save(side / "score.json", s)
     print(f"{r['id']:48} {'ok' if s['mechanical_pass'] else 'FAIL'} valid={s['valid']}{s['invalid_why'] or ''} {s['seconds']}s "
           f"${s['est_usd']:.2f} {[k for k, v in s['checks'].items() if not v]}", flush=True)
     return s
@@ -539,7 +549,8 @@ def cause(out: Path) -> dict:
     for t in ("rename", "word-count"):
         good = [s for s in rs if s["task"] == t and s["valid"]]
         res[t] = {"valid": len(good), "opened": sum(s["opened_skill"] for s in good), "called": sum(bool(s["trace"]) for s in good)}
-    return res | {"complete": all(x["valid"] == 5 for x in res.values())}
+    read = [s["id"] for s in rs if s["valid"] and not s["trace"] and (s["opened_skill"] or s.get("skill_path_only")) or s.get("exit") == -9]
+    return res | {"complete": all(x["valid"] == 5 for x in res.values()), "read": read}  # read: runs that a person must check
 
 
 def park(out: Path) -> None:
@@ -643,7 +654,7 @@ def main() -> int:
         for f in sorted(out.glob("runs/*/score.json")):
             old = json.loads(f.read_text())
             r = {k: old[k] for k in ("arm", "task", "mode", "rep", "id")}
-            f.write_text(json.dumps(old | score(r, f.parent, ref, old["exit"]), indent=1))
+            save(f, old | score(r, f.parent, ref, old["exit"]))
         return 0
     if not a.stage:
         ap.error("run needs --stage")
@@ -680,7 +691,7 @@ def main() -> int:
         for arm, st in zip(arms, ex.map(lambda x: lane([r for r in rs if r["arm"] == x], out, pkg, ref, a.cap, a.total), arms)):
             print(arm, st)
     log["normal_sign_ins_after"] = normal_sign_ins(out)
-    (out / f"stage-{a.stage}.json").write_text(json.dumps(log | {"open_files_after": open_files()}, indent=1))
+    (out / f"stage-{a.stage}{a.block or ''}.json").write_text(json.dumps(log | {"open_files_after": open_files()}, indent=1))
     return 0
 
 

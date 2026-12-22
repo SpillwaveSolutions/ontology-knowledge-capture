@@ -83,7 +83,8 @@ def test_cause_counts_openings_and_calls_apart_and_needs_ten_valid_runs(tmp_path
         _score(tmp_path, f"grok-build.rename.cause.{n}", opened=n < 3)
         _score(tmp_path, f"grok-build.word-count.cause.{n}", opened=n < 1, called=n < 1, valid=n < 4)
     got = json.loads(ask(f"from pathlib import Path; print(json.dumps(R.cause(Path({str(tmp_path)!r}))))"))
-    assert got == {"rename": {"valid": 5, "opened": 3, "called": 0}, "word-count": {"valid": 4, "opened": 1, "called": 1}, "complete": False}
+    assert got == {"rename": {"valid": 5, "opened": 3, "called": 0}, "word-count": {"valid": 4, "opened": 1, "called": 1}, "complete": False,
+                   "read": ["grok-build.rename.cause.0", "grok-build.rename.cause.1", "grok-build.rename.cause.2"]}
 
 
 def test_total_budget_counts_every_folder_of_the_round(tmp_path):
@@ -108,3 +109,13 @@ def test_the_sandbox_hides_every_other_run_folder():
     live = next(i for i, x in enumerate(lines) if x.startswith("(deny file-read* (subpath") and x.endswith('work-files/live"))'))
     assert deny < allow < live
     assert any(x.startswith("(deny file-read-data (literal") for x in lines)
+
+
+def test_the_opening_marker_is_in_the_skill_text():
+    assert ask("print(R.SKILL_TEXT)") in (ROOT / "skills/onkc/SKILL.md").read_text()
+
+
+def test_scores_are_written_in_one_step(tmp_path):
+    f = tmp_path / "score.json"
+    assert ask(f"from pathlib import Path; R.save(Path({str(f)!r}), {{'a': 1}}); print(sorted(x.name for x in Path({str(tmp_path)!r}).iterdir()))") == "['score.json']"
+    assert json.loads(f.read_text()) == {"a": 1}

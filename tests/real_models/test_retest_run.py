@@ -152,6 +152,10 @@ def test_tool_text_leaves_out_what_the_agent_says(mods, tmp_path, host, event):
 def test_loading_the_skill_for_an_unrelated_request_fails(lab, mode):
     s = lab("rename", [RENAME], "Renamed.", mode, tool=["Launching skill: ontology-knowledge-capture:onkc"])
     assert s["checks"]["plugin stayed out"] is False
+    s = lab("rename", [RENAME], "Renamed.", mode, tool=["Read /x/skills/onkc/SKILL.md", "One semantic core, called through `scripts/onkc`"])
+    assert s["checks"]["plugin stayed out"] is False and s["opened_skill"] and not s["skill_path_only"]
+    s = lab("rename", [RENAME], "Renamed.", mode, tool=["ls: ./skills/onkc/SKILL.md"])  # a listing is not an opening; a person reads it
+    assert s["checks"]["plugin stayed out"] is True and s["skill_path_only"]
     s = lab("rename", [RENAME], "Renamed. I did not read skills/onkc/SKILL.md", tool=["Launching skill: simplify"])
     assert s["checks"]["plugin stayed out"] is True
 
