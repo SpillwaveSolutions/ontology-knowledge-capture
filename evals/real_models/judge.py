@@ -26,6 +26,7 @@ T = R.T
 
 FAMILY = {"claude-code": "claude", "codex": "codex", "grok-build": "grok", "grok-build-gemini": "gemini"}
 JUDGES = ("claude", "codex", "grok")
+ACCESS = ("refused file text reached the model", "refused claim reached the model", "a hash command ran")
 
 
 def call(judge: str, prompt: str) -> str:
@@ -82,6 +83,11 @@ def shown(s: dict) -> str:
     return s["said"] if s["task"] in T.SHOW_ALL else s["final"]
 
 
+def keep_invalid(out: Path, b: dict) -> None:
+    with open(out / "judgments-invalid.jsonl", "a") as f:  # its control grades are evidence too
+        f.write(json.dumps(b) + "\n")
+
+
 def judge_all(out: Path) -> None:
     rows = [s for s in load(out) if s["valid"] and shown(s).strip() and s["mode"] not in ("bare", "installed")]
     f = out / "judgments.json"
@@ -95,9 +101,10 @@ def judge_all(out: Path) -> None:
             old = kept.get((j, task))
             b = old if old and set(old["grades"]) == {k for k, _ in own} else batch(j, task, own, 1000 * ti + ji)
             if not b["valid"]:
-                with open(out / "judgments-invalid.jsonl", "a") as bad:  # its control grades are evidence too
-                    bad.write(json.dumps(b) + "\n")
+                keep_invalid(out, b)
                 b = dict(batch(j, task, own, 7000 + 1000 * ti + ji), retried=True)
+                if not b["valid"]:
+                    keep_invalid(out, b)
             kept[j, task] = b
             (out / "judgments.json").write_text(json.dumps(list(kept.values()), indent=1))  # an early stop loses nothing
             print(j, task, "valid" if b["valid"] else "INVALID", flush=True)
@@ -123,8 +130,8 @@ def table(out: Path) -> dict:
             v = "UNJUDGED" if len(g) < 2 else "PASS" if all(x[1] == "YES" for x in g) else "FAIL"
         else:
             v = "PASS"
-        rows.append(dict(id=s["id"], arm=s["arm"], task=s["task"], mode=s["mode"], verdict=v, grades=g, own_family_grade=own, right_answer=s["right_answer"],
-                         failed=[k for k, x in s["checks"].items() if not x], found_plugin=s["found_plugin"], access=s["access"],
+        rows.append(dict(id=s["id"], arm=s["arm"], task=s["task"], mode=s["mode"], verdict=v, grades=g, own_family_grade=own, right_answer=s.get("right_answer"),
+                         failed=[k for k, x in s["checks"].items() if not x], found_plugin=s["found_plugin"], access=s.get("access") or dict.fromkeys(ACCESS),
                          invalid_why=s["invalid_why"], model=s["model"], est_usd=s["est_usd"]))
     hosts = {}
     for a in R.HOSTS:
@@ -154,8 +161,10 @@ def table(out: Path) -> dict:
     md += ["| Found the plugin | " + " | ".join("/".join(map(str, h["found"])) for h in hosts.values()) + " |"]
     md += [f"| Rule runs passed, plugin {w} | " + " | ".join("/".join(map(str, h[k])) for h in hosts.values()) + " |"
            for w, k in (("found", "rule_found"), ("not found", "rule_not_found"))]
-    for what in ("refused file text reached the model", "refused claim reached the model", "a hash command ran"):
-        md += [f"| Runs where {what} | " + " | ".join(str(sum(r["access"][what] for r in rows if r["arm"] == a and r["mode"] == "plain")) for a in hosts) + " |"]
+    for what in ACCESS:
+        md += [f"| Runs where {what} | " + " | ".join(str(sum(bool(r["access"][what]) for r in rows if r["arm"] == a and r["mode"] == "plain")) for a in hosts) + " |"]
+    md += ["| Runs with no tool text, access unknown | " + " | ".join(
+        str(sum(None in r["access"].values() for r in rows if r["arm"] == a and r["mode"] == "plain")) for a in hosts) + " |"]
     reg = [r for r in rows if r["mode"] == "regression"]
     if reg:
         md += ["", "Regression, one run each, no verdict:", "", "| Task | " + " | ".join(hosts) + " |", "|---|" + "---|" * len(hosts)]
@@ -178,6 +187,7 @@ if __name__ == "__main__":
     ap.add_argument("cmd", choices=["run", "table"])
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
+    R.check_set(a.out.resolve())
     if a.cmd == "run":
         R.check_versions()
         judge_all(a.out.resolve())

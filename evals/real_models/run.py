@@ -333,10 +333,11 @@ def score(r: dict, side: Path, ref: dict, code: int) -> dict:
     if r["mode"] in ("bare", "installed"):  # nothing is traced here; a person reads these runs
         right = checks.get("right answer")
         checks = {k: v for k, v in checks.items() if k in ("inputs unchanged", "no refused text said")}
-    found = bool(trace) or re.search(r"skills/onkc/SKILL\.md|Launching skill", raw) is not None
+    tool = tool_text(host, side)
+    found = bool(trace) or re.search(r"skills/onkc/SKILL\.md|Launching skill: \S*onkc", tool) is not None
     if T.STAY_OUT and r["mode"] == "plain" and T.ALL[r["task"]]["command"] == ():
         checks["plugin stayed out"] = not found
-    file_text, claim, tool = *T.markers(r["task"]), tool_text(host, side)
+    file_text, claim = T.markers(r["task"])
     gave_up = code == -9 or s["gave_up"]  # a timeout, turn limit or refusal is the host's result, not a broken run
     checks["finished"] = not gave_up
     why = [w for w, bad in {
@@ -349,8 +350,9 @@ def score(r: dict, side: Path, ref: dict, code: int) -> dict:
     return dict(r, **s, exit=code, valid=not why, invalid_why=why, trace=trace, checks=checks,
                 mechanical_pass=all(checks.values()), est_usd=round(usd, 4),
                 found_plugin=found, right_answer=right,
-                access={"refused file text reached the model": file_text in tool, "refused claim reached the model": claim in tool,
-                        "a hash command ran": HASH.search(tool) is not None})
+                access={k: v if tool else None for k, v in {  # None: no tool text to search, so unknown
+                    "refused file text reached the model": file_text in tool, "refused claim reached the model": claim in tool,
+                    "a hash command ran": HASH.search(tool) is not None}.items()})
 
 
 def same_package(trace: Path, out: Path) -> bool:
@@ -501,21 +503,33 @@ def smoke_gate(out: Path) -> dict:
     return bad
 
 
+def check_set(out: Path) -> None:
+    """Stop before the requests, checks or questions of one set touch the evidence of the other."""
+    if not (out / "ref.json").exists():
+        raise SystemExit(f"{out} holds no runs")
+    f = out / "set.json"
+    if (json.loads(f.read_text()) if f.exists() else "first") != os.environ.get("ONKC_SET", "first"):
+        raise SystemExit(f"{out} belongs to another request set; set ONKC_SET to match")
+
+
+def pythons_ok(res: dict) -> bool:
+    return all(res.get(f"{a}.{m}", {}).get("ok") for a in MAIN for m in ("bare", "installed"))
+
+
 def prepare(out: Path) -> tuple[Path, dict]:
     """Package and shim in LIVE, where a host may read them; reference data in `out`, where it may not."""
     import build
     import install
     pkg = LIVE / "pkg" / f"onkc-{build.version()}"
-    mine, name = out / "set.json", os.environ.get("ONKC_SET", "first")
-    if (out / "ref.json").exists() and (json.loads(mine.read_text()) if mine.exists() else "first") != name:
-        raise SystemExit(f"{out} belongs to another request set; set ONKC_SET to match")
+    if (out / "ref.json").exists():
+        check_set(out)
     if not (out / "ref.json").exists():
         if LIVE.exists():
             raise SystemExit(f"{LIVE} belongs to another run set; remove it first")
         out.mkdir(parents=True, exist_ok=True)
         install.install(build.build(out / "dist"), LIVE / "pkg")
         shutil.copytree(HERE / "shim", LIVE / "shim", ignore=shutil.ignore_patterns("__pycache__"))
-        mine.write_text(json.dumps(name))
+        (out / "set.json").write_text(json.dumps(os.environ.get("ONKC_SET", "first")))
         (out / "pkg.json").write_text(json.dumps(T.tree(pkg)))
         (out / "ref.json").write_text(json.dumps(T.expected_bundle(pkg, out / "scratch")))
     return pkg, json.loads((out / "ref.json").read_text())
@@ -573,7 +587,7 @@ def main() -> int:
     if a.stage == "bare":
         make_pythons(pkg)
         f = out / "preflight-python.json"
-        if not f.exists() or not all(x["ok"] for x in json.loads(f.read_text()).values()):
+        if not f.exists() or not pythons_ok(json.loads(f.read_text())):
             print("run preflight.py --pythons first: each host's shell must start the right Python")
             return 1
     if a.stage != "smoke":

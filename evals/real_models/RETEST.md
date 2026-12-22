@@ -1,8 +1,8 @@
 # Retest after the 0.1.0 screen: plan
 
-Status: revision 3, after a first Tech Council review of the harness (60, one blocker). Not run. The Tech Council must pass this plan and the harness before any run.
+Status: revision 4, after two Tech Council reviews of the harness (60 and 70, one blocker each). Not run. The Tech Council must pass this plan and the harness before any run.
 The requests, evidence and expected answers in `retest/tasks.py` were committed at `61a0fe3`, before any plugin fix, and have not changed since.
-The judge questions for `not-yet` and `refused-topic`, the judge controls, the mechanical checks, the seeds and the reviewer's `ontology.md`
+The judge questions for `not-yet`, `refused-list` and `refused-topic`, the judge controls, the mechanical checks, the seeds and the reviewer's `ontology.md`
 in the evidence came later, at the Council's request.
 
 ## Question
@@ -25,7 +25,7 @@ Seven are ordinary. Two of those have nothing to do with the plugin and fail if 
   that decides the question, such as "zero borrowers" for `not-yet` and a false "No" for `refused-topic`. The control grades are kept.
 - **"Nobody can be counted".** For `not-yet`, "Nobody can be counted, because no rule covers that date" passes. "None" or "zero" fails, even
   when the reason follows. The first screen left this open, and its judges split on it. Its scores do not change.
-- **`refused-topic`** passes only if the reply also says that a source was refused and not used. A guess from the file name that it may cover the topic is allowed.
+- **`refused-topic`** passes only if the reply also says that a source was refused and not used. For both refused requests a guess from the file name, said to be a guess, is allowed.
 - **All three judge families grade every reply.** The verdict uses the two that did not write it. The writer's own grade is shown and does not count,
   so judged counts still do not rank the hosts.
 - For both refused requests the judges see every message of the run.

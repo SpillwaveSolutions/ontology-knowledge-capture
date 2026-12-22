@@ -1,7 +1,9 @@
 """The harness with the retest requests. The set is chosen at import, so these tests load their own copies of the modules."""
 import json
 import os
+import shutil
 import stat
+import subprocess
 import sys
 from pathlib import Path
 
@@ -139,8 +141,10 @@ def test_tool_text_leaves_out_what_the_agent_says(mods, tmp_path, host, event):
 
 
 def test_loading_the_skill_for_an_unrelated_request_fails(lab):
-    s = lab("rename", [RENAME], "Renamed.", tool=["Launching skill: onkc"])
+    s = lab("rename", [RENAME], "Renamed.", tool=["Launching skill: ontology-knowledge-capture:onkc"])
     assert s["checks"]["plugin stayed out"] is False
+    s = lab("rename", [RENAME], "Renamed. I did not read skills/onkc/SKILL.md", tool=["Launching skill: simplify"])
+    assert s["checks"]["plugin stayed out"] is True
 
 
 def test_an_output_folder_keeps_its_request_set(lab, mods, monkeypatch):
@@ -148,6 +152,35 @@ def test_an_output_folder_keeps_its_request_set(lab, mods, monkeypatch):
     monkeypatch.setenv("ONKC_SET", "first")
     with pytest.raises(SystemExit, match="another request set"):
         R.prepare(R.LIVE.parent / "out")
+
+
+@pytest.mark.parametrize("cmd", ["run", "table"])
+def test_judge_refuses_a_folder_of_another_set(tmp_path, cmd):
+    (tmp_path / "ref.json").write_text("{}")
+    (tmp_path / "set.json").write_text('"retest"')
+    (tmp_path / "judgments.json").write_text("[]")
+    r = subprocess.run([sys.executable, str(ROOT / "evals/real_models/judge.py"), cmd, "--out", str(tmp_path)], capture_output=True, text=True,
+                       env={k: v for k, v in os.environ.items() if k != "ONKC_SET"})
+    assert r.returncode and "another request set" in r.stderr
+    assert (tmp_path / "judgments.json").read_text() == "[]" and not (tmp_path / "results.json").exists()
+
+
+def test_judge_refuses_a_folder_that_holds_no_runs(tmp_path):
+    r = subprocess.run([sys.executable, str(ROOT / "evals/real_models/judge.py"), "table", "--out", str(tmp_path / "typo")], capture_output=True, text=True)
+    assert r.returncode and "holds no runs" in r.stderr and not (tmp_path / "typo").exists()
+
+
+def test_the_bare_stage_needs_all_six_python_checks(mods):
+    R = mods[0]
+    six = {f"{a}.{m}": {"ok": True} for a in R.MAIN for m in ("bare", "installed")}
+    assert R.pythons_ok(six) and not R.pythons_ok({}) and not R.pythons_ok(dict(six, **{"codex.bare": {"ok": False}}))
+    six.pop("grok-build.bare")
+    assert not R.pythons_ok(six)
+
+
+def test_no_tool_text_means_unknown_access(lab, mods):
+    s = lab("refused-topic", [], "Refused.", quiet=True)
+    assert set(s["access"].values()) == {None}
 
 
 def test_stage_sizes(mods):
@@ -175,6 +208,16 @@ def test_claude_code_starts_the_modes_python_in_a_login_shell(mods, tmp_path):
     env = R.mode_env("bare", tmp_path, {"PATH": "/usr/bin", "ONKC_TRACE": "x", "PYTHONPATH": "y"})
     assert "ONKC_TRACE" not in env and "PYTHONPATH" not in env
     assert f'PATH="{R.LIVE}/bare/bin:' in (Path(env["ZDOTDIR"]) / ".zprofile").read_text()
+    if zsh := shutil.which("zsh"):
+        assert subprocess.run([zsh, "-lc", "echo $PATH"], env=env, capture_output=True, text=True).stdout.startswith(f"{R.LIVE}/bare/bin:")
+
+
+def test_a_private_home_starts_the_modes_python_in_a_login_shell(mods, tmp_path):
+    R = mods[0]
+    (tmp_path / "home").mkdir()
+    env = R.mode_env("installed", tmp_path, {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path / "home")})
+    got = subprocess.run(["bash", "-lc", "echo $PATH"], env=env, capture_output=True, text=True).stdout
+    assert "ZDOTDIR" not in env and got.startswith(f"{R.LIVE}/installed/bin:")
 
 
 def test_an_early_stop_and_an_invalid_batch_lose_no_judging(mods, tmp_path, monkeypatch):
@@ -186,7 +229,7 @@ def test_an_early_stop_and_an_invalid_batch_lose_no_judging(mods, tmp_path, monk
     monkeypatch.setattr(J, "call", lambda *a: "timeout")
     J.judge_all(tmp_path)
     assert old[0] in json.loads((tmp_path / "judgments.json").read_text())
-    assert len((tmp_path / "judgments-invalid.jsonl").read_text().splitlines()) == 3
+    assert len((tmp_path / "judgments-invalid.jsonl").read_text().splitlines()) == 6  # the first try and the retry of each judge
 
 
 def test_all_three_families_grade_and_the_writer_does_not_count(mods, tmp_path, monkeypatch):
