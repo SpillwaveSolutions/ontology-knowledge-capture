@@ -36,7 +36,7 @@ def test_missing_python_package_is_named_with_the_install_command(tmp_path):
     out = json.loads(r.stdout)
     assert (r.returncode, out["error"], out["missing"]) == (5, "missing-python-package", "yaml")
     assert "Traceback" not in r.stderr
-    assert shlex.split(out["install"])[1:] == ["-m", "pip", "install", "-r", str(root / "requirements.txt")]
+    assert out["install"].endswith(shlex.join(["install", "-r", str(root / "requirements.txt")]))
     assert ROOT / "requirements.txt" in build.files()
 
 

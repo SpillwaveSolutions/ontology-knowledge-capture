@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "ontology-knowledge-capture",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Ontology Knowledge Capture (ONKC): turn DEKC and PKC evidence into a reviewed, versioned OKF ontology with Mermaid review views and Turtle, OWL declaration and SHACL exports with loss receipts.",
   "author": {
     "name": "Rick Hightower",

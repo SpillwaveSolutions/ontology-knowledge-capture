@@ -2,18 +2,16 @@
 
 ONKC is a Second Brain ContentPack. It turns project evidence from Data Engineering Knowledge Capture (DEKC) and Project Knowledge Capture (PKC) into a reviewed, versioned ontology in OKF, the knowledge graph format of the [OKF plugin](https://github.com/SpillwaveSolutions/okf-plugin). It makes Mermaid review views and exports RDF Turtle, OWL declarations and SHACL. Use it to record what a project's terms mean, get those definitions reviewed, answer questions for one purpose and date, and export the approved result.
 
-Status: version 0.1.0, the REL-001 pilot. See the [changelog](https://github.com/SpillwaveSolutions/ontology-knowledge-capture/blob/main/CHANGELOG.md) for what was tested and the known issues. Requirements live in [`docs/prd/`](docs/prd/prd.md) (PRD 0.3.0), with the enrollment contract in [`docs/prd/appendix/rel-001-contract.md`](docs/prd/appendix/rel-001-contract.md) and the work plan in [`docs/prd/appendix/rel-001-plan.md`](docs/prd/appendix/rel-001-plan.md).
+Status: version 0.1.1, the REL-001 pilot. See the [changelog](https://github.com/SpillwaveSolutions/ontology-knowledge-capture/blob/main/CHANGELOG.md) for what was tested and the known issues. Requirements live in [`docs/prd/`](docs/prd/prd.md) (PRD 0.3.0), with the enrollment contract in [`docs/prd/appendix/rel-001-contract.md`](docs/prd/appendix/rel-001-contract.md) and the work plan in [`docs/prd/appendix/rel-001-plan.md`](docs/prd/appendix/rel-001-plan.md).
 
 ## Requirements
 
-Python 3.11 to 3.13 with PyYAML and rdflib, in the Python that `python3` starts:
+Python 3.11 to 3.13 with PyYAML and rdflib. Installing the plugin does not install them.
 
-```bash
-python3 -m pip install -r requirements.txt
-```
-
-Installing the plugin does not install them. A command that needs a missing one prints a `missing-python-package`
-error with the install command for that machine. The conformance checks need more, see [`offline/`](offline/README.md).
+A command that needs a missing package prints a `missing-python-package` error with the install command for that machine.
+The command makes a private environment in `~/.local/share/onkc/venv` and changes no other Python. After you run it, `onkc`
+uses that environment whenever the Python that `python3` starts lacks one of the packages. A plugin update keeps it, and you can
+delete the folder at any time. The conformance checks need more, see [`offline/`](offline/README.md).
 
 ## Install
 
@@ -21,10 +19,10 @@ From a clone of this repository, build and unpack the package:
 
 ```bash
 python3 pack/build.py
-python3 pack/install.py dist/onkc-0.1.0.tgz <dir>
+python3 pack/install.py dist/onkc-0.1.1.tgz <dir>
 ```
 
-Then use the commands for your app. `<path>` is the full path of `<dir>/onkc-0.1.0`.
+Then use the commands for your app. `<path>` is the full path of `<dir>/onkc-0.1.1`.
 
 ```bash
 # Claude Code
@@ -61,7 +59,7 @@ F=fixtures/enrollment/v1; C=contracts/rel-001/v1
 both: the source file, and the claims drafted from it in the manifest's `assertions`. The skill tells an agent to leave them alone,
 but that is an instruction and not a lock. If an agent must not see the content, take it out of the folder first.
 
-**Known issues in 0.1.0**
+**Known issues in 0.1.1**
 
 - **Approval depends on two files.** `review` trusts the event file and the steward roster that it is given, and it cannot tell who wrote them. An agent that can write both files can record an approval. Keep them where the agent cannot write, and check the decision yourself.
 - **Grok Build** failed the last full test it took. It can open the skill for requests that have nothing to do with it: 4 of 10 such runs in a neutral folder, and 7 of 10 in a folder with `onkc` in its path. The changelog has the details.
