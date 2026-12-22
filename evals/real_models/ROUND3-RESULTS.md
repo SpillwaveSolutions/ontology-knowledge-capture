@@ -59,6 +59,7 @@ The reason for the refusal is not known. Four runs of the retest had similar ref
 
 Limits: three runs for each main request and one for each new one. 3 of 3 is compatible with a failure rate of up to 63%, and 18 of 18 with up to 15% (one-sided 95%, if runs are independent).
 The preflight for the Part B folder ran on an earlier harness commit of the same day, before text and harness edits that did not change the plugin.
+The full release check did not run at `827202a`. It runs on the release commit, and its receipts are in `receipts/rel-001/`.
 
 ## Known issues for the release notes
 
