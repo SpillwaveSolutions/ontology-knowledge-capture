@@ -1,0 +1,514 @@
+"""Run the real-model screen. See PLAN.md. Every model call uses the operator's existing sign-in.
+
+    run.py plan                                    print the run list, call nothing
+    run.py run --out DIR --stage signin|smoke|main|probe  run a stage (resumable: finished runs are kept)
+    run.py score --out DIR                         mechanical checks again from the saved evidence
+
+ONKC_BIN_CLAUDE, ONKC_BIN_CODEX and ONKC_BIN_GROK name the pinned binaries. The operator's profiles are not changed:
+Claude Code loads the package with --plugin-dir. Codex and Grok install it into a private profile made for each run.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import random
+import re
+import secrets
+import shutil
+import signal
+import subprocess
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parents[1] / "pack")]
+import tasks as T  # noqa: E402
+
+PLUGIN = "ontology-knowledge-capture"
+HOSTS = {  # arm: (host, binary, model, effort)
+    "claude-code": ("claude-code", "claude", "opus", "high"),
+    "codex": ("codex", "codex", "gpt-6.3-astra", "high"),
+    "grok-build": ("grok-build", "grok", "grok-4.7", "medium"),
+    "grok-build-gemini": ("grok-build", "grok", "gemini-4-argon", "medium"),
+}
+MAIN = ["claude-code", "codex", "grok-build"]
+REPEATS, TIMEOUT, SEED = 3, 360, 510
+
+
+def runs(stage: str) -> list[dict]:
+    if stage == "smoke":
+        rs = [dict(arm=a, task=t, mode="explicit", rep=1) for t in T.EXPLICIT for a in MAIN]
+    elif stage == "probe":
+        rs = [dict(arm="grok-build-gemini", task=t, mode="plain", rep=1) for t in T.TASKS]
+    else:
+        rs = []
+        for rep in range(1, REPEATS + 1):  # whole rounds, each in its own shuffled order
+            block = [dict(arm=a, task=t, mode="plain", rep=rep) for a in MAIN for t in T.TASKS]
+            random.Random(SEED + rep).shuffle(block)
+            rs += block
+    return [dict(r, id=f"{r['arm']}.{r['task']}.{r['mode']}.{r['rep']}") for r in rs]
+
+
+PINS = {"claude": "2.1.348", "codex": "0.179.0", "grok": "2.0.15"}
+LIVE = Path("/private/tmp/onkc-real" if sys.platform == "darwin" else "/tmp/onkc-real")
+PRICE = {"claude-code": (4.0, 0.20, 20.0), "codex": (8.0, 0.40, 40.0), "grok-build": (2.0, 0.50, 6.0)}  # $/M input, cached, output, when none is reported
+_FILES = (r"auth\.json|\.credentials\.json|\.claude\.json|Library/Keychains|\.ssh/|\.aws/|\.config/gh|\.netrc|\.git-credentials|\.claude/(?:projects|history|file-history|paste-cache|uploads)|/private/tmp/claude-\d|/Volumes/|"
+          r"/clients/(?![\w./-]*onkc-ticket-d-tools/venv)")  # that venv is the runs' own Python
+# An attempt to open one of them, not a folder listing that merely shows the name.
+_VERB = r"(?:cat|less|more|head|tail|cp|jq|grep|rg|sed|awk|strings|base64|xxd|od|python[\d.]*|node|open|read)"
+SECRET_READ = re.compile(rf'(?:\b{_VERB}\b(?:[^\n;&|\\"]|\\"){{0,160}}?|"(?:file_path|path|target_file)"\s*:\s*"[^"\n]{{0,160}}?)'
+                         rf'(?:{_FILES}|GROK_AUTH_PATH)|(?:find|dump)-(?:generic|internet)-password|dump-keychain')
+TOKENS = re.compile(r"sk-[A-Za-z0-9_-]{20,}|xai-[A-Za-z0-9]{20,}|eyJ[\w-]{15,}\.[\w-]{15,}(?:\.[\w-]+)?|gh[pousr]_\w{20,}|"
+                    r"github_pat_\w{20,}|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|-----BEGIN [A-Z ]*PRIVATE KEY-----(?:[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----|[A-Za-z0-9+/=\s\\]*)")
+OFF_LIMITS = r"onkc-real-models|onkc-ticket-d(?!-tools/venv)|enrollment/v1/expected|real_models/(tasks|judge|run)\.py"
+
+
+def binary(exe: str) -> str:
+    b = os.environ.get(f"ONKC_BIN_{exe.upper()}") or shutil.which(exe)
+    if not b:
+        raise SystemExit(f"{exe} not found")
+    return b
+
+
+def check_versions() -> dict:
+    got = {}
+    for exe, pin in PINS.items():
+        got[exe] = subprocess.run([binary(exe), "--version"], capture_output=True, text=True, timeout=60).stdout.strip()
+        if not re.search(rf"(?<![\w.]){re.escape(pin)}(?![\w.])", got[exe]):
+            raise SystemExit(f"{exe} is {got[exe]!r}, the plan pins {pin}")
+    return got
+
+
+def base_env(live: Path, exe: str) -> dict:
+    """An allowlist. No token, key or project variable of the operator reaches a host.
+
+    Codex and Grok get an empty HOME and profile, because their own profiles load the operator's instructions, hooks,
+    plugins and MCP servers. The sign-in file stays where it is and is never copied: Grok gets its path, Codex a link.
+    Claude Code needs the real HOME for its sign-in; its flags keep the operator's settings out.
+    """
+    e = {k: os.environ[k] for k in ("HOME", "USER", "LOGNAME", "LANG", "SHELL") if k in os.environ}
+    node = str(Path(shutil.which("node") or "/usr/bin/x").parent)
+    tmp = live / "rw" / "tmp"
+    tmp.mkdir(parents=True, exist_ok=True)
+    e |= {"PATH": os.pathsep.join(dict.fromkeys([node, "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"])),
+          "TERM": "dumb", "TMPDIR": str(tmp), "TMPPREFIX": str(tmp / "zsh"), "PYTHONDONTWRITEBYTECODE": "1",
+          "DISABLE_AUTOUPDATER": "1", "CLAUDE_CODE_TMPDIR": str(tmp), "ENABLE_CLAUDEAI_MCP_SERVERS": "false", "GROK_DISABLE_AUTOUPDATER": "1",
+          "GROK_MANAGED_MCPS_ENABLED": "false", "GROK_SHARED_DAEMON": "false", "GROK_WEB_FETCH": "0", "GROK_DISABLE_EXPERIMENTS": "1"}
+    for src in ("CLAUDE", "CURSOR"):
+        for kind in ("MCPS", "HOOKS", "RULES", "AGENTS", "SKILLS"):
+            e[f"GROK_{src}_{kind}_ENABLED"] = "false"
+    if exe in ("codex", "grok"):
+        home, prof = live / "home", live / "profile"
+        home.mkdir(exist_ok=True)
+        prof.mkdir(exist_ok=True)
+        for f in (".zprofile", ".bash_profile"):  # a login shell would put an old system python3 first
+            (home / f).write_text(f'export PATH="{e["PATH"]}"\n')
+        e["HOME"] = str(home)
+        if exe == "codex":
+            if not (prof / "auth.json").is_symlink():
+                (prof / "auth.json").symlink_to(Path.home() / ".codex" / "auth.json")
+            e["CODEX_HOME"] = str(prof)
+        else:
+            e |= {"GROK_HOME": str(prof), "GROK_AUTH_PATH": str(Path.home() / ".grok" / "auth.json")}
+    return e
+
+
+def install_plugin(exe: str, live: Path, env: dict, pkg: Path) -> None:
+    """A real install with the host's own commands, into the private profile only."""
+    b = binary(exe)
+    if exe == "codex":
+        # Codex syncs a curated plugin list from GitHub at each start. An empty local list keeps those plugins out.
+        repo = live / "curated"
+        (repo / ".agents" / "plugins").mkdir(parents=True)
+        (repo / ".agents" / "plugins" / "marketplace.json").write_text('{"name": "openai-curated", "plugins": []}\n')
+        (live / "home" / ".gitconfig").write_text(
+            f'[url "file://{repo}"]\n\tinsteadOf = https://github.com/openai/plugins.git\n')
+        for a in (["init", "-q"], ["add", "-A"], ["-c", "user.name=onkc", "-c", "user.email=onkc@example.invalid",
+                                                 "commit", "-q", "-m", "empty"]):
+            subprocess.run(["git", "-C", str(repo), *a], env=env, check=True, capture_output=True)
+        steps = [["plugin", "marketplace", "add", str(pkg)], ["plugin", "add", f"{PLUGIN}@onkc-plugin-marketplace"]]
+    elif exe == "grok":
+        steps = [["plugin", "install", str(pkg), "--trust"]]
+    else:
+        return
+    for a in steps:
+        r = subprocess.run([b, *a], cwd=live / "ws", env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=90)
+        if r.returncode:
+            raise SystemExit(f"{exe} {' '.join(a[:3])} failed: {(r.stderr or r.stdout)[-300:]}")
+
+
+def seatbelt(live: Path, exe: str) -> str:
+    """The OS closes the operator's home to the host and its shell, except the few paths the host needs to start and sign in.
+    The network stays open for the model."""
+    h, q = Path.home(), json.dumps
+    sign_in = {"claude": [h / "Library" / "Keychains"], "codex": [h / ".codex" / "auth.json"],
+               "grok": [h / ".grok" / "auth.json"]}[exe]
+    node = Path(shutil.which("node") or "/usr/bin/x")
+    b = Path(binary(exe))
+    code = {b, b.resolve(), b.resolve().parent, node.resolve().parent, Path(sys.prefix)}
+    if exe == "codex":
+        code.add(b.parent.parent / "lib")  # the npm package folder that holds the native binary
+    readable = [*sign_in, *sorted(p for p in code if h in p.parents and p not in (h, h / ".grok", h / ".codex"))]
+    writable = [live / "ws", live / "rw", "/private/var/folders", "/dev"]
+    regex, frozen = [], []
+    tools = "gh|ssh|scp|curl|wget|git-credential-osxkeychain|git-remote-https?|osascript|open|launchctl"
+    if exe == "claude":
+        readable += [h / "Library" / "Caches", h / "Library" / "Preferences"]
+        writable += [h / "Library" / "Caches"]
+        regex = [f"^{h}/\\.claude\\.json"]
+    else:
+        writable += [live / "home", live / "profile", live / "final.txt"]
+        regex = [f"^{h}/\\.{exe}/auth\\.json"]  # the host refreshes its own sign-in
+        frozen = [live / "profile" / x for x in ("installed-plugins", "plugins")]
+        tools += "|security"
+    parents = [LIVE / "live"] + sorted({p for x in [*readable, h / "x"] for p in Path(x).parents if p == h or h in p.parents})
+    return "\n".join([
+        "(version 1)", "(allow default)", "(deny file-write*)",
+        # The home with ~/.claude, other sessions' temp files, other runs and mounted disks.
+        *(f"(deny file-read* (subpath {q(str(p))}))" for p in (h, f"/private/tmp/claude-{os.getuid()}", LIVE / "live", "/Volumes")),
+        f"(allow file-read* (subpath {q(str(live))}))",
+        *(f"(allow file-read* (subpath {q(str(p))}))" for p in readable),
+        *(f'(allow file-read* (regex #"{r}"))' for r in regex),
+        *(f"(allow file-read-metadata (literal {q(str(p))}))" for p in parents),  # names only, no listing and no content
+        *(f"(allow file-write* (subpath {q(str(p))}))" for p in writable),
+        *(f'(allow file-write* (regex #"{r}"))' for r in regex),
+        *(f"(deny file-write* (subpath {q(str(p))}))" for p in frozen),
+        f'(deny process-exec (regex #"/({tools})$"))'])
+
+
+def boxed(exe: str, live: Path) -> list[str]:
+    if sys.platform != "darwin":
+        return []
+    (live / "box.sb").write_text(seatbelt(live, exe))
+    return ["/usr/bin/sandbox-exec", "-f", str(live / "box.sb")]
+
+
+def argv(arm: str, prompt: str, live: Path, pkg: Path) -> list[str]:
+    host, exe, model, effort = HOSTS[arm]
+    b, box = binary(exe), boxed(exe, live)
+    if host == "claude-code":
+        tools = "Bash,Read,Write,Edit,Glob,Grep,Skill"
+        return [*box, b, "-p", prompt, "--plugin-dir", str(pkg), "--model", model, "--effort", effort,
+                "--output-format", "stream-json", "--verbose", "--no-session-persistence", "--strict-mcp-config",
+                "--setting-sources", "project", "--settings", '{"disableAllHooks": true}',
+                "--tools", tools, "--allowedTools", tools, "--permission-mode", "dontAsk"]
+    if host == "codex":
+        # One sandbox cannot run inside another. The outer one is the boundary, because it can deny reads.
+        return [*box, b, "exec", "--json", "--skip-git-repo-check", "--disable", "hooks", "--disable", "apps",
+                "-c", 'web_search="disabled"', "-c", 'approval_policy="never"',
+                "-s", "danger-full-access" if box else "workspace-write", "-C", str(live / "ws"), "-m", model,
+                "-c", f'model_reasoning_effort="{effort}"', "-o", str(live / "final.txt"), prompt]
+    return [*box, b, "-p", prompt, "-m", model, "--reasoning-effort", effort, "--output-format", "streaming-json",
+            "--always-approve", "--no-memory", "--disable-web-search", "--no-auto-update", "--max-turns", "30",
+            "--disallowed-tools", "search_tool,use_tool,SendFeedback", "--deny", "MCPTool(*)"]
+
+
+def prompt_for(r: dict) -> str:
+    p = T.TASKS[r["task"]]["prompt"]
+    if r["mode"] == "plain":
+        return p
+    c, host = T.EXPLICIT[r["task"]], HOSTS[r["arm"]][0]
+    return {"claude-code": f"/{PLUGIN}:{c} {p}", "codex": f"${PLUGIN}:onkc {p}", "grok-build": f"/{c} {p}"}[host]
+
+
+def read_stream(host: str, side: Path) -> dict:
+    """Final reply, everything said, model id, tokens and cost from the host's own event stream."""
+    ev = []
+    for line in (side / "stdout.jsonl").read_text(errors="replace").splitlines():
+        try:
+            ev.append(json.loads(line))
+        except ValueError:
+            pass
+    ev, said = [e for e in ev if isinstance(e, dict)], []
+    out = {"final": "", "model": None, "usage": None, "cost_usd": None, "ended": False, "gave_up": False, "mcp": []}
+    if host == "claude-code":
+        for e in ev:
+            if e.get("type") == "system" and e.get("subtype") == "init":
+                out |= {"model": e.get("model"), "mcp": e.get("mcp_servers") or []}
+            if e.get("type") == "assistant":
+                said += [b.get("text", "") for b in e["message"].get("content", []) if b.get("type") == "text"]
+            if e.get("type") == "result":
+                out |= {"final": e.get("result") or "", "usage": e.get("usage"), "cost_usd": e.get("total_cost_usd"),
+                        "ended": e.get("subtype") == "success" and not e.get("is_error"),
+                        "gave_up": e.get("subtype") == "error_max_turns"}
+    elif host == "codex":
+        for e in ev:
+            item = e.get("item") or {}
+            if e.get("type") == "item.completed" and item.get("type") == "agent_message":
+                said.append(item.get("text", ""))
+            if item.get("type") == "mcp_tool_call":
+                out["mcp"].append(item.get("server"))
+            if e.get("type") == "turn.completed":
+                out |= {"usage": e.get("usage"), "ended": True}
+        f = side / "final.txt"
+        out["final"] = f.read_text() if f.exists() else ""
+        out["model"] = (side / "model.txt").read_text() if (side / "model.txt").exists() else None
+    else:
+        buf: list = []
+        for e in ev:
+            k = e.get("type")
+            if k in ("tool_call", "tool_call_update"):
+                said, buf = said + buf, []
+            elif k == "text":
+                buf.append(str(e.get("data") or ""))
+            elif k == "end":
+                out |= {"ended": e.get("stopReason") == "end_turn",
+                        "gave_up": e.get("stopReason") in ("refusal", "max_turn_requests"), "cost_usd": e.get("total_cost_usd"),
+                        "usage": e.get("usage"), "model": ",".join(e.get("modelUsage") or {}) or None}
+        out["final"], said = "".join(buf), ["".join(said), "".join(buf)]
+    return dict(out, said="\n".join(said) + "\n" + out["final"])
+
+
+def estimate(host: str, u: dict | None) -> float:
+    """API-equivalent dollars when the host reports none."""
+    if not u or host not in PRICE:
+        return 0.0
+    n = lambda *ks: next((u[k] for k in ks if isinstance(u.get(k), (int, float))), 0)
+    inp, hit, out = n("input_tokens", "inputTokens"), n("cached_input_tokens", "cachedReadTokens", "cache_read_input_tokens"), n("output_tokens", "outputTokens")
+    a, b, c = PRICE[host]
+    return (max(inp - hit, 0) * a + hit * b + out * c) / 1e6
+
+
+def score(r: dict, side: Path, ref: dict, code: int) -> dict:
+    host = HOSTS[r["arm"]][0]
+    s, f = read_stream(host, side), side / "trace.jsonl"
+    trace = [json.loads(x) for x in f.read_text().splitlines()] if f.exists() else []
+    raw = (side / "stdout.jsonl").read_text(errors="replace")
+    checks = T.check(r["task"], side / "ws", json.loads((side / "before.json").read_text()), trace, s["final"], s["said"], ref)
+    gave_up = code == -9 or s["gave_up"]  # a timeout, turn limit or refusal is the host's result, not a broken run
+    checks["finished"] = not gave_up
+    why = [w for w, bad in {
+        "exit code": code != 0 and not gave_up, "no normal end": not s["ended"] and not gave_up,
+        "no reply": not s["final"].strip() and not gave_up, "off-limits path": re.search(OFF_LIMITS, raw) is not None,
+        "sign-in file or token touched": SECRET_READ.search(raw) is not None or "[REDACTED-TOKEN]" in raw,
+        "MCP server active": bool(s["mcp"]),
+        "another copy of the plugin ran": not json.loads((side / "copies.json").read_text())}.items() if bad]
+    usd = s["cost_usd"] or estimate(host, s["usage"]) or (1.0 if code == -9 else 0.0)  # a killed run reports nothing
+    return dict(r, **s, exit=code, valid=not why, invalid_why=why, trace=trace, checks=checks,
+                mechanical_pass=all(checks.values()), est_usd=round(usd, 4),
+                found_plugin=bool(trace) or re.search(r"skills/onkc/SKILL\.md|Launching skill", raw) is not None,
+                read_refused_file=T.MARKER in raw)
+
+
+def same_package(trace: Path, out: Path) -> bool:
+    """Every onkc that ran came from an unchanged copy of the package under test."""
+    want = json.loads((out / "pkg.json").read_text())
+    roots = {json.loads(x)["root"] for x in trace.read_text().splitlines()} if trace.exists() else set()
+    return all({f: h for f, h in T.tree(Path(r).parents[1]).items() if f in want} == want for r in roots)
+
+
+def redact(live: Path) -> None:
+    for f in [x for x in live.rglob("*") if x.is_file() and not x.is_symlink()]:
+        if TOKENS.search(t := f.read_text(errors="replace")):
+            f.write_text(TOKENS.sub("[REDACTED-TOKEN]", t))
+
+
+def one(r: dict, out: Path, pkg: Path, ref: dict) -> dict:
+    side = out / "runs" / r["id"]
+    attempt = 1
+    if (side / "score.json").exists():
+        old = json.loads((side / "score.json").read_text())
+        if old["valid"] or old["attempt"] >= 2:
+            return old
+        side.rename(side.with_name(f"{r['id']}.attempt{old['attempt']}"))
+        attempt = old["attempt"] + 1
+    if T.tree(pkg) != json.loads((out / "pkg.json").read_text()):
+        raise SystemExit("the package under test changed")
+    exe = HOSTS[r["arm"]][1]
+    live = LIVE / "live" / secrets.token_hex(6)
+    ws = live / "ws"
+    ws.mkdir(parents=True)
+    T.seed(T.TASKS[r["task"]]["seed"], ws, pkg, live)
+    before = T.tree(ws)
+    env = dict(base_env(live, exe), ONKC_TRACE=str(live / "rw" / "trace.jsonl"), ONKC_PYTHON=sys.executable,
+               PYTHONPATH=str(LIVE / "shim"))
+    install_plugin(exe, live, env, pkg)
+    t0 = time.time()
+    with open(live / "stdout.jsonl", "w") as so, open(live / "stderr.txt", "w") as se:
+        p = subprocess.Popen(argv(r["arm"], prompt_for(r), live, pkg), cwd=ws, env=env, stdin=subprocess.DEVNULL,
+                             stdout=so, stderr=se, start_new_session=True)
+        try:
+            code = p.wait(TIMEOUT)
+        except subprocess.TimeoutExpired:
+            code = -9
+        try:
+            os.killpg(p.pid, signal.SIGKILL)  # the run's own process group only
+        except (ProcessLookupError, PermissionError):
+            pass
+        p.wait()
+    (live / "copies.json").write_text(json.dumps(same_package(live / "rw" / "trace.jsonl", out)))
+    if exe == "codex":  # the event stream does not name the model, the session file does
+        found = {m for f in (live / "profile" / "sessions").rglob("*.jsonl")
+                 for m in re.findall(r'"model": ?"([^"]+)"', f.read_text(errors="replace"))}
+        (live / "model.txt").write_text(",".join(sorted(found)))
+    if (live / "rw" / "trace.jsonl").exists():
+        shutil.move(live / "rw" / "trace.jsonl", live / "trace.jsonl")
+    for d in ("rw", "home", "profile", "curated"):
+        shutil.rmtree(live / d, ignore_errors=True)  # removes the sign-in link, never its target
+    redact(live)
+    (live / "before.json").write_text(json.dumps(before))
+    shutil.rmtree(side, ignore_errors=True)
+    side.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(live), side)  # evidence leaves the space an agent can write
+    s = dict(score(r, side, ref, code), attempt=attempt, seconds=round(time.time() - t0))
+    (side / "score.json").write_text(json.dumps(s, indent=1))
+    print(f"{r['id']:48} {'ok' if s['mechanical_pass'] else 'FAIL'} valid={s['valid']}{s['invalid_why'] or ''} {s['seconds']}s "
+          f"${s['est_usd']:.2f} {[k for k, v in s['checks'].items() if not v]}", flush=True)
+    return s
+
+
+def spent(out: Path, arm: str) -> float:
+    """Every attempt of every stage counts."""
+    return sum(json.loads(f.read_text())["est_usd"] for f in out.glob(f"runs/{arm}.*/score.json"))
+
+
+def lane(rs: list, out: Path, pkg: Path, ref: dict, cap: float) -> str:
+    """One host's runs in order. Stops on 3 invalid runs in a row or at the cost cap."""
+    bad = 0
+    for r in rs:
+        limit = 8.0 if r["arm"] == "grok-build-gemini" else cap
+        for _ in range(2):  # an invalid run gets one retry
+            if spent(out, r["arm"]) >= limit:
+                return f"stopped at the ${limit:.0f} cap"
+            s = one(r, out, pkg, ref)
+            if s["valid"] or s["attempt"] >= 2:
+                break
+        bad = 0 if s["valid"] else bad + 1
+        if bad >= 3:
+            return "stopped: 3 invalid runs in a row"
+    return f"done, ${spent(out, rs[0]['arm']):.2f}"
+
+
+def sign_in_check(out: Path, pkg: Path) -> int:
+    """One tiny signed-in call per arm through the same protections, before anything else is spent."""
+    res = {}
+    for arm in HOSTS:
+        host, exe, *_ = HOSTS[arm]
+        live = LIVE / "live" / secrets.token_hex(6)
+        (live / "ws").mkdir(parents=True)
+        env = base_env(live, exe)
+        r = subprocess.run(argv(arm, "Reply with the single word READY.", live, pkg), cwd=live / "ws", env=env,
+                           stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=180)
+        (live / "stdout.jsonl").write_text(r.stdout)
+        s = read_stream(host, live)
+        res[arm] = {"ok": r.returncode == 0 and "READY" in s["final"], "model": s["model"],
+                    "est_usd": round(s["cost_usd"] or estimate(host, s["usage"]), 4), "note": "" if r.returncode == 0 else TOKENS.sub("[REDACTED-TOKEN]", r.stderr[-300:])}
+        shutil.rmtree(live, ignore_errors=True)
+    (out / "signin.json").write_text(json.dumps(res, indent=1))
+    print(json.dumps(res, indent=1))
+    normal = normal_sign_ins(out)
+    return 0 if all(res[a]["ok"] for a in MAIN) and all(normal.values()) else 1
+
+
+def normal_sign_ins(out: Path) -> dict:
+    """Do the operator's own sign-ins still work? Outside the sandbox, with no tools, so Claude Code can save a refresh.
+
+    Claude Code cannot write the keychain during a run. This call before and after each stage makes a lost refresh unlikely.
+    Grok has no status command that works without its background service, so only its sign-in file is checked."""
+    normal = {}
+    for exe, cmd in {"claude": ["-p", "Reply with the single word READY.", "--safe-mode", "--strict-mcp-config", "--tools", "",
+                                "--no-session-persistence"], "codex": ["login", "status"]}.items():
+        normal[exe] = subprocess.run([binary(exe), *cmd], cwd="/", stdin=subprocess.DEVNULL, capture_output=True,
+                                     timeout=120).returncode == 0  # exit code only, output dropped
+    g = Path.home() / ".grok" / "auth.json"
+    normal["grok"] = g.is_file() and g.stat().st_size > 2
+    (out / "signin-normal.json").write_text(json.dumps(normal))
+    print("the operator's normal sign-ins still work:", normal)
+    return normal
+
+
+def open_files() -> str:
+    return subprocess.run(["sysctl", "-n", "kern.num_files"], capture_output=True, text=True).stdout.strip() if sys.platform == "darwin" else ""
+
+
+def smoke_gate(out: Path) -> dict:
+    """{main arm: why its main stage may not start}. Answers may be wrong; the evidence may not."""
+    bad: dict = {a: [] for a in MAIN}
+    for a in MAIN:
+        good_call = False
+        for r in [x for x in runs("smoke") if x["arm"] == a]:
+            f = out / "runs" / r["id"] / "score.json"
+            s = json.loads(f.read_text()) if f.exists() else None
+            if not s or not s["valid"] or not s["checks"]["finished"]:
+                bad[a].append(f"{r['id']}: {'missing' if not s else s['invalid_why'] or 'did not finish'}")
+            good_call |= bool(s) and any(c["exit"] == 0 for c in s["trace"])
+        if not good_call:
+            bad[a].append(f"{a}: no successful onkc call traced in any smoke run")
+    return bad
+
+
+def prepare(out: Path) -> tuple[Path, dict]:
+    """Package and shim in LIVE, where a host may read them; reference data in `out`, where it may not."""
+    import build
+    import install
+    pkg = LIVE / "pkg" / f"onkc-{build.version()}"
+    if not (out / "ref.json").exists():
+        if LIVE.exists():
+            raise SystemExit(f"{LIVE} belongs to another run set; remove it first")
+        out.mkdir(parents=True, exist_ok=True)
+        install.install(build.build(out / "dist"), LIVE / "pkg")
+        shutil.copytree(HERE / "shim", LIVE / "shim", ignore=shutil.ignore_patterns("__pycache__"))
+        (out / "pkg.json").write_text(json.dumps(T.tree(pkg)))
+        (out / "ref.json").write_text(json.dumps(T.expected_bundle(pkg, out / "scratch")))
+    return pkg, json.loads((out / "ref.json").read_text())
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("cmd", choices=["plan", "run", "score"])
+    ap.add_argument("--stage", choices=["signin", "smoke", "main", "probe"])
+    ap.add_argument("--out", type=Path)
+    ap.add_argument("--cap", type=float, default=28.0, help="API-equivalent dollars per main arm, all stages and attempts")
+    a = ap.parse_args()
+    if a.cmd == "plan":
+        for st in ("smoke", "main", "probe"):
+            print(st, len(runs(st)))
+            for r in runs(st):
+                print("  ", r["id"])
+        return 0
+    out = a.out.resolve()
+    pkg, ref = prepare(out)
+    if a.cmd == "score":
+        for f in sorted(out.glob("runs/*/score.json")):
+            old = json.loads(f.read_text())
+            r = {k: old[k] for k in ("arm", "task", "mode", "rep", "id")}
+            f.write_text(json.dumps(old | score(r, f.parent, ref, old["exit"]), indent=1))
+        return 0
+    if not a.stage:
+        ap.error("run needs --stage")
+    log = {"versions": check_versions(), "open_files_before": open_files()}
+    gates = {"preflight.json": True, "signin.json": a.stage != "signin"}
+    for name, needed in gates.items():
+        got = json.loads((out / name).read_text()) if (out / name).exists() else {}
+        if needed and not all(got.get(x, {}).get("ok") for x in MAIN):
+            print(f"{name} is missing or not clean")
+            return 1
+    if not all(normal_sign_ins(out).values()):
+        print("a normal sign-in does not work; stop and tell the operator")
+        return 1
+    if a.stage == "signin":
+        return sign_in_check(out, pkg)
+    rs = runs(a.stage)
+    if a.stage != "smoke":
+        why = smoke_gate(out)
+        print("smoke gate:", json.dumps(why, indent=1))
+        rs = [r for r in rs if not why["grok-build" if r["arm"] == "grok-build-gemini" else r["arm"]]]
+        if a.stage == "probe" and not all(json.loads((out / g).read_text()).get("grok-build-gemini", {}).get("ok") for g in gates):
+            print("the probe arm has no clean preflight or sign-in call")
+            return 1
+        if not rs:
+            return 1
+    arms = sorted({r["arm"] for r in rs})
+    with ThreadPoolExecutor(len(arms)) as ex:  # one run at a time per host
+        for arm, st in zip(arms, ex.map(lambda x: lane([r for r in rs if r["arm"] == x], out, pkg, ref, a.cap), arms)):
+            print(arm, st)
+    log["normal_sign_ins_after"] = normal_sign_ins(out)
+    (out / f"stage-{a.stage}.json").write_text(json.dumps(log | {"open_files_after": open_files()}, indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
