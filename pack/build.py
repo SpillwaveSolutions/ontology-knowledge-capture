@@ -18,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 INCLUDE = ["plugin.json", ".claude-plugin", ".codex-plugin", ".grok-plugin", "skills", "commands",
-           "scripts/onkc", "src", "contracts/rel-001/v1/profiles.json", "README.md"]
+           "scripts/onkc", "src", "contracts/rel-001/v1/profiles.json", "README.md", "requirements.txt"]
 HOST_MANIFESTS = [".claude-plugin/plugin.json", ".claude-plugin/marketplace.json", ".codex-plugin/plugin.json",
                   ".grok-plugin/marketplace.json"]
 
