@@ -1,0 +1,37 @@
+# Changelog
+
+## 0.1.0 (2026-12-22)
+
+First release. ONKC turns project evidence from Data Engineering Knowledge Capture (DEKC) and Project Knowledge Capture (PKC) into a reviewed, versioned ontology in OKF, the knowledge graph format of the OKF plugin.
+
+- **Capture:** `ingest` admits only claims that are pinned to a source and granted by a trusted scope file, and lists the refused sources. `render` writes a review document with Mermaid views. `seal` fixes a revision under a digest.
+- **Review:** sealing a revision does not approve it. `review` records an approval when the event file holds a matching decision from a steward on the roster. In this release the event file is a test replay, not a connection to a review system.
+- **Resolve:** answers who or what a term covers for one purpose and one date, with citations. It asks when the purpose or date is missing, and says when no rule covers the date.
+- **Export:** Turtle, OWL declarations and SHACL, with a receipt for each file. If an approval, identity, purpose, period or provenance is lost, the export stops and writes nothing.
+- **Apps:** Claude Code, Codex and Grok Build, from one core.
+
+Needs Python 3.11 to 3.13 with PyYAML and rdflib. Installing the plugin does not install them: `python3 -m pip install -r requirements.txt`. Install steps are in the README.
+
+### Known issues
+
+- **Approval depends on two files.** `review` trusts the event file and the steward roster that it is given, and it cannot tell who wrote them. An agent that can write both files can record an approval. Keep them where the agent cannot write, and check the decision yourself.
+- **Grok Build** failed the last full test it took. It can open the skill for requests that have nothing to do with it: with the current description, 4 of 10 such runs in a neutral folder and 7 of 10 in a folder with `onkc` in its path. It did not run the plugin in those 20 runs, and the work was correct. In an earlier test, one unrelated run did run plugin commands.
+- **Python packages:** in the last test, Claude Code and Codex showed the install command and asked first. One Codex run has a tool call with no recorded command, so an install attempt there cannot be fully excluded. With an earlier skill text, Codex and Grok Build installed them without asking (one run each). Grok Build was not tested again for this.
+- **Term and purpose names** must match an approved name exactly.
+- **Claude Code** in `dontAsk` mode can refuse to write files, and it sometimes reports a wrong number of claims.
+- **Refused sources** are never used or printed by ONKC, but the evidence folder can still hold their text, and the manifest can hold claims drafted from them. In the first test, Claude Code did not use the plugin and told the user a refused claim. If an agent must not see this content, take out both the file and its claims first.
+
+### How it was tested
+
+- **Release check, no model cost:** contract, core and output checks, and each of the three apps installs the package and runs it against a local stand-in for the model. The receipts are in `receipts/rel-001/`.
+- **Real models, three rounds, 399 test runs:** ordinary requests, requests that test a rule, and requests that have nothing to do with the plugin, on synthetic data. Scripts checked files and commands. Models that did not write the answer graded the replies.
+  Each round's plan was fixed before it ran, and the Tech Council (Claude, Codex and Grok seats) reviewed each plan and each result. In round 3, the first part met the plan's rule to stop. The plan was then changed to test Claude Code and Codex only, and the change was reviewed and disclosed.
+
+| Round | Claude Code | Codex | Grok Build |
+|---|---|---|---|
+| 1, first screen | FAIL | PASS | FAIL |
+| 2, retest with new requests, after fixes | PASS | PASS | FAIL |
+| 3, narrower skill text | PASS (39 of 39) | PASS (39 of 39) | first part only, the problem remains |
+
+- **What this does not show:** the rounds use different requests or repeat known ones, so they do not measure an improvement. The last part of round 3 had 98 runs. Each app ran each main request three times (the 39 in the table) and each of three new requests once. Five of the six new runs passed. In the other, Claude Code refused to write the file. These numbers are small: 3 of 3 is compatible with a failure rate of up to 63%, and 18 of 18 with up to 15% (one-sided 95%, if runs are independent). Nothing was tested on real project data.
+- **Cost:** an estimated $40 of plan usage for the test runs, without the grading. Details: `evals/real_models/RESULTS.md`, `RETEST-RESULTS.md` and `ROUND3-RESULTS.md`.

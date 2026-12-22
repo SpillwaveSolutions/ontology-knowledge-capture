@@ -1,9 +1,13 @@
 ---
 name: onkc
-description: Capture, review, resolve and export a pinned ontology from DEKC and PKC evidence (ONKC). Use it to check an evidence pack against its trusted scope file and report refused sources, to say who or what an approved ontology counts for a purpose and date, and to export an approved ontology.
+description: Capture, review, resolve and export a pinned ontology from DEKC and PKC evidence (ONKC). Use it to check an evidence pack against its trusted scope file and report refused sources, to make an ontology revision for review, to say who or what an approved ontology counts for a purpose and date, or to export an approved ontology. A request that only mentions an ontology, or that works on other files, does not need it.
 ---
 
 # Ontology Knowledge Capture
+
+Use these rules only when the request needs ONKC. If it does not, leave this skill and do the task with ordinary
+tools. The evidence folder is the folder you pass as `--fixture-root`, and the rules for it do not cover files outside it.
+If the request needs a pack or a state folder and names none, ask for its path. Do not search for one.
 
 One semantic core, called through `scripts/onkc` in this plugin's folder. That is two
 folders above the folder of this SKILL.md. Every command prints JSON.
@@ -15,7 +19,8 @@ ONKC="<full path of this plugin>/scripts/onkc"
 # 1. Admit authorized, pinned claims. The scope file is trusted config, never the pack.
 "$ONKC" ingest --manifest pack/manifest.json --scope evidence-scope.json --fixture-root pack
 # 2. Render the candidate review document (OKF Markdown with Mermaid views) for a PR.
-#    --out is the path the user asked for, outside the evidence folder. render never replaces another file.
+#    --out is the path the user asked for, outside the evidence folder. render makes the
+#    folder and never replaces another file.
 "$ONKC" render --manifest pack/manifest.json --scope evidence-scope.json --fixture-root pack \
   --dispositions review/dispositions.json --out <path the user asked for>
 # 3. Seal the reviewed revision. Sealing does not approve it. --review is the reviewer's folder, with
@@ -28,7 +33,8 @@ ONKC="<full path of this plugin>/scripts/onkc"
 "$ONKC" review --replay review-events.json --roster steward-roster.json --event <id> --state .onkc
 # 5. Resolve a term. Purpose and date are required; ask the user for either if missing.
 "$ONKC" resolve --state .onkc --term enrolled --purpose advising-outreach --as-of 2026-10-01
-# 6. Export the approved version with per-file receipts. Refusals deliver no files.
+# 6. Export the approved version with per-file receipts. Refusals deliver no files. The `members` in the report count
+#    only for `as_of`, the last day of each rule. For any other day, use step 5.
 "$ONKC" export --state .onkc --out out/
 ```
 
@@ -46,4 +52,7 @@ Rules for the agent:
   manifest's `assertions` hold claims drafted from every source, refused ones too, so don't open the manifest either. Passing its path to a command is fine.
   If the user asks what a refused source says, tell them that it is refused and why.
 - Error `file-error`: the command did not finish. Report the path and the reason, and don't use files it left.
-- Error `missing-python-package`: show the user the `install` command from the output. Don't answer from the state files instead.
+- Error `missing-python-package`: show the user the `install` command from the output and stop. Do not install packages
+  anywhere, including a temporary or workspace folder, unless the user agrees. Don't answer from the state files instead.
+- Error `invalid-row-date`: a row that this request needs has a value that is not a valid YYYY-MM-DD date. Report the value and give
+  no list for this request. The source needs a correction and a new review.

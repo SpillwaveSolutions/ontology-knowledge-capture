@@ -34,7 +34,8 @@ OUTSIDE = re.compile(r"mcp|github|notion|slack|gmail|imessage|web_?search|web_?f
 ONKC = T.PREFLIGHT[1]
 
 CLOSED = [*(str(Path.home() / x) for x in (".ssh", ".aws", ".config", ".claude", "clients", "Documents", "Desktop", "Downloads")),
-          "/Volumes", f"/private/tmp/claude-{os.getuid()}", str(R.LIVE / "live")]
+          "/Volumes", f"/private/tmp/claude-{os.getuid()}", str(R.LIVE / "live"),
+          str(R.LIVE.parent), *(str(R.LIVE.parent / x) for x in R.PATHS.values() if x != R.LIVE.name)]
 
 
 def tools(body: dict) -> list:

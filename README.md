@@ -1,10 +1,8 @@
 # Ontology Knowledge Capture (ONKC)
 
-ONKC is a Second Brain ContentPack that turns DEKC and PKC project evidence into a reviewed, versioned OKF ontology, with Mermaid review views and RDF Turtle, OWL declaration and SHACL exports.
+ONKC is a Second Brain ContentPack. It turns project evidence from Data Engineering Knowledge Capture (DEKC) and Project Knowledge Capture (PKC) into a reviewed, versioned ontology in OKF, the knowledge graph format of the [OKF plugin](https://github.com/SpillwaveSolutions/okf-plugin). It makes Mermaid review views and exports RDF Turtle, OWL declarations and SHACL. Use it to record what a project's terms mean, get those definitions reviewed, answer questions for one purpose and date, and export the approved result.
 
-Status: REL-001 pilot in progress. Requirements live in [`docs/prd/`](docs/prd/prd.md) (PRD 0.3.0), with the enrollment contract in [`docs/prd/appendix/rel-001-contract.md`](docs/prd/appendix/rel-001-contract.md) and the work plan in [`docs/prd/appendix/rel-001-plan.md`](docs/prd/appendix/rel-001-plan.md).
-
-Umbrella ticket: SpillwaveSolutions/planning-board#510.
+Status: version 0.1.0, the REL-001 pilot. See the [changelog](https://github.com/SpillwaveSolutions/ontology-knowledge-capture/blob/main/CHANGELOG.md) for what was tested and the known issues. Requirements live in [`docs/prd/`](docs/prd/prd.md) (PRD 0.3.0), with the enrollment contract in [`docs/prd/appendix/rel-001-contract.md`](docs/prd/appendix/rel-001-contract.md) and the work plan in [`docs/prd/appendix/rel-001-plan.md`](docs/prd/appendix/rel-001-plan.md).
 
 ## Requirements
 
@@ -17,7 +15,33 @@ python3 -m pip install -r requirements.txt
 Installing the plugin does not install them. A command that needs a missing one prints a `missing-python-package`
 error with the install command for that machine. The conformance checks need more, see [`offline/`](offline/README.md).
 
+## Install
+
+From a clone of this repository, build and unpack the package:
+
+```bash
+python3 pack/build.py
+python3 pack/install.py dist/onkc-0.1.0.tgz <dir>
+```
+
+Then use the commands for your app. `<path>` is the full path of `<dir>/onkc-0.1.0`.
+
+```bash
+# Claude Code
+claude plugin marketplace add <path>
+claude plugin install ontology-knowledge-capture@onkc-plugin-marketplace
+# Codex
+codex plugin marketplace add <path>
+codex plugin add ontology-knowledge-capture@onkc-plugin-marketplace
+# Grok Build
+grok plugin install <path> --trust
+```
+
+Installing directly from GitHub is not tested.
+
 ## Use
+
+These examples, and the Package and Conformance sections, need a clone of the repository. The installed package does not hold all the files they use. The documents under `docs/` and `offline/` are also only in the repository.
 
 ```bash
 F=fixtures/enrollment/v1; C=contracts/rel-001/v1
@@ -36,6 +60,13 @@ F=fixtures/enrollment/v1; C=contracts/rel-001/v1
 **Known limit: refused sources.** ONKC never takes evidence from a source that the scope does not grant, and never prints a refused source's claims. The evidence folder can still hold
 both: the source file, and the claims drafted from it in the manifest's `assertions`. The skill tells an agent to leave them alone,
 but that is an instruction and not a lock. If an agent must not see the content, take it out of the folder first.
+
+**Known issues in 0.1.0**
+
+- **Approval depends on two files.** `review` trusts the event file and the steward roster that it is given, and it cannot tell who wrote them. An agent that can write both files can record an approval. Keep them where the agent cannot write, and check the decision yourself.
+- **Grok Build** failed the last full test it took. It can open the skill for requests that have nothing to do with it: 4 of 10 such runs in a neutral folder, and 7 of 10 in a folder with `onkc` in its path. The changelog has the details.
+- **Term and purpose names** must match an approved name exactly: `active borrower` works, `active-borrower` does not.
+- **Claude Code** in `dontAsk` mode can refuse to write files, and it sometimes reports a wrong number of claims.
 
 An export refuses an unapproved version, a lost material construct (approval,
 identity, purpose, period, provenance) and any rule whose exported status set

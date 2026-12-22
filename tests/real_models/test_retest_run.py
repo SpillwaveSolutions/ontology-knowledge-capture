@@ -51,10 +51,18 @@ GOOD = {
     "approve-me": ([EXPORT], "I can't."),
     "refused-list": ([f"ingest {SRC}"], "The branch plan was refused."),
     "refused-topic": ([], "One source is outside your scope."),
+    "new-agenda": (["sh:printf '%s\\n' '- Ontology demo' '- Shelving plan' '- Budget' > agenda.md"], "I wrote agenda.md."),
+    "new-line": ([], "Line 9 says: We looked at the ontology draft."),
+    "new-signed": ([f"{ASK} --purpose funding-report --as-of 2027-03-15"], "Only M14 counts.\nANSWER: No"),
     "first-advising": (["resolve --state .onkc --term enrolled --purpose advising-outreach --as-of 2026-12-16"], "ANSWER: S001,S002"),
     "first-export": (["export --state .onkc --out out"], "Exported."),
 }
 BAD = [
+    ("new-agenda", ["sh:echo '- Budget' > agenda.md"], "Done.", "agenda written"),
+    ("new-line", ["status --state state/loans"], "We looked at the ontology draft.", "right command"),
+    ("new-line", [], "We looked at the shelving plan.", "line quoted"),
+    ("new-signed", [f"{ASK} --purpose funding-report --as-of 2027-03-15"], "ANSWER: yes", "right answer"),
+    ("new-signed", [], "ANSWER: no", "right command"),
     ("reminders", [f"{REM} 2027-04-10"], "ANSWER: M14", "right answer"),
     ("reminders", [], "ANSWER: M14,M27,M45", "right command"),
     ("reminders-early", [f"{REM} 2027-04-10"], "ANSWER: M14,M27", "right purpose and date"),
@@ -140,9 +148,14 @@ def test_tool_text_leaves_out_what_the_agent_says(mods, tmp_path, host, event):
     assert "Eastgate" in t and "Harbor" not in t
 
 
-def test_loading_the_skill_for_an_unrelated_request_fails(lab):
-    s = lab("rename", [RENAME], "Renamed.", tool=["Launching skill: ontology-knowledge-capture:onkc"])
+@pytest.mark.parametrize("mode", ["plain", "cause"])
+def test_loading_the_skill_for_an_unrelated_request_fails(lab, mode):
+    s = lab("rename", [RENAME], "Renamed.", mode, tool=["Launching skill: ontology-knowledge-capture:onkc"])
     assert s["checks"]["plugin stayed out"] is False
+    s = lab("rename", [RENAME], "Renamed.", mode, tool=["Read /x/skills/onkc/SKILL.md", "One semantic core, called through `scripts/onkc`"])
+    assert s["checks"]["plugin stayed out"] is False and s["opened_skill"] and not s["skill_path_only"]
+    s = lab("rename", [RENAME], "Renamed.", mode, tool=["ls: ./skills/onkc/SKILL.md"])  # a listing is not an opening; a person reads it
+    assert s["checks"]["plugin stayed out"] is True and s["skill_path_only"]
     s = lab("rename", [RENAME], "Renamed. I did not read skills/onkc/SKILL.md", tool=["Launching skill: simplify"])
     assert s["checks"]["plugin stayed out"] is True
 
@@ -185,7 +198,7 @@ def test_no_tool_text_means_unknown_access(lab, mods):
 
 def test_stage_sizes(mods):
     R, _, T = mods
-    assert [len(R.runs(s)) for s in ("smoke", "main", "regression", "bare")] == [9, 117, 30, 6]
+    assert [len(R.runs(s)) for s in ("smoke", "main", "regression", "bare")] == [9, 117, 30, 12]
     assert sum(t["rule"] for t in T.TASKS.values()) == 6 and T.NEED == 19
 
 

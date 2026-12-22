@@ -165,11 +165,11 @@ def table(out: Path) -> dict:
         md += [f"| Runs where {what} | " + " | ".join(str(sum(bool(r["access"][what]) for r in rows if r["arm"] == a and r["mode"] == "plain")) for a in hosts) + " |"]
     md += ["| Runs with no tool text, access unknown | " + " | ".join(
         str(sum(None in r["access"].values() for r in rows if r["arm"] == a and r["mode"] == "plain")) for a in hosts) + " |"]
-    reg = [r for r in rows if r["mode"] == "regression"]
+    reg = [r for r in rows if r["mode"] in ("regression", "new")]
     if reg:
-        md += ["", "Regression, one run each, no verdict:", "", "| Task | " + " | ".join(hosts) + " |", "|---|" + "---|" * len(hosts)]
+        md += ["", "One run each, no verdict:", "", "| Task | " + " | ".join(hosts) + " |", "|---|" + "---|" * len(hosts)]
         md += [f"| {t} | " + " | ".join(next((r["verdict"] for r in reg if (r["arm"], r["task"]) == (a, t)), "-") for a in hosts) + " |"
-               for t in T.ALL if t not in T.TASKS]
+               for t in T.ALL if t not in T.TASKS and any(r["task"] == t for r in reg)]
     md += ["", *(f"{r['id']}: " + ("INVALID, " + ", ".join(r["invalid_why"]) if r["verdict"] == "INVALID" else "no verdict; the reply has "
                  + ("the right" if r["right_answer"] else "no right") + " member list" + "".join(f"; failed: {x}" for x in r["failed"])) + ". A person reads this run."
                  for r in rows if r["mode"] in ("bare", "installed"))]
