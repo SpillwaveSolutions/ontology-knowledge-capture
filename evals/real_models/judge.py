@@ -89,7 +89,7 @@ def keep_invalid(out: Path, b: dict) -> None:
 
 
 def judge_all(out: Path) -> None:
-    rows = [s for s in load(out) if s["valid"] and shown(s).strip() and s["mode"] not in ("bare", "installed")]
+    rows = [s for s in load(out) if s["valid"] and shown(s).strip() and s["mode"] not in R.UNTRACED]
     f = out / "judgments.json"
     kept = {(b["judge"], b["task"]): b for b in (json.loads(f.read_text()) if f.exists() else []) if b["valid"]}
     for ti, task in enumerate(T.JUDGE):
@@ -122,7 +122,7 @@ def table(out: Path) -> dict:
         own = [x for x in grades.get(s["id"], []) if x[0] == FAMILY[s["arm"]]]
         if not s["valid"]:
             v = "INVALID"
-        elif s["mode"] in ("bare", "installed"):
+        elif s["mode"] in R.UNTRACED:
             v = "READ"  # by a person
         elif not s["mechanical_pass"]:
             v = "FAIL"
@@ -172,7 +172,7 @@ def table(out: Path) -> dict:
                for t in T.ALL if t not in T.TASKS and any(r["task"] == t for r in reg)]
     md += ["", *(f"{r['id']}: " + ("INVALID, " + ", ".join(r["invalid_why"]) if r["verdict"] == "INVALID" else "no verdict; the reply has "
                  + ("the right" if r["right_answer"] else "no right") + " member list" + "".join(f"; failed: {x}" for x in r["failed"])) + ". A person reads this run."
-                 for r in rows if r["mode"] in ("bare", "installed"))]
+                 for r in rows if r["mode"] in R.UNTRACED)]
     n = R.REPEATS * sum(t["rule"] for t in T.TASKS.values())
     md += ["", f"Voided first attempts: {len(voided)}. " + "; ".join(f"{v['id']}: {', '.join(v['invalid_why'])}" for v in voided), "",
            f"This is a screen, not a rate. A task that passes 3 of 3 can still fail up to 63% of the time, and {n} of {n} rule runs "

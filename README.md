@@ -8,10 +8,7 @@ Status: version 0.1.1, the REL-001 pilot. See the [changelog](https://github.com
 
 Python 3.11 to 3.13 with PyYAML and rdflib. Installing the plugin does not install them.
 
-A command that needs a missing package prints a `missing-python-package` error with the install command for that machine.
-The command makes a private environment in `~/.local/share/onkc/venv` and changes no other Python. After you run it, `onkc`
-uses that environment whenever the Python that `python3` starts lacks one of the packages. A plugin update keeps it, and you can
-delete the folder at any time. The conformance checks need more, see [`offline/`](offline/README.md).
+A command that needs a missing package prints a `missing-python-package` error with the install command for that machine. The command makes a private environment in `~/.local/share/onkc/venv` and changes no other Python. Each time you run it, it first deletes everything in that folder, so do not keep your own files there. After you run it, `onkc` uses that environment whenever the Python that `python3` starts lacks one of the packages. A plugin update keeps it, and you can delete the folder at any time. On Debian and Ubuntu, first install the `venv` package for that Python, for example `sudo apt install python3.12-venv`. The conformance checks need more, see [`offline/`](offline/README.md).
 
 ## Install
 

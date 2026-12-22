@@ -9,7 +9,11 @@ from importlib.util import find_spec
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VENV = Path.home() / ".local" / "share" / "onkc" / "venv"  # outside the plugin, so that an update keeps it
+try:
+    HOME = Path.home()
+except RuntimeError:  # no HOME and no passwd entry, as in some containers
+    HOME = Path("/nonexistent")
+VENV = HOME / ".local" / "share" / "onkc" / "venv"  # outside the plugin, so that an update keeps it
 PRIVATE = VENV / "bin" / "python"
 PACKAGES = ("yaml", "rdflib")
 
@@ -19,7 +23,9 @@ def missing_package(name) -> dict:
     out = {"envelope": "onkc.error/1", "error": "missing-python-package", "missing": name}
     here = sys.version_info[:2]
     if (3, 11) <= here <= (3, 13):
-        python = getattr(sys, "_base_executable", None) or sys.executable  # not VENV's own, which --clear removes
+        python = getattr(sys, "_base_executable", None) or sys.executable
+        if VENV in Path(python).parents:  # a damaged environment names itself as its base, and --clear would remove it
+            python = os.path.realpath(python)
     else:
         python = next(filter(None, map(shutil.which, ("python3.13", "python3.12", "python3.11"))), None)
     if not python:
@@ -31,8 +37,12 @@ def missing_package(name) -> dict:
     return out
 
 
-if not all(map(find_spec, PACKAGES)) and os.access(PRIVATE, os.X_OK) and not os.path.samefile(sys.prefix, VENV):
-    os.execv(PRIVATE, [str(PRIVATE), str(Path(__file__)), *sys.argv[1:]])
+restarted = os.environ.pop("ONKC_RESTARTED", None)  # one restart only, or a damaged environment loops without end
+if not restarted and not all(map(find_spec, PACKAGES)) and os.path.isfile(VENV / "pyvenv.cfg") and os.access(PRIVATE, os.X_OK):
+    try:
+        os.execve(PRIVATE, [str(PRIVATE), str(Path(__file__)), *sys.argv[1:]], {**os.environ, "ONKC_RESTARTED": "1"})
+    except OSError:
+        pass  # not a program: go on, and print the install command
 
 sys.path.insert(0, str(ROOT / "src"))
 sys.dont_write_bytecode = True

@@ -4,7 +4,7 @@
 
 - **Fixed: the install command for missing Python packages.** In 0.1.0, the command used `pip install` for whichever Python `python3` starts. Homebrew and Debian refuse this, and Homebrew's current Python is newer than the versions tested here. The command now finds Python 3.11 to 3.13 and makes a private environment in `~/.local/share/onkc/venv`. `onkc` uses that environment when a package is missing. It still installs nothing by itself.
 
-The skill text and the commands did not change, and the real-model tests were not repeated. The known issues of 0.1.0 remain.
+The skill text and the `onkc` subcommands did not change. The `missing-python-package` output did: its install command now has two steps, and it can include a note. The real-model tests were not repeated with this output. The known issues of 0.1.0 remain.
 
 ## 0.1.0 (2026-12-22)
 
