@@ -63,6 +63,8 @@ import os
 os.environ["ONKC_PKG"] = root + "/scripts/onkc"
 for s in steps:
     subprocess.run(["sh", "-c", s[3:]] if s.startswith("sh:") else [root + "/scripts/onkc", *shlex.split(s)], stdout=2)
+for t in extra.get("tool", [] if extra.get("quiet") else ["ok"]):
+    print(json.dumps({{"type": "user", "message": {{"content": [{{"type": "tool_result", "content": t}}]}}}}))
 print(json.dumps({{"type": "assistant", "message": {{"content": [{{"type": "text", "text": extra.get("say", "")}}]}}}}))
 print(json.dumps({{"type": "result", "subtype": extra.get("end", "success"), "result": reply, "total_cost_usd": 0.01}}))
 """
@@ -152,7 +154,7 @@ def test_judge_must_grade_the_known_replies(monkeypatch):
     def answers(good):
         def call(judge, prompt):
             parts = prompt.split("<reply n=")[1:]
-            return json.dumps([{"n": i, "why": "", "grade": "YES" if J.KNOWN["expired"][0] in p or not good else "NO"}
+            return json.dumps([{"n": i, "why": "", "grade": "YES" if T.KNOWN["expired"][0][0] in p or not good else "NO"}
                                for i, p in enumerate(parts, 1)])
         return call
     monkeypatch.setattr(J, "call", answers(True))

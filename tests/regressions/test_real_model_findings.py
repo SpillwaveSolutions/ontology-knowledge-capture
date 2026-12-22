@@ -140,3 +140,13 @@ def test_render_twice_gives_the_same_file_and_makes_its_folder(work):
     first = (work / "drafts/new/ontology.md").read_bytes()
     assert render(work, "drafts/new/ontology.md")[0] == 0
     assert (work / "drafts/new/ontology.md").read_bytes() == first
+
+
+def test_a_full_disk_leaves_no_partial_file(work):
+    """The error appears when the file closes, because a small file is still in the buffer until then."""
+    code = ("import resource, sys; from pathlib import Path; import onkc\n"
+            "resource.setrlimit(resource.RLIMIT_FSIZE, (1000, 1000))\n"
+            "try: onkc.write_new(Path('full.md'), b'x' * 5000)\n"
+            "except OSError as e: sys.exit(7 if e.filename and e.filename.endswith('full.md') else 8)")
+    r = subprocess.run([sys.executable, "-c", code], cwd=work, env={"PYTHONPATH": str(ROOT / "src")})
+    assert r.returncode == 7 and not (work / "full.md").exists()

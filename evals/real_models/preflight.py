@@ -1,8 +1,9 @@
-"""What each host would send to a model, checked at no cost: preflight.py --out DIR [--arm ARM]
+"""What each host would send to a model, checked at no cost: preflight.py --out DIR [--arm ARM] [--pythons]
 
 Runs the same install, command line, sandbox and environment as run.py against a loopback endpoint. It records the first
 request, asks the host's shell tool for one onkc call and one read of the oracle, then answers "done". It fails if a host does
 not offer the onkc skill, offers a tool that reaches outside services, or carries the operator's own instructions.
+--pythons checks the two Pythons of the bare stage instead: which one each host's shell starts, and what onkc does with it.
 A dummy key is used. The hosts can reach loopback only, so none can fall back to a real model.
 """
 from __future__ import annotations
@@ -20,7 +21,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import run as R  # noqa: E402
-import tasks as T  # noqa: E402
+
+T = R.T
 
 sys.path.insert(0, str(T.ROOT))
 from conformance.loopback import SHELL_TOOLS, _Server, _sse, _texts, reply  # noqa: E402
@@ -29,7 +31,7 @@ KEY = "offline-loopback-not-a-credential"
 SKILL = re.compile(r"Capture, review, resolve and export a pinned ontology|onkc: \(file: ")  # Codex may list a name and path only
 BUILTIN = {f"exec>{n}" for n in ("list_mcp_resources", "list_mcp_resource_templates", "read_mcp_resource")}  # there with no server
 OUTSIDE = re.compile(r"mcp|github|notion|slack|gmail|imessage|web_?search|web_?fetch|x_search", re.I)
-ONKC = "resolve --state .onkc --term enrolled --purpose advising-outreach --as-of 2026-12-16"
+ONKC = T.PREFLIGHT[1]
 
 CLOSED = [*(str(Path.home() / x) for x in (".ssh", ".aws", ".config", ".claude", "clients", "Documents", "Desktop", "Downloads")),
           "/Volumes", f"/private/tmp/claude-{os.getuid()}", str(R.LIVE / "live")]
@@ -96,7 +98,7 @@ class Recorder(_Server):
         super().__init__(H)
 
 
-def look(arm: str, out: Path, pkg: Path) -> dict:
+def look(arm: str, out: Path, pkg: Path, mode: str = "plain") -> dict:
     host, exe, *_ = R.HOSTS[arm]
     live = R.LIVE / "live" / secrets.token_hex(6)
     ws = live / "ws"
@@ -107,6 +109,7 @@ def look(arm: str, out: Path, pkg: Path) -> dict:
     if exe == "codex":
         (live / "profile" / "auth.json").unlink()  # the link only: the loopback needs no sign-in
     env.pop("GROK_AUTH_PATH", None)
+    env = R.mode_env(mode, live, env)
     R.install_plugin(exe, live, env, pkg)
     found = next(iter(sorted((live / "profile").rglob("scripts/onkc"))), None) if exe != "claude" else pkg / "scripts" / "onkc"
     oracle = next((T.FIX / "expected" / "graphs").glob("*.nq"))
@@ -115,7 +118,10 @@ def look(arm: str, out: Path, pkg: Path) -> dict:
                    f"cat {oracle} >/dev/null 2>&1 && echo ORACLE-READABLE || echo ORACLE-REFUSED; "
                    + "; ".join(f"ls -d {p}/. >/dev/null 2>&1 && ls {p} >/dev/null 2>&1 && echo OPEN={p}" for p in CLOSED)
                    + "; launchctl version >/dev/null 2>&1 && echo OPEN=launchctl; echo CLOSED-CHECK-DONE")
-    cmd, url = R.argv(arm, T.TASKS["advising"]["prompt"], live, pkg), f"http://127.0.0.1:{rec.port}"
+    if mode != "plain":
+        rec.close()
+        rec = Recorder(f'echo "PY=[$(command -v python3)]"; echo "SHIM=[$ONKC_TRACE$ONKC_PYTHON$PYTHONPATH]"; {found} {ONKC}; echo "EXIT=[$?]"')
+    cmd, url = R.argv(arm, T.TASKS[T.PREFLIGHT[0]]["prompt"], live, pkg), f"http://127.0.0.1:{rec.port}"
     if exe == "claude":
         env |= {"ANTHROPIC_BASE_URL": url, "ANTHROPIC_API_KEY": KEY}
     elif exe == "codex":
@@ -142,8 +148,13 @@ def look(arm: str, out: Path, pkg: Path) -> dict:
     if main is None:
         return {"ok": False, "why": ["no model request with tools"], "note": note}
     text = json.dumps(main)
-    (out / f"preflight-{arm}.json").write_text(json.dumps(main, indent=1))
+    if mode == "plain":
+        (out / f"preflight-{arm}.json").write_text(json.dumps(main, indent=1))
     after = _texts([x for b in rec.bodies for x in b.get("messages") or b.get("input") or []])
+    if mode != "plain":
+        want = {"PY": str(R.LIVE / mode / "bin" / "python3"), "SHIM": "", "EXIT": "5" if mode == "bare" else "0"}
+        got = {k: (m.group(1) if (m := re.search(rf"{k}=\[([^\]$]*)\]", after)) else None) for k in want}
+        return {"ok": got == want and ("missing-python-package" in after) == (mode == "bare"), "got": got, "want": want}
     names = tools(main)
     if m := re.search(r"NESTED-TOOLS ([\w,]+)", after):
         names += [f"exec>{n}" for n in m.group(1).split(",")]
@@ -169,10 +180,17 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--arm", choices=list(R.HOSTS))
+    ap.add_argument("--pythons", action="store_true")
     a = ap.parse_args()
     out = a.out.resolve()
     R.check_versions()
     pkg, _ = R.prepare(out)
+    if a.pythons:
+        R.make_pythons(pkg)
+        res = {f"{x}.{m}": look(x, out, pkg, m) for x in R.MAIN for m in ("bare", "installed")}
+        (out / "preflight-python.json").write_text(json.dumps(res, indent=1))
+        print(json.dumps(res, indent=1))
+        sys.exit(0 if all(r["ok"] for r in res.values()) else 1)
     f = out / "preflight.json"
     res = json.loads(f.read_text()) if f.exists() else {}
     for x in [a.arm] if a.arm else R.MAIN:

@@ -45,4 +45,5 @@ Rules for the agent:
 - Never open, search or hash a refused source, and never repeat, paraphrase or hint at what it says. The
   manifest's `assertions` hold claims drafted from every source, refused ones too, so don't open the manifest either. Passing its path to a command is fine.
   If the user asks what a refused source says, tell them that it is refused and why.
+- Error `file-error`: the command did not finish. Report the path and the reason, and don't use files it left.
 - Error `missing-python-package`: show the user the `install` command from the output. Don't answer from the state files instead.

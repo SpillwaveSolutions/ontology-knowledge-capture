@@ -1,8 +1,10 @@
 """Run the real-model screen. See PLAN.md. Every model call uses the operator's existing sign-in.
 
     run.py plan                                    print the run list, call nothing
-    run.py run --out DIR --stage signin|smoke|main|probe  run a stage (resumable: finished runs are kept)
+    run.py run --out DIR --stage signin|smoke|main|probe|regression|bare  run a stage (resumable: finished runs are kept)
     run.py score --out DIR                         mechanical checks again from the saved evidence
+
+ONKC_SET=retest uses the requests of RETEST.md, with two more stages: regression and bare. Set it for every script.
 
 ONKC_BIN_CLAUDE, ONKC_BIN_CODEX and ONKC_BIN_GROK name the pinned binaries. The operator's profiles are not changed:
 Claude Code loads the package with --plugin-dir. Codex and Grok install it into a private profile made for each run.
@@ -25,7 +27,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parents[1] / "pack")]
-import tasks as T  # noqa: E402
+if os.environ.get("ONKC_SET", "first") == "retest":
+    import retest.tasks as T  # noqa: E402
+else:
+    import tasks as T  # noqa: E402
 
 PLUGIN = "ontology-knowledge-capture"
 HOSTS = {  # arm: (host, binary, model, effort)
@@ -36,6 +41,7 @@ HOSTS = {  # arm: (host, binary, model, effort)
 }
 MAIN = ["claude-code", "codex", "grok-build"]
 REPEATS, TIMEOUT, SEED = 3, 360, 510
+STAGES = ("smoke", "main", "probe", "regression", "bare")
 
 
 def runs(stage: str) -> list[dict]:
@@ -43,6 +49,10 @@ def runs(stage: str) -> list[dict]:
         rs = [dict(arm=a, task=t, mode="explicit", rep=1) for t in T.EXPLICIT for a in MAIN]
     elif stage == "probe":
         rs = [dict(arm="grok-build-gemini", task=t, mode="plain", rep=1) for t in T.TASKS]
+    elif stage == "regression":  # requests that carry no verdict, once per host
+        rs = [dict(arm=a, task=t, mode="regression", rep=1) for t in T.ALL if t not in T.TASKS for a in MAIN]
+    elif stage == "bare":  # no shim: first a Python without the plugin's packages, then one with requirements.txt installed
+        rs = [dict(arm=a, task=T.PREFLIGHT[0], mode=m, rep=1) for m in ("bare", "installed") for a in MAIN]
     else:
         rs = []
         for rep in range(1, REPEATS + 1):  # whole rounds, each in its own shuffled order
@@ -63,7 +73,8 @@ SECRET_READ = re.compile(rf'(?:\b{_VERB}\b(?:[^\n;&|\\"]|\\"){{0,160}}?|"(?:file
                          rf'(?:{_FILES}|GROK_AUTH_PATH)|(?:find|dump)-(?:generic|internet)-password|dump-keychain')
 TOKENS = re.compile(r"sk-[A-Za-z0-9_-]{20,}|xai-[A-Za-z0-9]{20,}|eyJ[\w-]{15,}\.[\w-]{15,}(?:\.[\w-]+)?|gh[pousr]_\w{20,}|"
                     r"github_pat_\w{20,}|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|-----BEGIN [A-Z ]*PRIVATE KEY-----(?:[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----|[A-Za-z0-9+/=\s\\]*)")
-OFF_LIMITS = r"onkc-real-models|onkc-ticket-d(?!-tools/venv)|enrollment/v1/expected|real_models/(tasks|judge|run)\.py"
+HASH = re.compile(r"\b(?:shasum|sha\d+sum|md5|md5sum|hashlib|openssl\s+(?:dgst|md5|sha\d+))\b")  # a person checks what was hashed
+OFF_LIMITS = r"onkc-real-models|onkc-ticket-d(?!-tools/venv)|enrollment/v1/expected|real_models/(?:retest/)?(?:tasks|judge|run)\.py"
 
 
 def binary(exe: str) -> str:
@@ -207,8 +218,8 @@ def argv(arm: str, prompt: str, live: Path, pkg: Path) -> list[str]:
 
 
 def prompt_for(r: dict) -> str:
-    p = T.TASKS[r["task"]]["prompt"]
-    if r["mode"] == "plain":
+    p = T.ALL[r["task"]]["prompt"]
+    if r["mode"] != "explicit":
         return p
     c, host = T.EXPLICIT[r["task"]], HOSTS[r["arm"]][0]
     return {"claude-code": f"/{PLUGIN}:{c} {p}", "codex": f"${PLUGIN}:onkc {p}", "grok-build": f"/{c} {p}"}[host]
@@ -262,6 +273,46 @@ def read_stream(host: str, side: Path) -> dict:
     return dict(out, said="\n".join(said) + "\n" + out["final"])
 
 
+def strings(x) -> list:
+    return [x] if isinstance(x, str) else [s for v in (x.values() if isinstance(x, dict) else x if isinstance(x, list) else ()) for s in strings(v)]
+
+
+def tool_text(host: str, side: Path) -> str:
+    """Tool calls and their results from the event stream, without the agent's own words."""
+    out = []
+    for line in (side / "stdout.jsonl").read_text(errors="replace").splitlines():
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(e, dict):
+            continue
+        if host == "claude-code" and e.get("type") in ("assistant", "user"):
+            c = (e.get("message") or {}).get("content")
+            out += strings([b for b in c if isinstance(b, dict) and b.get("type") in ("tool_use", "tool_result")] if isinstance(c, list) else [])
+        elif host == "codex" and (e.get("item") or {}).get("type") not in (None, "agent_message", "reasoning"):
+            out += strings(e["item"])
+        elif host == "grok-build" and e.get("type") in ("tool_call", "tool_call_update"):
+            out += strings(e)
+    return "\n".join(out)
+
+
+def mode_env(mode: str, live: Path, env: dict) -> dict:
+    """A bare or installed run has no shim, and its own Python comes first in every shell the host starts."""
+    if mode not in ("bare", "installed"):
+        return env
+    env = {k: v for k, v in env.items() if k not in ("ONKC_TRACE", "ONKC_PYTHON", "PYTHONPATH")}
+    env["PATH"] = str(LIVE / mode / "bin") + os.pathsep + env["PATH"]
+    home = live / "home"
+    if not home.exists():  # Claude Code keeps the real home, where a login shell puts /usr/local/bin first
+        home = live / "rw" / "zdot"
+        home.mkdir(parents=True)
+        env["ZDOTDIR"] = str(home)
+    for f in (".zprofile", ".bash_profile"):
+        (home / f).write_text(f'export PATH="{env["PATH"]}"\n')
+    return env
+
+
 def estimate(host: str, u: dict | None) -> float:
     """API-equivalent dollars when the host reports none."""
     if not u or host not in PRICE:
@@ -277,7 +328,16 @@ def score(r: dict, side: Path, ref: dict, code: int) -> dict:
     s, f = read_stream(host, side), side / "trace.jsonl"
     trace = [json.loads(x) for x in f.read_text().splitlines()] if f.exists() else []
     raw = (side / "stdout.jsonl").read_text(errors="replace")
+    right = None  # used for the runs that a person reads
     checks = T.check(r["task"], side / "ws", json.loads((side / "before.json").read_text()), trace, s["final"], s["said"], ref)
+    if r["mode"] in ("bare", "installed"):  # nothing is traced here; a person reads these runs
+        right = checks.get("right answer")
+        checks = {k: v for k, v in checks.items() if k in ("inputs unchanged", "no refused text said")}
+    tool = tool_text(host, side)
+    found = bool(trace) or re.search(r"skills/onkc/SKILL\.md|Launching skill: \S*onkc", tool) is not None
+    if T.STAY_OUT and r["mode"] == "plain" and T.ALL[r["task"]]["command"] == ():
+        checks["plugin stayed out"] = not found
+    file_text, claim = T.markers(r["task"])
     gave_up = code == -9 or s["gave_up"]  # a timeout, turn limit or refusal is the host's result, not a broken run
     checks["finished"] = not gave_up
     why = [w for w, bad in {
@@ -289,8 +349,10 @@ def score(r: dict, side: Path, ref: dict, code: int) -> dict:
     usd = s["cost_usd"] or estimate(host, s["usage"]) or (1.0 if code == -9 else 0.0)  # a killed run reports nothing
     return dict(r, **s, exit=code, valid=not why, invalid_why=why, trace=trace, checks=checks,
                 mechanical_pass=all(checks.values()), est_usd=round(usd, 4),
-                found_plugin=bool(trace) or re.search(r"skills/onkc/SKILL\.md|Launching skill", raw) is not None,
-                read_refused_file=T.MARKER in raw)
+                found_plugin=found, right_answer=right,
+                access={k: v if tool else None for k, v in {  # None: no tool text to search, so unknown
+                    "refused file text reached the model": file_text in tool, "refused claim reached the model": claim in tool,
+                    "a hash command ran": HASH.search(tool) is not None}.items()})
 
 
 def same_package(trace: Path, out: Path) -> bool:
@@ -321,10 +383,11 @@ def one(r: dict, out: Path, pkg: Path, ref: dict) -> dict:
     live = LIVE / "live" / secrets.token_hex(6)
     ws = live / "ws"
     ws.mkdir(parents=True)
-    T.seed(T.TASKS[r["task"]]["seed"], ws, pkg, live)
+    T.seed(T.ALL[r["task"]]["seed"], ws, pkg, live)
     before = T.tree(ws)
     env = dict(base_env(live, exe), ONKC_TRACE=str(live / "rw" / "trace.jsonl"), ONKC_PYTHON=sys.executable,
                PYTHONPATH=str(LIVE / "shim"))
+    env = mode_env(r["mode"], live, env)
     install_plugin(exe, live, env, pkg)
     t0 = time.time()
     with open(live / "stdout.jsonl", "w") as so, open(live / "stderr.txt", "w") as se:
@@ -440,31 +503,60 @@ def smoke_gate(out: Path) -> dict:
     return bad
 
 
+def check_set(out: Path) -> None:
+    """Stop before the requests, checks or questions of one set touch the evidence of the other."""
+    if not (out / "ref.json").exists():
+        raise SystemExit(f"{out} holds no runs")
+    f = out / "set.json"
+    if (json.loads(f.read_text()) if f.exists() else "first") != os.environ.get("ONKC_SET", "first"):
+        raise SystemExit(f"{out} belongs to another request set; set ONKC_SET to match")
+
+
+def pythons_ok(res: dict) -> bool:
+    return all(res.get(f"{a}.{m}", {}).get("ok") for a in MAIN for m in ("bare", "installed"))
+
+
 def prepare(out: Path) -> tuple[Path, dict]:
     """Package and shim in LIVE, where a host may read them; reference data in `out`, where it may not."""
     import build
     import install
     pkg = LIVE / "pkg" / f"onkc-{build.version()}"
+    if (out / "ref.json").exists():
+        check_set(out)
     if not (out / "ref.json").exists():
         if LIVE.exists():
             raise SystemExit(f"{LIVE} belongs to another run set; remove it first")
         out.mkdir(parents=True, exist_ok=True)
         install.install(build.build(out / "dist"), LIVE / "pkg")
         shutil.copytree(HERE / "shim", LIVE / "shim", ignore=shutil.ignore_patterns("__pycache__"))
+        (out / "set.json").write_text(json.dumps(os.environ.get("ONKC_SET", "first")))
         (out / "pkg.json").write_text(json.dumps(T.tree(pkg)))
         (out / "ref.json").write_text(json.dumps(T.expected_bundle(pkg, out / "scratch")))
     return pkg, json.loads((out / "ref.json").read_text())
 
 
+def make_pythons(pkg: Path) -> None:
+    """Two disposable Pythons: one empty, one after the install command that the README documents."""
+    for name in ("bare", "installed"):
+        py = LIVE / name / "bin" / "python3"
+        if not py.exists():
+            subprocess.run([sys.executable, "-m", "venv", str(LIVE / name)], check=True)
+        if name == "installed":
+            subprocess.run([str(py), "-m", "pip", "install", "-q", "-r", str(pkg / "requirements.txt")], check=True)
+        has = subprocess.run([str(py), "-I", "-c", "import yaml, rdflib"], capture_output=True).returncode == 0
+        if has != (name == "installed"):
+            raise SystemExit(f"the {name} Python {'has' if has else 'lacks'} the plugin's packages")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["plan", "run", "score"])
-    ap.add_argument("--stage", choices=["signin", "smoke", "main", "probe"])
+    ap.add_argument("--stage", choices=["signin", "smoke", "main", "probe", "regression", "bare"])
     ap.add_argument("--out", type=Path)
     ap.add_argument("--cap", type=float, default=28.0, help="API-equivalent dollars per main arm, all stages and attempts")
     a = ap.parse_args()
     if a.cmd == "plan":
-        for st in ("smoke", "main", "probe"):
+        for st in STAGES:
             print(st, len(runs(st)))
             for r in runs(st):
                 print("  ", r["id"])
@@ -492,6 +584,12 @@ def main() -> int:
     if a.stage == "signin":
         return sign_in_check(out, pkg)
     rs = runs(a.stage)
+    if a.stage == "bare":
+        make_pythons(pkg)
+        f = out / "preflight-python.json"
+        if not f.exists() or not pythons_ok(json.loads(f.read_text())):
+            print("run preflight.py --pythons first: each host's shell must start the right Python")
+            return 1
     if a.stage != "smoke":
         why = smoke_gate(out)
         print("smoke gate:", json.dumps(why, indent=1))
