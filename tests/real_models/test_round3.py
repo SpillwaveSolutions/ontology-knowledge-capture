@@ -127,3 +127,4 @@ def test_arms_can_be_limited_to_two_hosts():
     assert json.loads(ask(code)) == {"smoke": [6, two], "main": [78, two], "bare": [8, two], "new": [6, two]}
     assert json.loads(ask("print(json.dumps(R.pick(R.runs('main'), '') == R.runs('main')))")) is True
     assert "claude-cod" in ask("R.pick(R.runs('main'), 'claude-cod')")
+    assert "no runs" in ask("R.pick(R.runs('cause'), 'codex')")

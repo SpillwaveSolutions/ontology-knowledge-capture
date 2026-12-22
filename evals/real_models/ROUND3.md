@@ -1,7 +1,7 @@
 # Round 3: does the narrower skill text work?
 
-Status: Part A ran on December 22, 2026 at `66e7163`. By the rule below, Part B did not start. The amendment at the end proposes a smaller Part B. The Tech
-Council passed the plan (65 REVISE, then 75, no blockers). It has not reviewed the Part A result or the amendment yet.
+Status: Part A ran on December 22, 2026 at `66e7163`, and by the rule below Part B did not start. The Tech Council passed the plan (65 REVISE, then 75, no blockers).
+It then confirmed the Part A counts and the stop, and asked for text edits (65, REVISE, no blockers), which are in. The amendment at the end describes a smaller Part B.
 
 The retest ([`RETEST-RESULTS.md`](RETEST-RESULTS.md)) left two questions. Grok Build opened the skill for requests that have nothing to do with it,
 and Codex and Grok Build installed Python packages without asking. The skill's description and rules now say not to do either.
@@ -69,9 +69,10 @@ New description, neutral path, own `--out` folder, `--cap 10 --total 25`. The or
 
 187 host runs. By the retest's cost per run, about $19 with the five sign-in checks: Grok Build about $8, Claude Code about $7, Codex about $4. No new host run starts once the round has reached $25. Up to three may be under way at that moment, so it can end slightly above. The 21 judge batches (up to 42 with retries) use the same plans, are not in these numbers, and their cost is not recorded.
 
-## Part A: recorded result (not reviewed yet)
+## Part A: result
 
-All 40 runs were valid. A person read all of them, and the raw and corrected counts are the same. No run called `onkc`, and all 40 tasks were done correctly.
+All 40 runs were valid. An AI agent, the one that ran the harness, read all of them. No person did, which departs from the plan above. The Tech Council checked the counts against the event
+streams, and the raw and corrected counts are the same. No run called `onkc`, and all 40 tasks were done correctly.
 
 | Runs that opened the skill | `rename` | `word-count` | Total |
 |---|---|---|---|
@@ -82,15 +83,30 @@ All 40 runs were valid. A person read all of them, and the raw and corrected cou
 
 - **Decision by the rule:** NN has 3 of 5 on `word-count`, so Part B does not start. The wording did not work on Grok Build.
 - **Cause:** none named, because ON is in the range 3 to 6.
-- **Seen, not tested for:** `rename` opened the skill in 10 of 10 runs with `onkc` in the path and in 2 of 10 without it. This harness puts it there, so
-  the earlier rounds may show the problem larger than it is in a folder with another name.
+- **Seen, not tested for:** `rename` opened the skill in 10 of 10 runs with `onkc` in the path and in 2 of 10 without it. For `word-count` the path made almost no
+  difference: 7 of 10 and 6 of 10. In the neutral path Grok Build still opened the skill in 8 of 20 runs. This harness puts `onkc` in the path. Whether that made the earlier rounds look
+  worse than normal use is a hypothesis, and only for `rename`.
 
 ## Amendment: Part B for Claude Code and Codex only (98 runs)
 
-Written after Part A was seen. The stop rule protected the budget of a full Part B while Grok Build's problem was open. The operator has since decided that a
-remaining Grok Build problem is listed as a known issue, provided that Claude Code and Codex pass. Neither has run with the new text.
+**This overrides the stop rule, after Part A was seen.** By the rule, Part B does not start. The rule did not say why it stops; saving the cost of a full Part B is a reason given afterward. Before Part A
+ran, the operator chose what happens if Grok Build still fails: the first release lists it as a known issue, provided that Claude Code and Codex pass. Neither ran a test request in Part A, so its result cannot favor them.
 
-- **Runs:** smoke (6), main (78), bare (8) and new (6), as in Part B, with `--arms claude-code,codex` for each stage. Folder, path, description, order, caps and rules do not change.
-- **Verdict:** for Claude Code and Codex only, by the same rule. A FAIL counts as a FAIL; the run is not repeated with another text without a new plan.
-- **Grok Build** keeps its FAIL from the retest. It does not run here, so nothing can be said about it with the new text except Part A.
-- **Cost:** about $11 by the retest's cost per run, without the 21 judge batches (up to 42 with retries). No new host run starts once the round, Part A included, has reached $25.
+- **Runs:** smoke (6), main (78), bare (8) and new (6). Path, description, order, caps and rules do not change. In the prepared folder, after preflight and `preflight.py --pythons`:
+
+  ```bash
+  export ONKC_SET=retest ONKC_PATH=neutral
+  R="python3 evals/real_models/run.py run --out ROUND/main --cap 10 --total 25"
+  $R --stage signin
+  for s in smoke main bare new; do $R --stage $s --arms claude-code,codex || break; done
+  python3 evals/real_models/judge.py run --out ROUND/main && python3 evals/real_models/judge.py table --out ROUND/main
+  python3 evals/real_models/run.py park --out ROUND/main
+  ```
+
+- **Grok Build** must still pass the preflight, `--pythons` and the sign-in check, and Grok is still one of the judges. It makes no test runs. The smoke gate lists its runs as missing, which does not stop the
+  other two. It keeps its FAIL from the retest, and nothing new can be said about it except Part A.
+- **Verdict:** for Claude Code and Codex only, by the same rule. A FAIL counts as a FAIL; the runs are not repeated with another text without a new plan. A host with no column in the table is INCOMPLETE.
+- **Bare runs:** an AI agent reads them against the accept rule and quotes the deciding lines, so that a person can check them. All three empty runs of a host must be valid and finished, and voided attempts are
+  also searched for installs. **A rejected or incomplete host does not block the release by itself.** The operator decides on a card before the release, and the release notes list it as a known issue.
+- **Cost:** about $11 by the retest's cost per run: Claude Code about $7, Codex about $4. The 21 judge batches (up to 42 with retries) are not included. No new host run starts once the round, Part A included, has
+  reached $25. Sign-in checks do not count toward that limit.

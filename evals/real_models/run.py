@@ -77,7 +77,9 @@ def pick(rs: list, arms: str) -> list:
     want = [a for a in arms.split(",") if a]
     if bad := [a for a in want if a not in HOSTS]:
         raise SystemExit(f"no such arm: {', '.join(bad)}")
-    return [r for r in rs if not want or r["arm"] in want]
+    if not (rs := [r for r in rs if not want or r["arm"] in want]):
+        raise SystemExit(f"this stage has no runs for {arms}")
+    return rs
 
 
 PINS = {"claude": "2.1.348", "codex": "0.179.0", "grok": "2.0.15"}
@@ -649,8 +651,9 @@ def main() -> int:
     a = ap.parse_args()
     if a.cmd == "plan":
         for st in STAGES:
-            print(st, len(runs(st)))
-            for r in runs(st):
+            rs = [r for r in runs(st) if not a.arms or r["arm"] in a.arms.split(",")]
+            print(st, len(rs))
+            for r in rs:
                 print("  ", r["id"])
         return 0
     out = a.out.resolve()
