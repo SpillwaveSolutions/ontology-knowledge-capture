@@ -13,6 +13,19 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from core.snapshot import value, values  # noqa: E402
 
 
+# The REL-001 test data says that it is invented. Its IDs were all minted in one
+# moment, so this prefix can't match an ontology that anyone else makes.
+FIXTURE_IDS = "01MAAYBR"
+FIXTURE_NOTE = "Synthetic ONKC REL-001 fixture. Every identity, date and record here is invented test data."
+
+
+def title(records: list[dict]) -> str:
+    """The ontology's name, from the scope of its claims: `library-pilot` gives "Library ontology"."""
+    scopes = sorted({c["scope"] for r in records for c in r["claims"] if c.get("scope")})
+    name = " and ".join(" ".join(s.removesuffix("-pilot").replace("-", " ").split()) for s in scopes)
+    return f"{name[0].upper()}{name[1:]} ontology" if name else "Ontology"
+
+
 def _label(rec) -> str:
     v = value(rec, "label")
     return v["value"] if v else rec["id"]
@@ -72,8 +85,8 @@ def render(records: list[dict]) -> str:
     by = v["_by"]
     classes = sorted((r for r in records if r["kind"] == "class"), key=lambda r: r["id"])
     rules = sorted((r for r in records if r["type"] == "BusinessRule"), key=lambda r: r["id"])
-    out = ["# Enrollment ontology review", "",
-           "Synthetic ONKC REL-001 fixture. Every identity, date and record here is invented test data.", "",
+    fixture = bool(records) and all(r["id"].startswith(FIXTURE_IDS) for r in records)
+    out = [f"# {title(records)} review", "", *([FIXTURE_NOTE, ""] if fixture else []),
            "## Scoped rules", "",
            "| ID | Rule | Purpose | Valid from | Valid to | Allowed status | Distinct by |",
            "|---|---|---|---|---|---|---|"]
