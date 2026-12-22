@@ -13,8 +13,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from core.snapshot import value, values  # noqa: E402
 
 
-# The REL-001 test data says that it is invented. Its IDs were all minted in one
-# moment, so this prefix can't match an ontology that anyone else makes.
+# The REL-001 test data says that it is invented. Its IDs share this prefix, which
+# covers about one second of ULID time. A copy of the test data keeps the sentence.
 FIXTURE_IDS = "01MAAYBR"
 FIXTURE_NOTE = "Synthetic ONKC REL-001 fixture. Every identity, date and record here is invented test data."
 

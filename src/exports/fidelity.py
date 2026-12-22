@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from core.resolve import _members as core_members  # noqa: E402
+from core.resolve import _date_column, _members as core_members  # noqa: E402
 from core.snapshot import value  # noqa: E402
 
 from .mapping import Profile, _status_set  # noqa: E402
@@ -24,9 +24,9 @@ from .terms import RDF, SH, XSD, IRI  # noqa: E402
 def _members(rows, status_col, key_col, allowed, date_col, as_of) -> list[str] | None:
     if not status_col or not key_col or allowed is None:
         return None
-    # ISO dates sort as text. A row without a date is not effective.
+    # A row without a date is not effective.
     return sorted({r.get(key_col) for r in rows if r.get(status_col) in allowed
-                   and (date_col is None or (r.get(date_col) and r[date_col] <= as_of))})
+                   and (date_col is None or (r.get(date_col) and _dt.date.fromisoformat(r[date_col]) <= as_of))})
 
 
 def _col(field) -> str | None:
@@ -97,10 +97,12 @@ def check(manifest: dict, graphs: dict, rows: list[dict], prof: Profile) -> dict
         d_id = value(rule, "distinctBy")["id"]
         approved_d_field = value(by[d_id], "field")["value"]
         as_of = value(rule, "validTo")["value"]
-        expect = core_members(rule, snapshot, rows, _dt.date.fromisoformat(as_of))
+        day = _dt.date.fromisoformat(as_of)
+        approved_date = _date_column(rule, snapshot)
+        expect = core_members(rule, snapshot, rows, day)
         got = exported_rule(onto, shapes, x, prof)
         members = _members(rows, _col(got["status_field"]), _col(got["distinct_field"]), got["allowed"],
-                           _col(got["date_field"]), as_of)
+                           _col(got["date_field"]), day)
         reps = representations(onto, shapes, x, prof)
         want = {"purpose": {value(rule, "purpose")["value"]}, "validFrom": {value(rule, "validFrom")["value"]},
                 "validTo": {value(rule, "validTo")["value"]}, "distinctBy": {prof.iri(d_id)}}
@@ -113,10 +115,14 @@ def check(manifest: dict, graphs: dict, rows: list[dict], prof: Profile) -> dict
         status_ok = got["allowed"] == approved_allowed and not bad["status"]
         grain_ok = (got["distinct_by"] == prof.iri(d_id) and got["distinct_field"] == approved_d_field
                     and not bad["grain"])
-        res = {"rule": rule["id"], "purpose": got["purpose"], "as_of": as_of, "members": members, "expected": expect,
+        # Compared on its own: the member lists can agree by luck when no row starts late.
+        date_ok = _col(got["date_field"]) == approved_date
+        res = {"rule": rule["id"], "purpose": got["purpose"], "as_of": as_of,
+               "date_column": approved_date, "members": members, "expected": expect,
                "status_set": "ok" if status_ok else "changed", "grain": "ok" if grain_ok else "changed",
                "purpose_check": "changed" if bad["purpose"] else "ok",
-               "period": "changed" if bad["period"] else "ok"}
+               "period": "changed" if bad["period"] else "ok",
+               "date_field": "ok" if date_ok else "changed"}
         out.append(res)
         if failure is None:
             if not status_ok:
@@ -127,6 +133,8 @@ def check(manifest: dict, graphs: dict, rows: list[dict], prof: Profile) -> dict
                 failure = "fail:purpose"
             elif bad["period"]:
                 failure = "fail:period"
+            elif not date_ok:
+                failure = "fail:date-field"
             elif members != expect:
                 failure = "fail:members"
     return {"ok": failure is None, "failure": failure, "rules": out}

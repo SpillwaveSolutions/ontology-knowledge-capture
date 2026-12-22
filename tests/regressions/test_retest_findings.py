@@ -31,16 +31,69 @@ def test_export_report_counts_no_row_that_starts_after_the_rule_ends(library):
     assert (rules["loan-reminders"]["members"], rules["loan-reminders"]["as_of"]) == (["M14", "M27", "M45"], "2027-05-31")
 
 
-def test_members_from_the_exported_files_are_checked_against_the_core(library):
+@pytest.fixture
+def exported(library):
+    """The approved snapshot, a fresh copy of its exported graphs, and its rows."""
     snap = json.loads(next((library / LIB.STATE / "snapshots").glob("*.json")).read_text())
     prof = O.prof()
     graphs = build_graphs(snap["manifest"], snap["digest"], "t", prof)
-    rows = next(iter(snap["rows"].values()))["rows"]
-    assert check(snap["manifest"], graphs, rows, prof)["ok"]
-    # The exported files lose the type of the date field, so they no longer say which rows count yet.
-    graphs["shapes.ttl"] = [t for t in graphs["shapes.ttl"] if not str(getattr(t[2], "value", t[2])).endswith("XMLSchema#date")
-                            or not str(t[1]).endswith("datatype")]
-    assert check(snap["manifest"], graphs, rows, prof)["failure"] == "fail:members"
+    return snap["manifest"], graphs, [dict(r) for r in next(iter(snap["rows"].values()))["rows"]], prof
+
+
+def _lose(graphs, fact):
+    text = lambda x: str(getattr(x, "value", x))  # noqa: E731
+    date = {t[0] for t in graphs["shapes.ttl"] if text(t[1]).endswith("#datatype") and text(t[2]).endswith("#date")}
+    column = {t[2] for t in graphs["shapes.ttl"] if t[0] in date and text(t[1]).endswith("#path")}
+    gone = {"type": ("shapes.ttl", lambda t: t[0] in date and text(t[1]).endswith("#datatype")),
+            "field": ("ontology.ttl", lambda t: t[0] in column and text(t[1]).endswith("field")),
+            "class": ("ontology.ttl", lambda t: text(t[1]).endswith("appliesTo"))}
+    f, drop = gone[fact]
+    kept = [t for t in graphs[f] if not drop(t)]
+    assert len(kept) < len(graphs[f])
+    graphs[f] = kept
+
+
+@pytest.mark.parametrize("fact", ["type", "field", "class"])
+@pytest.mark.parametrize("late_row", [True, False])
+def test_an_export_that_lost_its_date_facts_fails(exported, fact, late_row):
+    """Also when no row starts after a rule ends, where the member lists agree by luck."""
+    manifest, graphs, rows, prof = exported
+    if not late_row:
+        rows = [dict(r, **{_date_col(rows): "2027-03-01"}) for r in rows]
+    assert check(manifest, graphs, rows, prof)["ok"]
+    _lose(graphs, fact)
+    assert check(manifest, graphs, rows, prof)["failure"] == "fail:date-field"
+
+
+def _date_col(rows):
+    return next(k for k, v in rows[0].items() if str(v).startswith("2027-"))
+
+
+def _funding(result):
+    return next(r for r in result["rules"] if r["purpose"] == "funding-report")
+
+
+def test_export_reads_dates_as_the_core_does(exported):
+    manifest, graphs, rows, prof = exported
+    col = _date_col(rows)
+    for r in rows:
+        r[col] = r[col].replace("-", "")
+    result = check(manifest, graphs, rows, prof)
+    assert result["ok"] and _funding(result)["members"] == ["M14"]
+
+
+def test_a_row_without_a_date_is_not_counted(exported):
+    manifest, graphs, rows, prof = exported
+    col = _date_col(rows)
+    for r in rows:
+        r[col] = ""
+    result = check(manifest, graphs, rows, prof)
+    assert result["ok"] and _funding(result)["members"] == []
+
+
+def test_report_names_the_date_column(exported):
+    manifest, graphs, rows, prof = exported
+    assert _funding(check(manifest, graphs, rows, prof))["date_column"] == _date_col(rows)
 
 
 def test_review_document_names_its_own_ontology(library):
