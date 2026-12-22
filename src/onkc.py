@@ -27,11 +27,18 @@ def inside(path: Path, folder: Path) -> bool:
 
 def write_new(path: Path, data: bytes) -> bool:
     """Create the file and its folder. Never replace a file or link that holds something else."""
-    if os.path.lexists(path):
+    if path.is_symlink() and not path.exists():
+        return False
+    path = path.resolve()  # the path that inside() checked
+    if path.exists():
         return path.is_file() and path.read_bytes() == data
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "xb") as f:
-        f.write(data)
+        try:
+            f.write(data)
+        except BaseException:
+            path.unlink()  # a partial file would block the next render
+            raise
     return True
 
 
@@ -60,7 +67,7 @@ def main(argv=None) -> int:
         from core.snapshot import build_records
         from core.sources import EvidenceScope
         from views.render import render
-        if inside(Path(a.out), Path(a.fixture_root)):
+        if inside(Path(a.out), Path(a.fixture_root).resolve(strict=True)):
             _print({"envelope": "onkc.error/1", "error": "output-inside-evidence", "out": a.out,
                     "note": "The evidence folder is input only. Write the review document outside it."})
             return 2

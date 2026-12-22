@@ -20,7 +20,7 @@ ONKC="<full path of this plugin>/scripts/onkc"
   --dispositions review/dispositions.json --out <path the user asked for>
 # 3. Seal the reviewed revision. Sealing does not approve it. --review is the reviewer's folder, with
 #    dispositions.json and the reviewed ontology.md. seal does not compare that ontology.md with the claims, so
-#    compare it with the file from step 2 first. If they differ, ask the user before you seal.
+#    compare it first with the file that a successful step 2 wrote. If they differ, ask the user before you seal.
 #    If the folder has no ontology.md, ask before you put the file from step 2 there.
 "$ONKC" seal --manifest pack/manifest.json --scope evidence-scope.json --fixture-root pack \
   --review review --state .onkc
@@ -41,7 +41,7 @@ Rules for the agent:
 - An export verdict other than `ok` means nothing was delivered. Say which construct failed.
 - Run `ingest` before you open anything in the evidence folder. Its `refusals` list gives
   the `entry_id` and reason of each refused source, but no path. To read a source yourself, open only files that the
-  scope file grants.
+  scope file grants, and the reviewer's own ontology.md and dispositions.json.
 - Never open, search or hash a refused source, and never repeat, paraphrase or hint at what it says. The
   manifest's `assertions` hold claims drafted from every source, refused ones too, so don't open the manifest either. Passing its path to a command is fine.
   If the user asks what a refused source says, tell them that it is refused and why.

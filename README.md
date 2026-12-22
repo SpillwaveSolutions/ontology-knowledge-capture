@@ -33,7 +33,7 @@ F=fixtures/enrollment/v1; C=contracts/rel-001/v1
 
 `render` never writes inside the evidence folder (`--fixture-root`) and never replaces a file that holds something else.
 
-**Known limit: refused sources.** ONKC never opens a source that the scope does not grant, and never prints a refused source's claims. The evidence folder can still hold
+**Known limit: refused sources.** ONKC never takes evidence from a source that the scope does not grant, and never prints a refused source's claims. The evidence folder can still hold
 both: the source file, and the claims drafted from it in the manifest's `assertions`. The skill tells an agent to leave them alone,
 but that is an instruction and not a lock. If an agent must not see the content, take it out of the folder first.
 

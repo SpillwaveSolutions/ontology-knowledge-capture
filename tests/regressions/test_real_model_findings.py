@@ -93,17 +93,34 @@ def test_render_adds_nothing_to_the_evidence_folder(work, out):
     assert {p for p in (work / "pack").rglob("*")} == before
 
 
-def test_render_finds_the_evidence_folder_under_another_spelling(work):
-    """macOS disks ignore letter case. A bind mount or a case-blind disk is not available here, so samefile stands in."""
+def test_render_finds_the_evidence_folder_under_another_spelling(work, monkeypatch):
+    """macOS disks ignore letter case. On a disk that does not, samefile stands in."""
     import onkc as cli
     assert cli.inside(work / "pack" / "a" / "b.md", work / "pack" / "review" / "..")
     real = cli.os.path.samefile
-    cli.os.path.samefile = lambda a, b: str(a).casefold() == str(b).casefold() or real(a, b)
-    (work / "PACK").mkdir()
-    try:
-        assert cli.inside(work / "PACK" / "a.md", work / "pack")
-    finally:
-        cli.os.path.samefile = real
+    (work / "PACK").mkdir(exist_ok=True)
+    monkeypatch.setattr(cli.os.path, "samefile", lambda a, b: str(a).casefold() == str(b).casefold() or real(a, b))
+    assert cli.inside(work / "PACK" / "a.md", work / "pack")
+
+
+@pytest.mark.parametrize("out,want", [("pack/missing/../../o.md", 0), ("pack/missing/../../review/ontology.md", 2)])
+def test_a_path_that_leaves_the_evidence_folder_makes_no_folder_in_it(work, out, want):
+    before = {p for p in (work / "pack").rglob("*")}
+    assert render(work, out)[0] == want
+    assert {p for p in (work / "pack").rglob("*")} == before
+
+
+@pytest.mark.parametrize("out,root", [("scope.json/a.md", "pack"), ("a.md", "no-such-folder")])
+def test_a_bad_path_gives_json_and_no_traceback(work, out, root):
+    code, body = render(work, out, root)
+    assert (code, body["error"]) == (2, "file-error") and body["path"]
+
+
+def test_a_failed_write_leaves_no_partial_file(work, monkeypatch):
+    import onkc as cli
+    with pytest.raises(TypeError):
+        cli.write_new(work / "part.md", "text, not bytes")
+    assert not (work / "part.md").exists()
 
 
 @pytest.mark.parametrize("out", ["review/ontology.md", "hard.md", "soft.md", "scope.json", "dangling.md"])
