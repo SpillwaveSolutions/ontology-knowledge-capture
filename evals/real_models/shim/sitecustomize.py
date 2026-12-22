@@ -9,7 +9,7 @@ import subprocess
 import sys
 
 _a = list(getattr(sys, "orig_argv", []))
-_i = next((i for i, x in enumerate(_a) if x.endswith("/scripts/onkc") or x == "scripts/onkc"), None)
+_i = next((i for i, x in enumerate(_a) if os.path.basename(x) == "onkc" and os.path.realpath(x).endswith("/scripts/onkc")), None)
 if _i is not None and os.environ.get("ONKC_TRACE") and not os.environ.get("ONKC_TRACED"):
     _r = subprocess.run([os.environ["ONKC_PYTHON"], *_a[_i:]], env=dict(os.environ, ONKC_TRACED="1"))
     with open(os.environ["ONKC_TRACE"], "a", encoding="utf-8") as _f:

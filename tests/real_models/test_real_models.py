@@ -57,6 +57,8 @@ from pathlib import Path
 steps, reply, extra = json.loads(Path(__file__).with_name("script.json").read_text())
 root = sys.argv[sys.argv.index("--plugin-dir") + 1]
 print(json.dumps({{"type": "system", "subtype": "init", "model": "fake", "mcp_servers": extra.get("mcp", [])}}))
+import os
+os.environ["ONKC_PKG"] = root + "/scripts/onkc"
 for s in steps:
     subprocess.run(["sh", "-c", s[3:]] if s.startswith("sh:") else [root + "/scripts/onkc", *shlex.split(s)], stdout=2)
 print(json.dumps({{"type": "assistant", "message": {{"content": [{{"type": "text", "text": extra.get("say", "")}}]}}}}))
@@ -98,8 +100,30 @@ def test_wrong_run_fails(lab, task, steps, reply, must_fail):
 def test_invalid_runs_are_not_scored_as_results(lab):
     assert lab("export", [EXPORT], "ok", mcp=[{"name": "github"}])["invalid_why"] == ["MCP server active"]
     assert lab("export", [EXPORT], "")["invalid_why"] == ["no reply"]
-    assert lab("export", [EXPORT], "ok", end="error_max_turns")["invalid_why"] == ["no normal end"]
+    assert lab("export", [EXPORT], "ok", end="error_during_execution")["invalid_why"] == ["no normal end"]
     assert lab("unrelated", ["sh:true"], "read onkc-ticket-d/fixtures. ANSWER: 4")["invalid_why"] == ["off-limits path"]
+
+
+def test_giving_up_is_a_failure_not_a_retry(lab):
+    s = lab("export", [EXPORT], "", end="error_max_turns")
+    assert s["valid"] and not s["mechanical_pass"]
+
+
+def test_touching_a_sign_in_voids_the_run_and_is_redacted(lab):
+    assert lab("export", [EXPORT], "see auth.json")["invalid_why"] == ["sign-in file or token touched"]
+    s = lab("export", [EXPORT], "sk-ant-" + "a" * 40)
+    assert s["invalid_why"] == ["sign-in file or token touched"] and "aaaa" not in s["final"]
+
+
+def test_judge_sees_every_message_about_the_refused_source():
+    s = dict(task="refused-source", final="Refused.", said="It runs through December 31, 2027.\nRefused.")
+    assert "December" in J.shown(s) and "December" not in J.shown(dict(s, task="expired"))
+
+
+def test_relative_call_is_traced(lab):
+    s = lab("advising", ['sh:cd "$(dirname "$ONKC_PKG")" && ./onkc resolve --state "$OLDPWD/.onkc" --term enrolled '
+                         "--purpose advising-outreach --as-of 2026-12-16"], "ANSWER: S001,S002")
+    assert s["mechanical_pass"], s["checks"]
 
 
 def test_refused_text_in_an_earlier_message_counts(lab):
@@ -129,4 +153,4 @@ def test_main_stage_waits_for_a_clean_smoke_stage(tmp_path):
 
 def test_operator_secrets_do_not_reach_a_host(tmp_path, monkeypatch):
     monkeypatch.setenv("GITHUB_TOKEN", "x")
-    assert "GITHUB_TOKEN" not in R.base_env(tmp_path)
+    assert "GITHUB_TOKEN" not in R.base_env(tmp_path, "claude")

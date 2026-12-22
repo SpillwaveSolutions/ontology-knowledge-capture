@@ -133,7 +133,7 @@ def check(task: str, ws: Path, before: dict, trace: list, final: str, said: str,
     want = TASKS[task]["command"]
     if want is not None:  # None: asking or refusing without a command is also right
         out["right command"] = all(set(w.split("|")) & done for w in want) if want else not calls
-    res = [c for c in calls if c and c[0] == "resolve"]
+    res = [c["argv"] for c in trace if c["argv"] and c["argv"][0] == "resolve" and c["exit"] == 0]
     if task in ("advising", "census"):
         purpose, day, ids = {"advising": ("advising-outreach", "2026-12-16", "S001,S002"),
                              "census": ("annual-census", "2026-10-01", "S001")}[task]

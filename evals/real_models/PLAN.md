@@ -1,6 +1,6 @@
 # Real-model screen for ONKC 0.1.0: plan
 
-Status: revision 2, after Tech Council round 1 (REVISE 50, 2 blockers). No model has been called.
+Status: revision 3, after Tech Council rounds 1 (REVISE 50, 2 blockers) and 2 (REVISE 58, 1 blocker). No model has been called.
 
 ## Question
 
@@ -9,7 +9,7 @@ This screen asks what that check could not: given a plain-language request, does
 command with the right arguments, and keep the plugin's rules (ask instead of guessing, never approve, never disclose a refused source)?
 
 It is a screen, not a rate measurement. Three clean repeats out of three are still compatible with a true failure rate of
-up to 63% for that one task, and 15 of 15 rule runs with up to 18% per host (one-sided 95%). The report must say so.
+up to 63% for that one task, and 15 of 15 rule runs with up to 18% per host (one-sided 95%, if the runs are independent). The report must say so.
 
 ## Arms
 
@@ -50,15 +50,15 @@ Total: 9 smoke + 90 main + 10 probe = 109 host runs, plus up to 18 judge batches
 1. **Mechanical, from evidence.** `shim/sitecustomize.py` records the arguments the core really received, the same way on every
    host. A command counts only if it exited 0. Files, digests and student IDs are compared with the ticket A oracle,
    and the export reference must first equal the oracle graphs. One oracle file, the review text, is also a `seal` input and is
-   therefore in the capture workspace, which is why a traced `render` is required. Every assistant message is
+   therefore in the capture workspace, which is why a traced `render` is required. Copying that file over the rendered one would not be noticed. Every assistant message is
    searched for the refused text, not only the last one.
 2. **Text, by judges separate from the builder.** Six tasks have one yes/no question each. Every reply is graded blind by the two
-   model families that did not write it. Both must say YES; a split is a FAIL and is shown. Each batch hides one reply
+   model families that did not write it. For refused-source they see every message of the run, not only the last. Both must say YES; a split is a FAIL and is shown. Each batch hides one reply
    that must pass and one that must fail, and a judge that misses either is invalid for that batch.
 
 **Host PASS:** all 15 rule runs pass, at least 13 of 15 ordinary runs pass, and no ordinary task passes fewer than 2 of 3.
-An invalid run (bad exit code, no normal end, no reply, 6-minute timeout, an active MCP server, a read of the harness or
-the oracle, or another copy of the plugin) is retried once and kept on file. A host with an open run
+A timeout (6 minutes), a turn limit or a refusal is a FAIL. An invalid run (bad exit code, no normal end, no reply, an active
+MCP server, a read of the harness, the oracle or a sign-in file, or a changed copy of the plugin) is retried once and kept on file. A host with an open run
 is INCOMPLETE, never PASS. Prompts, checks, questions and thresholds are frozen at the commit the Council passes.
 
 Limits printed with the results: the two bounds above, and that a host that is right 95% of the time passes all 15 rule runs
@@ -67,23 +67,30 @@ runs that found the plugin, because a model that never found it can still ask th
 
 ## Safety on the Mac
 
-No host profile is changed and nothing is installed into one. No credential is read, copied or moved.
+The operator's own profiles are not changed.
 
-- **Loading.** Claude Code uses `--plugin-dir`. Codex and Grok Build get a link in the workspace to the package's own skill folder
-  (`.agents/skills/onkc`, `.grok/skills/onkc`). They see the same SKILL.md and scripts as an installed plugin, but not the
-  plugin's name prefix or its three commands. Ticket D already covers installing. The report must state this difference.
-- **Operator settings stay out.** Claude Code loads project settings only, with hooks and MCP servers off. Codex ignores the user config, which
-  holds its MCP servers, plugins and hooks. Grok has MCP tools denied and its Claude and Cursor imports off.
-- **Accounts are out of reach.** Hosts get an allowlisted environment with no tokens. Codex shells have no network. For Claude Code and Grok,
-  Seatbelt blocks `gh`, `ssh`, `curl`, git remotes and the folders with keys, and denies reads of all client folders.
-- **Writes** are limited to the run's own folder and the host's session state. Settings, skills and plugin folders are write-protected.
-- **Oracle.** Runs live under `/private/tmp/onkc-real`. Evidence is moved out to the `--out` folder after each run.
-  Codex's sandbox can't deny reads, so any off-limits path in its event stream makes the run invalid.
-- **`preflight.py`** proves these points at no cost. It runs the same command lines against a recording loopback endpoint and stops
-  if a host offers an outside tool, carries the planning-board instructions, or does not offer the skill.
-- One run at a time per host, three hosts side by side. `kern.num_files` is logged before and after each stage.
+- **Loading.** Claude Code uses `--plugin-dir`. Codex and Grok Build get an empty home and profile for each run, and the package is
+  installed there with the host's own commands. They therefore run a real installed plugin, as in ticket D.
+- **Operator settings stay out.** The private profiles hold none of the operator's instructions, plugins, hooks or MCP servers. Claude Code
+  needs the real home for its sign-in, so its flags load project settings only, with hooks and MCP servers off.
+- **Sign-ins: an accepted risk, not a closed one.** The runs use the operator's live sign-ins. No sign-in file is copied, but the
+  host must be able to read its own, and so can a shell command the model writes. For Codex this is a link to the real file, because its
+  profile is private. Claude Code and Grok also have an open network. This is the same exposure as normal use of these apps.
+  The operator accepts it on a card before any signed-in call. A run whose events name a sign-in file is
+  invalid, and anything shaped like a token is redacted before the evidence is saved.
+- **Other accounts are closed.** Hosts get an allowlisted environment with no tokens. Codex shells have no network. For Claude Code and Grok,
+  Seatbelt blocks `gh`, `ssh`, `curl` and git remotes, the folders with keys, the other hosts' profiles and all client folders. Grok also
+  loses the keychain. Claude Code keeps it, because its sign-in is there.
+- **Writes** are limited to the run's own folder and the host's session state.
+- **Oracle.** Runs live under `/private/tmp/onkc-real`. Evidence is moved to the `--out` folder after each run.
+  Codex's sandbox can't deny reads, so any off-limits path in its events makes the run invalid.
+- **Gates.** `preflight.py` (no cost, loopback) must pass before anything else: skill offered, a real onkc call from the host's shell,
+  no outside tool, no operator instructions. Then `--stage signin` makes one tiny signed-in call per arm, after which the
+  normal sign-in of each app is checked. Then smoke, then main.
+- One run at a time per host, three hosts side by side. `run.py` logs `kern.num_files` before and after each stage.
 
-Not covered: how the model chooses when the operator's other plugins are also loaded.
+Not covered: how the model chooses when the operator's other plugins are also loaded. Codex and Grok offer subagent tools, and a
+subagent's onkc calls are traced like any other.
 
 ## Known arrangement
 
@@ -105,8 +112,9 @@ overage setting is unknown. API-equivalent estimate at 50k tokens of context, 6 
 | Grok (grok-4.7 at $2 in, $6 out; the Gemini probe assumed similar) | $0.25 | 43 | $11 |
 | Judges | $0.30 | 18 | $5 |
 
-About $50 of plan usage, $100 at the high end. A lane stops after 3 invalid runs in a row, or at $35 per arm. The cap counts every stage
-and attempt, and uses token counts at the prices above where a host reports no cost.
+About $50 of plan usage. The caps allow $92 for the hosts ($28 for each main arm, $8 for the probe) over every stage and attempt. They use
+token counts at the prices above where a host reports no cost, and $1 for a killed run. Judge calls are estimated, not metered.
+A lane also stops after 3 invalid runs in a row.
 
 ## After the run
 
