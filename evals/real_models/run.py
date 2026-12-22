@@ -72,6 +72,14 @@ def runs(stage: str, block: int = 0) -> list[dict]:
     return [dict(r, id=f"{r['arm']}.{r['task']}.{r['mode']}.{r['rep']}") for r in rs]
 
 
+def pick(rs: list, arms: str) -> list:
+    """Only the named hosts, in the same order. An empty name list keeps all."""
+    want = [a for a in arms.split(",") if a]
+    if bad := [a for a in want if a not in HOSTS]:
+        raise SystemExit(f"no such arm: {', '.join(bad)}")
+    return [r for r in rs if not want or r["arm"] in want]
+
+
 PINS = {"claude": "2.1.348", "codex": "0.179.0", "grok": "2.0.15"}
 PATHS = {"onkc": "onkc-real", "neutral": "work-files"}  # the folder name that every run sees in its workspace path
 WORDINGS = {"new": None, "old": (
@@ -634,6 +642,7 @@ def main() -> int:
     ap.add_argument("cmd", choices=["plan", "run", "score", "cause", "park"])
     ap.add_argument("--stage", choices=["signin", "smoke", "main", "probe", "regression", "bare", "cause", "new"])
     ap.add_argument("--block", type=int, choices=[1, 2], default=0, help="half of the cause stage")
+    ap.add_argument("--arms", default="", help="comma-separated hosts, all if empty")
     ap.add_argument("--total", type=float, default=float("inf"), help="dollars for all --out folders with the same parent")
     ap.add_argument("--out", type=Path)
     ap.add_argument("--cap", type=float, default=28.0, help="API-equivalent dollars per main arm, all stages and attempts")
@@ -670,7 +679,7 @@ def main() -> int:
         return 1
     if a.stage == "signin":
         return sign_in_check(out, pkg)
-    rs = runs(a.stage, a.block)
+    rs = pick(runs(a.stage, a.block), a.arms)
     if a.stage == "bare":
         make_pythons(pkg)
         f = out / "preflight-python.json"

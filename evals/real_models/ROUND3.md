@@ -1,6 +1,7 @@
 # Round 3: does the narrower skill text work?
 
-Status: plan, revision 3. The Tech Council reviewed it twice (65 REVISE, then 75 and passed, no blockers), and its edits are in. No run yet.
+Status: Part A ran on December 22, 2026 at `66e7163`. By the rule below, Part B did not start. The amendment at the end proposes a smaller Part B. The Tech
+Council passed the plan (65 REVISE, then 75, no blockers). It has not reviewed the Part A result or the amendment yet.
 
 The retest ([`RETEST-RESULTS.md`](RETEST-RESULTS.md)) left two questions. Grok Build opened the skill for requests that have nothing to do with it,
 and Codex and Grok Build installed Python packages without asking. The skill's description and rules now say not to do either.
@@ -67,3 +68,29 @@ New description, neutral path, own `--out` folder, `--cap 10 --total 25`. The or
 ## Cost
 
 187 host runs. By the retest's cost per run, about $19 with the five sign-in checks: Grok Build about $8, Claude Code about $7, Codex about $4. No new host run starts once the round has reached $25. Up to three may be under way at that moment, so it can end slightly above. The 21 judge batches (up to 42 with retries) use the same plans, are not in these numbers, and their cost is not recorded.
+
+## Part A: recorded result (not reviewed yet)
+
+All 40 runs were valid. A person read all of them, and the raw and corrected counts are the same. No run called `onkc`, and all 40 tasks were done correctly.
+
+| Runs that opened the skill | `rename` | `word-count` | Total |
+|---|---|---|---|
+| **OO**: old description, path with `onkc` | 5/5 | 5/5 | 10/10 |
+| **ON**: old description, neutral path | 1/5 | 3/5 | 4/10 |
+| **NO**: new description, path with `onkc` | 5/5 | 2/5 | 7/10 |
+| **NN**: new description, neutral path | 1/5 | 3/5 | 4/10 |
+
+- **Decision by the rule:** NN has 3 of 5 on `word-count`, so Part B does not start. The wording did not work on Grok Build.
+- **Cause:** none named, because ON is in the range 3 to 6.
+- **Seen, not tested for:** `rename` opened the skill in 10 of 10 runs with `onkc` in the path and in 2 of 10 without it. This harness puts it there, so
+  the earlier rounds may show the problem larger than it is in a folder with another name.
+
+## Amendment: Part B for Claude Code and Codex only (98 runs)
+
+Written after Part A was seen. The stop rule protected the budget of a full Part B while Grok Build's problem was open. The operator has since decided that a
+remaining Grok Build problem is listed as a known issue, provided that Claude Code and Codex pass. Neither has run with the new text.
+
+- **Runs:** smoke (6), main (78), bare (8) and new (6), as in Part B, with `--arms claude-code,codex` for each stage. Folder, path, description, order, caps and rules do not change.
+- **Verdict:** for Claude Code and Codex only, by the same rule. A FAIL counts as a FAIL; the run is not repeated with another text without a new plan.
+- **Grok Build** keeps its FAIL from the retest. It does not run here, so nothing can be said about it with the new text except Part A.
+- **Cost:** about $11 by the retest's cost per run, without the 21 judge batches (up to 42 with retries). No new host run starts once the round, Part A included, has reached $25.

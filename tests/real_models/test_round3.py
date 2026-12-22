@@ -119,3 +119,11 @@ def test_scores_are_written_in_one_step(tmp_path):
     f = tmp_path / "score.json"
     assert ask(f"from pathlib import Path; R.save(Path({str(f)!r}), {{'a': 1}}); print(sorted(x.name for x in Path({str(tmp_path)!r}).iterdir()))") == "['score.json']"
     assert json.loads(f.read_text()) == {"a": 1}
+
+
+def test_arms_can_be_limited_to_two_hosts():
+    code = "a = {st: R.pick(R.runs(st), 'claude-code,codex') for st in ('smoke', 'main', 'bare', 'new')}; print(json.dumps({k: [len(v), sorted({r['arm'] for r in v})] for k, v in a.items()}))"
+    two = ["claude-code", "codex"]
+    assert json.loads(ask(code)) == {"smoke": [6, two], "main": [78, two], "bare": [8, two], "new": [6, two]}
+    assert json.loads(ask("print(json.dumps(R.pick(R.runs('main'), '') == R.runs('main')))")) is True
+    assert "claude-cod" in ask("R.pick(R.runs('main'), 'claude-cod')")
