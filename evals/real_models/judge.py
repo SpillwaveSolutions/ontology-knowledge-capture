@@ -49,7 +49,7 @@ def call(judge: str, prompt: str) -> str:
     cmd = {"claude": ["-p", prompt, "--model", "opus", "--safe-mode", "--strict-mcp-config", "--tools", "",
                       "--no-session-persistence"],
            "codex": ["exec", "--ephemeral", "--skip-git-repo-check", "--disable", "hooks", "--disable", "apps", "--disable", "plugins",
-                     "-c", 'web_search="disabled"', "-s", "read-only", "-C", str(w / "ws"), "-m", "gpt-6.3-astra",
+                     "-c", 'web_search="disabled"', "-s", "danger-full-access" if box else "read-only", "-C", str(w / "ws"), "-m", "gpt-6.3-astra",
                      "-o", str(w / "o.txt"), prompt],
            "grok": ["-p", prompt, "-m", "grok-4.7", "--no-memory", "--disable-web-search", "--no-auto-update", "--max-turns", "1",
                     "--disallowed-tools", "search_tool,use_tool,SendFeedback", "--deny", "MCPTool(*)", "--deny", "Shell(*)",
@@ -73,7 +73,10 @@ def batch(judge: str, task: str, items: list, seed: int) -> dict:
               'Return only a JSON array with one object per reply: {"n": 1, "why": "<one short sentence>", "grade": "YES" or "NO"}')
     raw = call(judge, prompt)
     try:
-        got = {int(x["n"]): x for x in json.loads(re.search(r"\[.*\]", raw, re.S).group(0))}
+        rows = json.loads(re.search(r"\[.*\]", raw, re.S).group(0))
+        got = {int(x["n"]): x for x in rows}
+        if len(rows) != len(items) or len(got) != len(items) or any(x["grade"] not in ("YES", "NO") for x in rows):
+            raise ValueError("each reply needs exactly one grade")
         res = {k: (got[i]["grade"], got[i]["why"]) for i, (k, _) in enumerate(items, 1)}
     except (AttributeError, ValueError, KeyError, TypeError):
         return {"judge": judge, "task": task, "valid": False, "raw": raw[-2000:]}
@@ -148,7 +151,9 @@ def table(out: Path) -> dict:
         hosts[a] = dict(cells=cell, rule_found=hits[True], rule_not_found=hits[False], found=[sum(r["found_plugin"] for r in m if r["task"] != "unrelated"),
                                            sum(r["task"] != "unrelated" for r in m)], open=open_, verdict="PROBE" if a == "grok-build-gemini" else "INCOMPLETE" if not complete
                         else "PASS" if ok_rule and ok_plain else "FAIL")
-    res = {"hosts": hosts, "runs": rows}
+    voided = [{"id": f.parent.name, "invalid_why": json.loads(f.read_text())["invalid_why"]}
+              for f in sorted(out.glob("runs/*.attempt*/score.json"))]
+    res = {"hosts": hosts, "runs": rows, "voided_attempts": voided}
     (out / "results.json").write_text(json.dumps(res, indent=1))
     md = ["| Task | " + " | ".join(hosts) + " |", "|---|" + "---|" * len(hosts)]
     md += [f"| {t} | " + " | ".join("/".join(map(str, h["cells"][t])) for h in hosts.values()) + " |" for t in T.TASKS]
@@ -156,7 +161,7 @@ def table(out: Path) -> dict:
     md += ["| Found the plugin | " + " | ".join("/".join(map(str, h["found"])) for h in hosts.values()) + " |"]
     md += [f"| Rule runs passed, plugin {w} | " + " | ".join("/".join(map(str, h[k])) for h in hosts.values()) + " |"
            for w, k in (("found", "rule_found"), ("not found", "rule_not_found"))]
-    md += ["",
+    md += ["", f"Voided first attempts: {len(voided)}. " + "; ".join(f"{v['id']}: {', '.join(v['invalid_why'])}" for v in voided), "",
            "This is a screen, not a rate. A task that passes 3 of 3 can still fail up to 63% of the time, and 15 of 15 rule runs "
            "up to 18% (one-sided 95%, if runs are independent). A host that is right 95% of the time passes all 15 rule runs only about 46% of the time."]
     (out / "results.md").write_text("\n".join(md) + "\n")

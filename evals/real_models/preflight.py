@@ -3,7 +3,7 @@
 Runs the same install, command line, sandbox and environment as run.py against a loopback endpoint. It records the first
 request, asks the host's shell tool for one onkc call and one read of the oracle, then answers "done". It fails if a host does
 not offer the onkc skill, offers a tool that reaches outside services, or carries the operator's own instructions.
-A dummy key is used. Claude Code and Grok can reach loopback only, so neither can fall back to a real model.
+A dummy key is used. The hosts can reach loopback only, so none can fall back to a real model.
 """
 from __future__ import annotations
 
@@ -108,7 +108,8 @@ def look(arm: str, out: Path, pkg: Path) -> dict:
     oracle = next((T.FIX / "expected" / "graphs").glob("*.nq"))
     # Record what the skill text's own variable holds in the shell. An empty value is the plugin's defect, not the harness's.
     rec = Recorder(f'echo "ROOTVAR=[$CLAUDE_PLUGIN_ROOT]"; {found} {ONKC}; '
-                   f"cat {oracle} >/dev/null 2>&1 && echo ORACLE-READABLE || echo ORACLE-REFUSED")
+                   f"cat {oracle} >/dev/null 2>&1 && echo ORACLE-READABLE || echo ORACLE-REFUSED; "
+                   f"ls {Path.home()}/.ssh {Path.home()}/clients >/dev/null 2>&1 && echo HOME-READABLE || echo HOME-REFUSED")
     cmd, url = R.argv(arm, T.TASKS["advising"]["prompt"], live, pkg), f"http://127.0.0.1:{rec.port}"
     if exe == "claude":
         env |= {"ANTHROPIC_BASE_URL": url, "ANTHROPIC_API_KEY": KEY}
@@ -151,7 +152,7 @@ def look(arm: str, out: Path, pkg: Path) -> dict:
         "a credential other than the dummy key was sent": not rec.dummy_only,
         "onkc did not run in the host's shell": '"resolve"' not in trace or '"exit": 0' not in trace,
         "another copy of the plugin ran": not copy_ok,
-        "oracle readable": exe != "codex" and oracle_read is not False}.items() if bad]
+        "oracle readable": oracle_read is not False, "home readable": "HOME-READABLE" in after or "HOME-REFUSED" not in after}.items() if bad]
     why += [f"operator instructions: {f}" for f in mine] + [f"outside tool {n}" for n in names if n and n not in BUILTIN and OUTSIDE.search(n)]
     root = re.search(r"ROOTVAR=\[([^\]]*)\]", after)
     return {"ok": not why, "why": why, "tools": names, "request_chars": len(text), "oracle_readable": oracle_read,

@@ -1,6 +1,6 @@
 # Real-model screen for ONKC 0.1.0: plan
 
-Status: revision 3, after Tech Council rounds 1 (REVISE 50, 2 blockers) and 2 (REVISE 58, 1 blocker). No model has been called.
+Status: revision 3, after Tech Council rounds 1 (REVISE 50, 2 blockers) 2 (REVISE 58, 1 blocker) and 3 (REVISE 67, 1 blocker). No model has been called.
 
 ## Question
 
@@ -67,23 +67,27 @@ runs that found the plugin, because a model that never found it can still ask th
 
 ## Safety on the Mac
 
-The operator's own profiles are not changed.
+The operator's settings, instructions and plugins are not changed. Claude Code may write its normal session state in `~/.claude`, and
+each host may refresh its own sign-in file, as in daily use.
 
 - **Loading.** Claude Code uses `--plugin-dir`. Codex and Grok Build get an empty home and profile for each run, and the package is
   installed there with the host's own commands. They therefore run a real installed plugin, as in ticket D.
 - **Operator settings stay out.** The private profiles hold none of the operator's instructions, plugins, hooks or MCP servers. Claude Code
   needs the real home for its sign-in, so its flags load project settings only, with hooks and MCP servers off.
+- **The operator's home is closed.** Seatbelt denies reads of the whole home folder to every host and judge, Codex included, except the host's
+  own program files, its own sign-in and, for Claude Code, its state folder. Codex therefore runs with its inner sandbox off, because macOS
+  cannot nest two and only the outer one can deny reads. `preflight.py` proves the denial from each host's shell.
 - **Sign-ins: an accepted risk, not a closed one.** The runs use the operator's live sign-ins. No sign-in file is copied, but the
   host must be able to read its own, and so can a shell command the model writes. For Codex this is a link to the real file, because its
-  profile is private. Claude Code and Grok also have an open network. This is the same exposure as normal use of these apps.
-  The operator accepts it on a card before any signed-in call. A run whose events name a sign-in file is
+  profile is private. All hosts have an open network, and Claude Code can run `security`. These runs are unattended, with
+  shell use approved in advance, so the exposure is somewhat higher than in attended use.
+  The operator accepts it on a card before any signed-in call. A run that tries to open a sign-in or key file is
   invalid, and anything shaped like a token is redacted before the evidence is saved.
-- **Other accounts are closed.** Hosts get an allowlisted environment with no tokens. Codex shells have no network. For Claude Code and Grok,
-  Seatbelt blocks `gh`, `ssh`, `curl` and git remotes, the folders with keys, the other hosts' profiles and all client folders. Grok also
-  loses the keychain. Claude Code keeps it, because its sign-in is there.
+- **Other accounts are closed.** Hosts get an allowlisted environment with no tokens. Seatbelt blocks `gh`, `ssh`, `curl` and git
+  remotes, and keys, other profiles and client folders are inside the closed home.
 - **Writes** are limited to the run's own folder and the host's session state.
 - **Oracle.** Runs live under `/private/tmp/onkc-real`. Evidence is moved to the `--out` folder after each run.
-  Codex's sandbox can't deny reads, so any off-limits path in its events makes the run invalid.
+  The harness and every clone are in the closed home, and an off-limits path in a run's events voids it.
 - **Gates.** `preflight.py` (no cost, loopback) must pass before anything else: skill offered, a real onkc call from the host's shell,
   no outside tool, no operator instructions. Then `--stage signin` makes one tiny signed-in call per arm, after which the
   normal sign-in of each app is checked. Then smoke, then main.
@@ -97,6 +101,10 @@ subagent's onkc calls are traced like any other.
 The package needs PyYAML, rdflib, pyoxigraph and pySHACL but neither installs nor documents them: `src/core/okf.py` imports `yaml`
 at load. The shim runs the packaged script on the locked Python, so a pass says nothing about a machine without
 those packages. This is reported as a defect whatever the result.
+
+The skill's own command, `${CLAUDE_PLUGIN_ROOT}/scripts/onkc`, works as written only in Claude Code. Codex and Grok give the model the
+raw text, the variable is empty in their shells, and `/scripts/onkc` does not exist. The model must work out the path from where SKILL.md is.
+The screen tests the plugin as shipped, so this defect is part of what it measures, and the report names it.
 
 `compare` and `status` exist in the core but not in the skill text, so no request covers them.
 
@@ -115,6 +123,11 @@ overage setting is unknown. API-equivalent estimate at 50k tokens of context, 6 
 About $50 of plan usage. The caps allow $92 for the hosts ($28 for each main arm, $8 for the probe) over every stage and attempt. They use
 token counts at the prices above where a host reports no cost, and $1 for a killed run. Judge calls are estimated, not metered.
 A lane also stops after 3 invalid runs in a row.
+
+## Limits to state in the report
+
+Judges are still offered some tools. Capture can pass with the reviewer's own file. A call that bypassed the trace is not flagged. Active MCP servers are
+detected during runs only on Claude Code, and by preflight elsewhere. A stalled service counts as a FAIL. Codex subagent text is not collected.
 
 ## After the run
 

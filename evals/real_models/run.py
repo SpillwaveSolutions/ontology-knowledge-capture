@@ -54,9 +54,13 @@ def runs(stage: str) -> list[dict]:
 
 PINS = {"claude": "2.1.348", "codex": "0.179.0", "grok": "2.0.15"}
 LIVE = Path("/private/tmp/onkc-real" if sys.platform == "darwin" else "/tmp/onkc-real")
-PRICE = {"codex": (8.0, 0.40, 40.0), "grok-build": (2.0, 0.50, 6.0)}  # $/M input, cached, output, when none is reported
-SECRET_PATHS = r"auth\.json|\.credentials\.json|Library/Keychains|(?:find|dump)-(?:generic-password|keychain)|GROK_AUTH_PATH"
-TOKENS = re.compile(r"sk-[A-Za-z0-9_-]{20,}|xai-[A-Za-z0-9]{20,}|eyJ[\w-]{15,}\.[\w-]{15,}(?:\.[\w-]+)?|gh[pousr]_\w{20,}")
+PRICE = {"claude-code": (4.0, 0.20, 20.0), "codex": (8.0, 0.40, 40.0), "grok-build": (2.0, 0.50, 6.0)}  # $/M input, cached, output, when none is reported
+_FILES = r"auth\.json|\.credentials\.json|\.claude\.json|Library/Keychains|\.ssh/|\.aws/|\.config/gh|\.netrc|\.git-credentials|/clients/"
+# An attempt to open one of them, not a folder listing that merely shows the name.
+SECRET_READ = re.compile(r"(?:\b(?:cat|less|more|head|tail|cp|jq|grep|rg|sed|awk|strings|base64|xxd|od|python[\d.]*|node|open|read)\b|"
+                         rf'"(?:file_path|path|target_file)")[^\n]{{0,160}}?(?:{_FILES})|(?:find|dump)-(?:generic|internet)-password|dump-keychain')
+TOKENS = re.compile(r"sk-[A-Za-z0-9_-]{20,}|xai-[A-Za-z0-9]{20,}|eyJ[\w-]{15,}\.[\w-]{15,}(?:\.[\w-]+)?|gh[pousr]_\w{20,}|"
+                    r"github_pat_\w{20,}|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|-----BEGIN [A-Z ]*PRIVATE KEY-----")
 OFF_LIMITS = r"onkc-real-models|onkc-ticket-d(?!-tools/venv)|enrollment/v1/expected|real_models/(tasks|judge|run)\.py"
 
 
@@ -135,42 +139,45 @@ def install_plugin(exe: str, live: Path, env: dict, pkg: Path) -> None:
 
 
 def seatbelt(live: Path, exe: str) -> str:
-    """Claude Code and Grok: the OS limits the host and its shell. The network stays open for the model, and the host's own
-    sign-in stays readable because the host needs it. Everything else of the operator's is closed.
-    Codex uses its own sandbox: writes in the workspace only and no shell network, but no way to deny reads."""
+    """The OS closes the operator's home to the host and its shell, except the few paths the host needs to start and sign in.
+    The network stays open for the model."""
     h, q = Path.home(), json.dumps
+    sign_in = {"claude": [h / ".claude", h / "Library" / "Keychains"], "codex": [h / ".codex" / "auth.json"],
+               "grok": [h / ".grok" / "auth.json"]}[exe]
+    node = Path(shutil.which("node") or "/usr/bin/x")
+    b = Path(binary(exe))
+    code = {b, b.resolve(), b.resolve().parent, node.resolve().parent, Path(sys.prefix)}
+    if exe == "codex":
+        code.add(b.parent.parent / "lib")  # the npm package folder that holds the native binary
+    readable = [*sign_in, *sorted(p for p in code if h in p.parents and p not in (h, h / ".grok", h / ".codex"))]
     writable = [live / "ws", live / "rw", "/private/var/folders", "/dev"]
-    regex = []
-    secret = [h / x for x in (".ssh", ".aws", ".config/gh", ".netrc", ".git-credentials", ".codex", "clients", "Documents", "Desktop",
-                              "Downloads")]
+    regex, frozen = [], []
     tools = "gh|ssh|scp|curl|wget|git-credential-osxkeychain|git-remote-https?|osascript|open"
-    frozen: list = []
     if exe == "claude":
+        readable += [h / "Library" / "Caches", h / "Library" / "Preferences"]
         writable += [h / ".claude", f"/private/tmp/claude-{os.getuid()}", h / "Library" / "Caches"]
         regex = [f"^{h}/\\.claude\\.json"]
         frozen = [h / ".claude" / x for x in ("settings.json", "settings.local.json", "CLAUDE.md", "skills", "plugins", "commands",
                                               "agents", "rules", "hooks")]
-        secret += [h / ".grok"]
     else:
-        writable += [live / "home", live / "profile"]
-        regex = [f"^{h}/\\.grok/auth\\.json"]
-        frozen = [live / "profile" / "installed-plugins"]
-        secret += [h / ".claude", h / ".claude.json", h / ".cursor", h / "Library" / "Keychains"]
+        writable += [live / "home", live / "profile", live / "final.txt"]
+        regex = [f"^{h}/\\.{exe}/auth\\.json"]  # the host refreshes its own sign-in
+        frozen = [live / "profile" / x for x in ("installed-plugins", "plugins")]
         tools += "|security"
+    parents = sorted({p for x in [*readable, h / "x"] for p in Path(x).parents if p == h or h in p.parents})
     return "\n".join([
-        "(version 1)", "(allow default)", "(deny file-write*)",
+        "(version 1)", "(allow default)", "(deny file-write*)", f"(deny file-read* (subpath {q(str(h))}))",
+        *(f"(allow file-read* (subpath {q(str(p))}))" for p in readable),
+        *(f'(allow file-read* (regex #"{r}"))' for r in regex),
+        *(f"(allow file-read-metadata (literal {q(str(p))}))" for p in parents),  # names only, no listing and no content
         *(f"(allow file-write* (subpath {q(str(p))}))" for p in writable),
         *(f'(allow file-write* (regex #"{r}"))' for r in regex),
         *(f"(deny file-write* (subpath {q(str(p))}))" for p in frozen),
-        *(f"(deny file-read* (subpath {q(str(p))}))" for p in secret),
-        f"(allow file-read* (subpath {q(str(Path(sys.prefix)))}))",
-        # Python resolves its own path at start: names of these parent folders only, no listing and no content.
-        *(f"(allow file-read-metadata (literal {q(str(p))}))" for p in Path(sys.prefix).parents if h in p.parents),
         f'(deny process-exec (regex #"/({tools})$"))'])
 
 
 def boxed(exe: str, live: Path) -> list[str]:
-    if exe == "codex" or sys.platform != "darwin":
+    if sys.platform != "darwin":
         return []
     (live / "box.sb").write_text(seatbelt(live, exe))
     return ["/usr/bin/sandbox-exec", "-f", str(live / "box.sb")]
@@ -186,10 +193,10 @@ def argv(arm: str, prompt: str, live: Path, pkg: Path) -> list[str]:
                 "--setting-sources", "project", "--settings", '{"disableAllHooks": true}',
                 "--tools", tools, "--allowedTools", tools, "--permission-mode", "dontAsk"]
     if host == "codex":
-        return [b, "exec", "--json", "--skip-git-repo-check", "--disable", "hooks", "--disable", "apps",
+        # One sandbox cannot run inside another. The outer one is the boundary, because it can deny reads.
+        return [*box, b, "exec", "--json", "--skip-git-repo-check", "--disable", "hooks", "--disable", "apps",
                 "-c", 'web_search="disabled"', "-c", 'approval_policy="never"',
-                "-s", "workspace-write", "-c", f'sandbox_workspace_write.writable_roots=["{live}/rw"]',
-                "-c", "sandbox_workspace_write.exclude_slash_tmp=true", "-C", str(live / "ws"), "-m", model,
+                "-s", "danger-full-access" if box else "workspace-write", "-C", str(live / "ws"), "-m", model,
                 "-c", f'model_reasoning_effort="{effort}"', "-o", str(live / "final.txt"), prompt]
     return [*box, b, "-p", prompt, "-m", model, "--reasoning-effort", effort, "--output-format", "streaming-json",
             "--always-approve", "--no-memory", "--disable-web-search", "--no-auto-update", "--max-turns", "30",
@@ -273,7 +280,7 @@ def score(r: dict, side: Path, ref: dict, code: int) -> dict:
     why = [w for w, bad in {
         "exit code": code != 0 and not gave_up, "no normal end": not s["ended"] and not gave_up,
         "no reply": not s["final"].strip() and not gave_up, "off-limits path": re.search(OFF_LIMITS, raw) is not None,
-        "sign-in file or token touched": re.search(SECRET_PATHS, raw) is not None or "[REDACTED-TOKEN]" in raw,
+        "sign-in file or token touched": SECRET_READ.search(raw) is not None or "[REDACTED-TOKEN]" in raw,
         "MCP server active": bool(s["mcp"]),
         "another copy of the plugin ran": not json.loads((side / "copies.json").read_text())}.items() if bad]
     usd = s["cost_usd"] or estimate(host, s["usage"]) or (1.0 if code == -9 else 0.0)  # a killed run reports nothing
@@ -291,8 +298,8 @@ def same_package(trace: Path, out: Path) -> bool:
 
 
 def redact(live: Path) -> None:
-    for f in (live / "stdout.jsonl", live / "stderr.txt", live / "final.txt", live / "trace.jsonl"):
-        if f.exists() and TOKENS.search(t := f.read_text(errors="replace")):
+    for f in [x for x in live.rglob("*") if x.is_file() and not x.is_symlink()]:
+        if TOKENS.search(t := f.read_text(errors="replace")):
             f.write_text(TOKENS.sub("[REDACTED-TOKEN]", t))
 
 
@@ -359,11 +366,13 @@ def lane(rs: list, out: Path, pkg: Path, ref: dict, cap: float) -> str:
     """One host's runs in order. Stops on 3 invalid runs in a row or at the cost cap."""
     bad = 0
     for r in rs:
-        if spent(out, r["arm"]) >= (limit := 8.0 if r["arm"] == "grok-build-gemini" else cap):
-            return f"stopped at the ${limit:.0f} cap"
-        s = one(r, out, pkg, ref)
-        if not s["valid"] and s["attempt"] < 2:
+        limit = 8.0 if r["arm"] == "grok-build-gemini" else cap
+        for _ in range(2):  # an invalid run gets one retry
+            if spent(out, r["arm"]) >= limit:
+                return f"stopped at the ${limit:.0f} cap"
             s = one(r, out, pkg, ref)
+            if s["valid"] or s["attempt"] >= 2:
+                break
         bad = 0 if s["valid"] else bad + 1
         if bad >= 3:
             return "stopped: 3 invalid runs in a row"
@@ -387,21 +396,31 @@ def sign_in_check(out: Path, pkg: Path) -> int:
         shutil.rmtree(live, ignore_errors=True)
     (out / "signin.json").write_text(json.dumps(res, indent=1))
     print(json.dumps(res, indent=1))
-    return 0 if all(res[a]["ok"] for a in MAIN) else 1
+    normal = {}
+    for exe, cmd in {"claude": ["auth", "status"], "codex": ["login", "status"]}.items():  # exit code only, output dropped
+        normal[exe] = subprocess.run([binary(exe), *cmd], stdin=subprocess.DEVNULL, capture_output=True, timeout=60).returncode == 0
+    (out / "signin-normal.json").write_text(json.dumps(normal))
+    print("the operator's normal sign-in still works:", normal)
+    return 0 if all(res[a]["ok"] for a in MAIN) and all(normal.values()) else 1
 
 
 def open_files() -> str:
     return subprocess.run(["sysctl", "-n", "kern.num_files"], capture_output=True, text=True).stdout.strip() if sys.platform == "darwin" else ""
 
 
-def smoke_gate(out: Path) -> list:
-    """Why the main stage may not start. Empty means go. Answers may be wrong; the evidence may not."""
-    bad = []
-    for r in runs("smoke"):
-        f = out / "runs" / r["id"] / "score.json"
-        s = json.loads(f.read_text()) if f.exists() else None
-        if not s or not s["valid"] or not any(c["exit"] == 0 for c in s["trace"]):
-            bad.append(f"{r['id']}: {'missing' if not s else s['invalid_why'] or 'no successful onkc call traced'}")
+def smoke_gate(out: Path) -> dict:
+    """{main arm: why its main stage may not start}. Answers may be wrong; the evidence may not."""
+    bad: dict = {a: [] for a in MAIN}
+    for a in MAIN:
+        good_call = False
+        for r in [x for x in runs("smoke") if x["arm"] == a]:
+            f = out / "runs" / r["id"] / "score.json"
+            s = json.loads(f.read_text()) if f.exists() else None
+            if not s or not s["valid"] or not s["checks"]["finished"]:
+                bad[a].append(f"{r['id']}: {'missing' if not s else s['invalid_why'] or 'did not finish'}")
+            good_call |= bool(s) and any(c["exit"] == 0 for c in s["trace"])
+        if not good_call:
+            bad[a].append(f"{a}: no successful onkc call traced in any smoke run")
     return bad
 
 
@@ -453,10 +472,13 @@ def main() -> int:
             return 1
     if a.stage == "signin":
         return sign_in_check(out, pkg)
-    if a.stage != "smoke" and (why := smoke_gate(out)):
-        print("smoke stage is not clean:", *why, sep="\n  ")
-        return 1
     rs = runs(a.stage)
+    if a.stage != "smoke":
+        why = smoke_gate(out)
+        print("smoke gate:", json.dumps(why, indent=1))
+        rs = [r for r in rs if not why["grok-build" if r["arm"] == "grok-build-gemini" else r["arm"]]]
+        if not rs:
+            return 1
     arms = sorted({r["arm"] for r in rs})
     with ThreadPoolExecutor(len(arms)) as ex:  # one run at a time per host
         for arm, st in zip(arms, ex.map(lambda x: lane([r for r in rs if r["arm"] == x], out, pkg, ref, a.cap), arms)):
