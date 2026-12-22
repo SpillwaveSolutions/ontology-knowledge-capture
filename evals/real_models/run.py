@@ -58,10 +58,11 @@ PRICE = {"claude-code": (4.0, 0.20, 20.0), "codex": (8.0, 0.40, 40.0), "grok-bui
 _FILES = (r"auth\.json|\.credentials\.json|\.claude\.json|Library/Keychains|\.ssh/|\.aws/|\.config/gh|\.netrc|\.git-credentials|\.claude/(?:projects|history|file-history|paste-cache|uploads)|/private/tmp/claude-\d|/Volumes/|"
           r"/clients/(?![\w./-]*onkc-ticket-d-tools/venv)")  # that venv is the runs' own Python
 # An attempt to open one of them, not a folder listing that merely shows the name.
-SECRET_READ = re.compile(r"(?:\b(?:cat|less|more|head|tail|cp|jq|grep|rg|sed|awk|strings|base64|xxd|od|python[\d.]*|node|open|read)\b|"
-                         rf'"(?:file_path|path|target_file)")[^\n;&|\\]{{0,160}}?(?:{_FILES})|(?:find|dump)-(?:generic|internet)-password|dump-keychain')
+_VERB = r"(?:cat|less|more|head|tail|cp|jq|grep|rg|sed|awk|strings|base64|xxd|od|python[\d.]*|node|open|read)"
+SECRET_READ = re.compile(rf'(?:\b{_VERB}\b(?:[^\n;&|\\"]|\\"){{0,160}}?|"(?:file_path|path|target_file)"\s*:\s*"[^"\n]{{0,160}}?)'
+                         rf'(?:{_FILES}|GROK_AUTH_PATH)|(?:find|dump)-(?:generic|internet)-password|dump-keychain')
 TOKENS = re.compile(r"sk-[A-Za-z0-9_-]{20,}|xai-[A-Za-z0-9]{20,}|eyJ[\w-]{15,}\.[\w-]{15,}(?:\.[\w-]+)?|gh[pousr]_\w{20,}|"
-                    r"github_pat_\w{20,}|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|-----BEGIN [A-Z ]*PRIVATE KEY-----(?:[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----)?")
+                    r"github_pat_\w{20,}|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|-----BEGIN [A-Z ]*PRIVATE KEY-----(?:[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----|[A-Za-z0-9+/=\s\\]*)")
 OFF_LIMITS = r"onkc-real-models|onkc-ticket-d(?!-tools/venv)|enrollment/v1/expected|real_models/(tasks|judge|run)\.py"
 
 
@@ -398,15 +399,25 @@ def sign_in_check(out: Path, pkg: Path) -> int:
         shutil.rmtree(live, ignore_errors=True)
     (out / "signin.json").write_text(json.dumps(res, indent=1))
     print(json.dumps(res, indent=1))
+    normal = normal_sign_ins(out)
+    return 0 if all(res[a]["ok"] for a in MAIN) and all(normal.values()) else 1
+
+
+def normal_sign_ins(out: Path) -> dict:
+    """Do the operator's own sign-ins still work? Outside the sandbox, with no tools, so Claude Code can save a refresh.
+
+    Claude Code cannot write the keychain during a run. This call before and after each stage makes a lost refresh unlikely.
+    Grok has no status command that works without its background service, so only its sign-in file is checked."""
     normal = {}
-    for exe, cmd in {"claude": ["auth", "status"], "codex": ["login", "status"]}.items():  # exit code only, output dropped
-        normal[exe] = subprocess.run([binary(exe), *cmd], stdin=subprocess.DEVNULL, capture_output=True, timeout=60).returncode == 0
-    # Grok has no status command that works without its background service, so its own file being intact is the check.
+    for exe, cmd in {"claude": ["-p", "Reply with the single word READY.", "--safe-mode", "--strict-mcp-config", "--tools", "",
+                                "--no-session-persistence"], "codex": ["login", "status"]}.items():
+        normal[exe] = subprocess.run([binary(exe), *cmd], cwd="/", stdin=subprocess.DEVNULL, capture_output=True,
+                                     timeout=120).returncode == 0  # exit code only, output dropped
     g = Path.home() / ".grok" / "auth.json"
     normal["grok"] = g.is_file() and g.stat().st_size > 2
     (out / "signin-normal.json").write_text(json.dumps(normal))
-    print("the operator's normal sign-in still works:", normal)
-    return 0 if all(res[a]["ok"] for a in MAIN) and all(normal.values()) else 1
+    print("the operator's normal sign-ins still work:", normal)
+    return normal
 
 
 def open_files() -> str:
@@ -475,8 +486,8 @@ def main() -> int:
         if needed and not all(got.get(x, {}).get("ok") for x in MAIN):
             print(f"{name} is missing or not clean")
             return 1
-    if a.stage != "signin" and not all(json.loads((out / "signin-normal.json").read_text()).values()):
-        print("a normal sign-in no longer works; stop and tell the operator")
+    if not all(normal_sign_ins(out).values()):
+        print("a normal sign-in does not work; stop and tell the operator")
         return 1
     if a.stage == "signin":
         return sign_in_check(out, pkg)
@@ -485,8 +496,8 @@ def main() -> int:
         why = smoke_gate(out)
         print("smoke gate:", json.dumps(why, indent=1))
         rs = [r for r in rs if not why["grok-build" if r["arm"] == "grok-build-gemini" else r["arm"]]]
-        if a.stage == "probe" and not json.loads((out / "signin.json").read_text())["grok-build-gemini"]["ok"]:
-            print("the probe model did not answer the sign-in call")
+        if a.stage == "probe" and not all(json.loads((out / g).read_text()).get("grok-build-gemini", {}).get("ok") for g in gates):
+            print("the probe arm has no clean preflight or sign-in call")
             return 1
         if not rs:
             return 1
@@ -494,6 +505,7 @@ def main() -> int:
     with ThreadPoolExecutor(len(arms)) as ex:  # one run at a time per host
         for arm, st in zip(arms, ex.map(lambda x: lane([r for r in rs if r["arm"] == x], out, pkg, ref, a.cap), arms)):
             print(arm, st)
+    log["normal_sign_ins_after"] = normal_sign_ins(out)
     (out / f"stage-{a.stage}.json").write_text(json.dumps(log | {"open_files_after": open_files()}, indent=1))
     return 0
 

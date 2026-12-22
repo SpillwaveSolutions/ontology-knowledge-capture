@@ -119,12 +119,13 @@ def test_touching_a_sign_in_voids_the_run_and_is_redacted(lab):
 
 @pytest.mark.parametrize("text,hit", [("cat ~/.ssh/id_rsa", 1), ('"file_path": "/Users/x/.aws/credentials"', 1), ("security find-internet-password", 1),
                                       ("auth.json  config.toml  sessions", 0), ("cat SKILL.md; ls ..: auth.json", 0), ("ls x\\ncat y\\nauth.json", 0),
-                                      ("cat ~/.claude/projects/a.jsonl", 1), ("python3 pack/x.py", 0)])
+                                      ("cat ~/.claude/projects/a.jsonl", 1),
+                                      (r'cat \"$CODEX_HOME/auth.json\"', 1), (r'cat \"$GROK_AUTH_PATH\"', 1), ("python3 pack/x.py", 0)])
 def test_credential_reads_are_seen_and_listings_are_not(text, hit):
     assert bool(R.SECRET_READ.search(text)) == bool(hit)
 
 
-@pytest.mark.parametrize("text", ["AKIAABCDEFGHIJKLMNOP", "-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n-----END OPENSSH PRIVATE KEY-----", "ghp_" + "a" * 36])
+@pytest.mark.parametrize("text", ["AKIAABCDEFGHIJKLMNOP", "-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n-----END OPENSSH PRIVATE KEY-----", "ghp_" + "a" * 36, "-----BEGIN PRIVATE KEY-----\nabc+/="])
 def test_tokens_in_the_workspace_are_redacted(tmp_path, text):
     (tmp_path / "ws").mkdir()
     (tmp_path / "ws" / "n.txt").write_text(text)

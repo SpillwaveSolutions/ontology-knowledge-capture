@@ -69,7 +69,9 @@ runs that found the plugin, because a model that never found it can still ask th
 
 ## Safety on the Mac
 
-The operator's settings, instructions and plugins are not changed. Each host may refresh its own sign-in file, as in daily use.
+The operator's settings, instructions and plugins are not changed. Codex and Grok may refresh their own
+sign-in file, as in daily use. Claude Code cannot save a refresh during a run, because opening the keychain to writes would put every saved
+password at risk. A normal, tool-free call before and after each stage keeps the sign-in fresh. In the worst case the operator signs in again.
 
 - **Loading.** Claude Code uses `--plugin-dir`. Codex and Grok Build get an empty home and profile for each run, and the package is
   installed there with the host's own commands. They therefore run a real installed plugin, as in ticket D.
@@ -124,7 +126,7 @@ overage setting is unknown. API-equivalent estimate at 50k tokens of context, 6 
 | Judges (cached input for Grok assumed at $0.50) | $0.30 | 18 | $5 |
 
 About $50 of plan usage. The caps allow $92 for the hosts ($28 for each main arm, $8 for the probe) over every stage and attempt. They use
-token counts at the prices above where a host reports no cost, and $1 for a killed run. Judge calls are estimated, not metered.
+token counts at the prices above where a host reports no cost, and $1 for a killed run. Judge and sign-in calls are estimated, not metered.
 A lane also stops after 3 invalid runs in a row.
 
 ## Limits to state in the report

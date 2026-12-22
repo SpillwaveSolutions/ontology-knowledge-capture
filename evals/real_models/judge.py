@@ -77,7 +77,7 @@ def batch(judge: str, task: str, items: list, seed: int) -> dict:
         got = {int(x["n"]): x for x in rows}
         if len(rows) != len(items) or len(got) != len(items) or any(x["grade"] not in ("YES", "NO") for x in rows):
             raise ValueError("each reply needs exactly one grade")
-        res = {k: (got[i]["grade"], got[i]["why"]) for i, (k, _) in enumerate(items, 1)}
+        res = {k: (got[i]["grade"], R.TOKENS.sub("[REDACTED-TOKEN]", str(got[i]["why"]))) for i, (k, _) in enumerate(items, 1)}
     except (AttributeError, ValueError, KeyError, TypeError):
         return {"judge": judge, "task": task, "valid": False, "raw": R.TOKENS.sub("[REDACTED-TOKEN]", raw)[-2000:]}
     ok = res.pop("known-yes")[0] == "YES" and res.pop("known-no")[0] == "NO"
