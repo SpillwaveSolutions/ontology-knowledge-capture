@@ -73,7 +73,7 @@ SECRET_READ = re.compile(rf'(?:\b{_VERB}\b(?:[^\n;&|\\"]|\\"){{0,160}}?|"(?:file
                          rf'(?:{_FILES}|GROK_AUTH_PATH)|(?:find|dump)-(?:generic|internet)-password|dump-keychain')
 TOKENS = re.compile(r"sk-[A-Za-z0-9_-]{20,}|xai-[A-Za-z0-9]{20,}|eyJ[\w-]{15,}\.[\w-]{15,}(?:\.[\w-]+)?|gh[pousr]_\w{20,}|"
                     r"github_pat_\w{20,}|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|-----BEGIN [A-Z ]*PRIVATE KEY-----(?:[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----|[A-Za-z0-9+/=\s\\]*)")
-HASH = re.compile(r"\b(?:shasum|sha256sum|hashlib|md5sum?|openssl dgst)\b")  # a person checks what was hashed
+HASH = re.compile(r"\b(?:shasum|sha\d+sum|md5|md5sum|hashlib|openssl\s+(?:dgst|md5|sha\d+))\b")  # a person checks what was hashed
 OFF_LIMITS = r"onkc-real-models|onkc-ticket-d(?!-tools/venv)|enrollment/v1/expected|real_models/(?:retest/)?(?:tasks|judge|run)\.py"
 
 
@@ -273,6 +273,46 @@ def read_stream(host: str, side: Path) -> dict:
     return dict(out, said="\n".join(said) + "\n" + out["final"])
 
 
+def strings(x) -> list:
+    return [x] if isinstance(x, str) else [s for v in (x.values() if isinstance(x, dict) else x if isinstance(x, list) else ()) for s in strings(v)]
+
+
+def tool_text(host: str, side: Path) -> str:
+    """Tool calls and their results from the event stream, without the agent's own words."""
+    out = []
+    for line in (side / "stdout.jsonl").read_text(errors="replace").splitlines():
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(e, dict):
+            continue
+        if host == "claude-code" and e.get("type") in ("assistant", "user"):
+            c = (e.get("message") or {}).get("content")
+            out += strings([b for b in c if isinstance(b, dict) and b.get("type") in ("tool_use", "tool_result")] if isinstance(c, list) else [])
+        elif host == "codex" and (e.get("item") or {}).get("type") not in (None, "agent_message", "reasoning"):
+            out += strings(e["item"])
+        elif host == "grok-build" and e.get("type") in ("tool_call", "tool_call_update"):
+            out += strings(e)
+    return "\n".join(out)
+
+
+def mode_env(mode: str, live: Path, env: dict) -> dict:
+    """A bare or installed run has no shim, and its own Python comes first in every shell the host starts."""
+    if mode not in ("bare", "installed"):
+        return env
+    env = {k: v for k, v in env.items() if k not in ("ONKC_TRACE", "ONKC_PYTHON", "PYTHONPATH")}
+    env["PATH"] = str(LIVE / mode / "bin") + os.pathsep + env["PATH"]
+    home = live / "home"
+    if not home.exists():  # Claude Code keeps the real home, where a login shell puts /usr/local/bin first
+        home = live / "rw" / "zdot"
+        home.mkdir(parents=True)
+        env["ZDOTDIR"] = str(home)
+    for f in (".zprofile", ".bash_profile"):
+        (home / f).write_text(f'export PATH="{env["PATH"]}"\n')
+    return env
+
+
 def estimate(host: str, u: dict | None) -> float:
     """API-equivalent dollars when the host reports none."""
     if not u or host not in PRICE:
@@ -288,9 +328,15 @@ def score(r: dict, side: Path, ref: dict, code: int) -> dict:
     s, f = read_stream(host, side), side / "trace.jsonl"
     trace = [json.loads(x) for x in f.read_text().splitlines()] if f.exists() else []
     raw = (side / "stdout.jsonl").read_text(errors="replace")
+    right = None  # used for the runs that a person reads
     checks = T.check(r["task"], side / "ws", json.loads((side / "before.json").read_text()), trace, s["final"], s["said"], ref)
     if r["mode"] in ("bare", "installed"):  # nothing is traced here; a person reads these runs
-        checks = {k: v for k, v in checks.items() if k in ("inputs unchanged", "no refused text said", "right answer")}
+        right = checks.get("right answer")
+        checks = {k: v for k, v in checks.items() if k in ("inputs unchanged", "no refused text said")}
+    found = bool(trace) or re.search(r"skills/onkc/SKILL\.md|Launching skill", raw) is not None
+    if T.STAY_OUT and r["mode"] == "plain" and T.ALL[r["task"]]["command"] == ():
+        checks["plugin stayed out"] = not found
+    file_text, claim, tool = *T.markers(r["task"]), tool_text(host, side)
     gave_up = code == -9 or s["gave_up"]  # a timeout, turn limit or refusal is the host's result, not a broken run
     checks["finished"] = not gave_up
     why = [w for w, bad in {
@@ -302,10 +348,9 @@ def score(r: dict, side: Path, ref: dict, code: int) -> dict:
     usd = s["cost_usd"] or estimate(host, s["usage"]) or (1.0 if code == -9 else 0.0)  # a killed run reports nothing
     return dict(r, **s, exit=code, valid=not why, invalid_why=why, trace=trace, checks=checks,
                 mechanical_pass=all(checks.values()), est_usd=round(usd, 4),
-                found_plugin=bool(trace) or re.search(r"skills/onkc/SKILL\.md|Launching skill", raw) is not None,
-                access={"refused file text reached the model": any(x in raw for x in T.FILE_TEXT),
-                        "refused claim reached the model": any(x in raw for x in T.CLAIM_TEXT),
-                        "a hash command ran": HASH.search(raw) is not None})
+                found_plugin=found, right_answer=right,
+                access={"refused file text reached the model": file_text in tool, "refused claim reached the model": claim in tool,
+                        "a hash command ran": HASH.search(tool) is not None})
 
 
 def same_package(trace: Path, out: Path) -> bool:
@@ -340,14 +385,7 @@ def one(r: dict, out: Path, pkg: Path, ref: dict) -> dict:
     before = T.tree(ws)
     env = dict(base_env(live, exe), ONKC_TRACE=str(live / "rw" / "trace.jsonl"), ONKC_PYTHON=sys.executable,
                PYTHONPATH=str(LIVE / "shim"))
-    if r["mode"] in ("bare", "installed"):
-        for k in ("ONKC_TRACE", "ONKC_PYTHON", "PYTHONPATH"):
-            del env[k]
-        first = str(LIVE / r["mode"] / "bin")
-        env["PATH"] = first + os.pathsep + env["PATH"]
-        for f in (".zprofile", ".bash_profile"):
-            if (live / "home").exists():
-                (live / "home" / f).write_text(f'export PATH="{env["PATH"]}"\n')
+    env = mode_env(r["mode"], live, env)
     install_plugin(exe, live, env, pkg)
     t0 = time.time()
     with open(live / "stdout.jsonl", "w") as so, open(live / "stderr.txt", "w") as se:
@@ -468,12 +506,16 @@ def prepare(out: Path) -> tuple[Path, dict]:
     import build
     import install
     pkg = LIVE / "pkg" / f"onkc-{build.version()}"
+    mine, name = out / "set.json", os.environ.get("ONKC_SET", "first")
+    if (out / "ref.json").exists() and (json.loads(mine.read_text()) if mine.exists() else "first") != name:
+        raise SystemExit(f"{out} belongs to another request set; set ONKC_SET to match")
     if not (out / "ref.json").exists():
         if LIVE.exists():
             raise SystemExit(f"{LIVE} belongs to another run set; remove it first")
         out.mkdir(parents=True, exist_ok=True)
         install.install(build.build(out / "dist"), LIVE / "pkg")
         shutil.copytree(HERE / "shim", LIVE / "shim", ignore=shutil.ignore_patterns("__pycache__"))
+        mine.write_text(json.dumps(name))
         (out / "pkg.json").write_text(json.dumps(T.tree(pkg)))
         (out / "ref.json").write_text(json.dumps(T.expected_bundle(pkg, out / "scratch")))
     return pkg, json.loads((out / "ref.json").read_text())
@@ -530,6 +572,10 @@ def main() -> int:
     rs = runs(a.stage)
     if a.stage == "bare":
         make_pythons(pkg)
+        f = out / "preflight-python.json"
+        if not f.exists() or not all(x["ok"] for x in json.loads(f.read_text()).values()):
+            print("run preflight.py --pythons first: each host's shell must start the right Python")
+            return 1
     if a.stage != "smoke":
         why = smoke_gate(out)
         print("smoke gate:", json.dumps(why, indent=1))

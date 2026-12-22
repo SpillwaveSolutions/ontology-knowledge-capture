@@ -147,6 +147,6 @@ def test_a_full_disk_leaves_no_partial_file(work):
     code = ("import resource, sys; from pathlib import Path; import onkc\n"
             "resource.setrlimit(resource.RLIMIT_FSIZE, (1000, 1000))\n"
             "try: onkc.write_new(Path('full.md'), b'x' * 5000)\n"
-            "except OSError: sys.exit(7)")
+            "except OSError as e: sys.exit(7 if e.filename and e.filename.endswith('full.md') else 8)")
     r = subprocess.run([sys.executable, "-c", code], cwd=work, env={"PYTHONPATH": str(ROOT / "src")})
     assert r.returncode == 7 and not (work / "full.md").exists()

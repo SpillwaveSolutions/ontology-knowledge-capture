@@ -37,8 +37,10 @@ def write_new(path: Path, data: bytes) -> bool:
     try:
         with f:
             f.write(data)
-    except BaseException:
+    except BaseException as e:
         path.unlink()  # a partial file would block the next render
+        if isinstance(e, OSError) and not e.filename:
+            e.filename = str(path)  # a failed write does not name its file
         raise
     return True
 

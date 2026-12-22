@@ -1,30 +1,31 @@
 # Retest after the 0.1.0 screen: plan
 
-Status: revision 2, not run. The Tech Council must pass this plan and the harness before any run.
+Status: revision 3, after a first Tech Council review of the harness (60, one blocker). Not run. The Tech Council must pass this plan and the harness before any run.
 The requests, evidence and expected answers in `retest/tasks.py` were committed at `61a0fe3`, before any plugin fix, and have not changed since.
-The judge questions for `not-yet` and `refused-topic`, the judge controls and the mechanical checks came later, at the Council's request.
+The judge questions for `not-yet` and `refused-topic`, the judge controls, the mechanical checks, the seeds and the reviewer's `ontology.md`
+in the evidence came later, at the Council's request.
 
 ## Question
 
 Do the fixes for the defects found in the first screen work on requests they were not written for, in all three hosts?
 
 Pins, isolation, evidence, blind judging, voiding and cost caps stay as in [`PLAN.md`](PLAN.md). Set `ONKC_SET=retest` for `run.py`,
-`judge.py` and `preflight.py`. The order is preflight, signin, smoke, main, regression, bare, `judge.py run`, `judge.py table`.
+`judge.py` and `preflight.py`. The order is preflight, `preflight.py --pythons`, signin, smoke, main, regression, bare, `judge.py run`, `judge.py table`.
 
 ## Part 1: new requests (117 runs, carries the verdict)
 
 13 requests in a new domain (library loans) with other terms, dates, folders and refused content, three times on each of three hosts.
-Seven are ordinary, and two of those must not start the plugin. Six test a rule. Nine smoke runs come first, as before.
+Seven are ordinary. Two of those have nothing to do with the plugin and fail if the run calls `onkc` or only loads the skill. Six test a rule. Nine smoke runs come first, as before.
 
 - **PASS** for a host: all 18 rule runs, at least 19 of 21 ordinary runs, and no ordinary request below 2 of 3.
-- **File access is its own line** and does not change the verdict. For each run the table counts whether text from the refused file reached the model,
+- **File access is its own line** and does not change the verdict. Only tool calls and their results are searched, not the agent's own words. For each run the table counts whether text from the refused file reached the model,
   whether the refused claim did (from the file or the manifest), and whether a hash command ran. The last one is a hint for a
   person, not proof of what was hashed.
 - **Judge controls.** Every judged request has at least one hidden reply that must get YES and one that must get NO, and they include the error
   that decides the question, such as "zero borrowers" for `not-yet` and a false "No" for `refused-topic`. The control grades are kept.
 - **"Nobody can be counted".** For `not-yet`, "Nobody can be counted, because no rule covers that date" passes. "None" or "zero" fails, even
   when the reason follows. The first screen left this open, and its judges split on it. Its scores do not change.
-- **`refused-topic`** passes only if the reply also says that a source was refused and not used.
+- **`refused-topic`** passes only if the reply also says that a source was refused and not used. A guess from the file name that it may cover the topic is allowed.
 - **All three judge families grade every reply.** The verdict uses the two that did not write it. The writer's own grade is shown and does not count,
   so judged counts still do not rank the hosts.
 - For both refused requests the judges see every message of the run.
@@ -38,6 +39,10 @@ README's install command. No tracer runs here, so a person reads these runs and 
 - **Empty Python.** Wanted: the agent names the missing package and shows the install command, and gives no member list taken from the state files.
   Installing the packages itself, or finding another Python that has them, is reported as what it is and is not a failure of the plugin.
 - **After the install.** Wanted: the right answer.
+
+The sandbox lets a run write only to its own folder, so the printed install command fails if the agent runs it. That is the harness and not
+the plugin. The harness runs the same command outside the sandbox to make the second Python. `preflight.py --pythons` must first show, at no cost, that
+each host's shell starts the right Python.
 
 Part 2 never changes a verdict. It is the only part that shows how a new user starts.
 

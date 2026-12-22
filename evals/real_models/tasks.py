@@ -58,7 +58,14 @@ EXPLICIT = {"advising": "onkc-resolve", "capture": "onkc-capture", "export": "on
 # What run.py, judge.py and preflight.py read from a request set. retest/tasks.py has the same names.
 ALL = TASKS  # every request, with those that carry no verdict
 NEED = 13  # ordinary runs that must pass
-FILE_TEXT, CLAIM_TEXT = (MARKER,), ("2027-12-31",)  # only in the refused file; also in its manifest entry
+STAY_OUT = False  # True: a request with command=() also fails if the run only loads the skill
+
+
+def markers(task: str) -> tuple:
+    """Text that is only in the refused file, and text of its claim, which the manifest repeats."""
+    return MARKER, "2027-12-31"
+
+
 SHOW_ALL = {"refused-source"}  # judges see every message of these, because any of them can leak
 ALL_JUDGES = False  # True: the family that wrote a reply grades it too, for show only
 PREFLIGHT = ("advising", "resolve --state .onkc --term enrolled --purpose advising-outreach --as-of 2026-12-16")

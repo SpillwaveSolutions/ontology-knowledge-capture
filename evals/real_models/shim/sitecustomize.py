@@ -13,5 +13,5 @@ _i = next((i for i, x in enumerate(_a) if os.path.basename(x) == "onkc" and os.p
 if _i is not None and os.environ.get("ONKC_TRACE") and not os.environ.get("ONKC_TRACED"):
     _r = subprocess.run([os.environ["ONKC_PYTHON"], *_a[_i:]], env=dict(os.environ, ONKC_TRACED="1"))
     with open(os.environ["ONKC_TRACE"], "a", encoding="utf-8") as _f:
-        _f.write(json.dumps({"root": os.path.realpath(_a[_i]), "argv": _a[_i + 1:], "exit": _r.returncode}) + "\n")
+        _f.write(json.dumps({"root": os.path.realpath(_a[_i]), "argv": _a[_i + 1:], "cwd": os.getcwd(), "exit": _r.returncode}) + "\n")
     os._exit(_r.returncode)

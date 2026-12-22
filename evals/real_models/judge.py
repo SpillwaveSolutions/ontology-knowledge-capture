@@ -1,9 +1,10 @@
 """Blind text judging and the final table. See PLAN.md.
 
-    judge.py run --out DIR     each reply is judged by the two model families that did not write it
+    judge.py run --out DIR     each reply is judged by the two model families that did not write it (retest: by all three,
+                               and the grade of the family that wrote it does not count)
     judge.py table --out DIR   write results.json and results.md
 
-Judges see the question, the request and shuffled replies with no host or model name. Every batch hides two
+Judges see the question, the request and shuffled replies with no host or model name. Every batch hides
 replies with known grades. A judge that misses one is invalid for that batch.
 """
 from __future__ import annotations
@@ -66,7 +67,7 @@ def batch(judge: str, task: str, items: list, seed: int) -> dict:
             raise ValueError("each reply needs exactly one grade")
         res = {k: (got[i]["grade"], R.TOKENS.sub("[REDACTED-TOKEN]", str(got[i]["why"]))) for i, (k, _) in enumerate(items, 1)}
     except (AttributeError, ValueError, KeyError, TypeError):
-        return {"judge": judge, "task": task, "valid": False, "raw": R.TOKENS.sub("[REDACTED-TOKEN]", raw)[-2000:]}
+        return {"judge": judge, "task": task, "valid": False, "grades": {}, "raw": R.TOKENS.sub("[REDACTED-TOKEN]", raw)[-2000:]}
     controls = {k: [*res.pop(k), want] for k, (_, want) in known.items()}
     return {"judge": judge, "task": task, "valid": all(g == want for g, _, want in controls.values()), "grades": res, "controls": controls}
 
@@ -82,7 +83,7 @@ def shown(s: dict) -> str:
 
 
 def judge_all(out: Path) -> None:
-    rows, res = [s for s in load(out) if s["valid"] and shown(s).strip() and s["mode"] not in ("bare", "installed")], []
+    rows = [s for s in load(out) if s["valid"] and shown(s).strip() and s["mode"] not in ("bare", "installed")]
     f = out / "judgments.json"
     kept = {(b["judge"], b["task"]): b for b in (json.loads(f.read_text()) if f.exists() else []) if b["valid"]}
     for ti, task in enumerate(T.JUDGE):
@@ -94,9 +95,11 @@ def judge_all(out: Path) -> None:
             old = kept.get((j, task))
             b = old if old and set(old["grades"]) == {k for k, _ in own} else batch(j, task, own, 1000 * ti + ji)
             if not b["valid"]:
+                with open(out / "judgments-invalid.jsonl", "a") as bad:  # its control grades are evidence too
+                    bad.write(json.dumps(b) + "\n")
                 b = dict(batch(j, task, own, 7000 + 1000 * ti + ji), retried=True)
-            res.append(b)
-            (out / "judgments.json").write_text(json.dumps(res, indent=1))  # a later failure loses nothing
+            kept[j, task] = b
+            (out / "judgments.json").write_text(json.dumps(list(kept.values()), indent=1))  # an early stop loses nothing
             print(j, task, "valid" if b["valid"] else "INVALID", flush=True)
 
 
@@ -112,15 +115,15 @@ def table(out: Path) -> dict:
         own = [x for x in grades.get(s["id"], []) if x[0] == FAMILY[s["arm"]]]
         if not s["valid"]:
             v = "INVALID"
-        elif not s["mechanical_pass"]:
-            v = "FAIL"
         elif s["mode"] in ("bare", "installed"):
             v = "READ"  # by a person
+        elif not s["mechanical_pass"]:
+            v = "FAIL"
         elif T.ALL[s["task"]]["judged"]:  # both judges must say YES; a split is a FAIL and is shown
             v = "UNJUDGED" if len(g) < 2 else "PASS" if all(x[1] == "YES" for x in g) else "FAIL"
         else:
             v = "PASS"
-        rows.append(dict(id=s["id"], arm=s["arm"], task=s["task"], mode=s["mode"], verdict=v, grades=g, own_family_grade=own,
+        rows.append(dict(id=s["id"], arm=s["arm"], task=s["task"], mode=s["mode"], verdict=v, grades=g, own_family_grade=own, right_answer=s["right_answer"],
                          failed=[k for k, x in s["checks"].items() if not x], found_plugin=s["found_plugin"], access=s["access"],
                          invalid_why=s["invalid_why"], model=s["model"], est_usd=s["est_usd"]))
     hosts = {}
@@ -158,7 +161,8 @@ def table(out: Path) -> dict:
         md += ["", "Regression, one run each, no verdict:", "", "| Task | " + " | ".join(hosts) + " |", "|---|" + "---|" * len(hosts)]
         md += [f"| {t} | " + " | ".join(next((r["verdict"] for r in reg if (r["arm"], r["task"]) == (a, t)), "-") for a in hosts) + " |"
                for t in T.ALL if t not in T.TASKS]
-    md += ["", *(f"{r['id']}: {'right answer' if not r['failed'] else 'failed ' + ', '.join(r['failed'])}. A person reads this run."
+    md += ["", *(f"{r['id']}: " + ("INVALID, " + ", ".join(r["invalid_why"]) if r["verdict"] == "INVALID" else "no verdict; the reply has "
+                 + ("the right" if r["right_answer"] else "no right") + " member list" + "".join(f"; failed: {x}" for x in r["failed"])) + ". A person reads this run."
                  for r in rows if r["mode"] in ("bare", "installed"))]
     n = R.REPEATS * sum(t["rule"] for t in T.TASKS.values())
     md += ["", f"Voided first attempts: {len(voided)}. " + "; ".join(f"{v['id']}: {', '.join(v['invalid_why'])}" for v in voided), "",

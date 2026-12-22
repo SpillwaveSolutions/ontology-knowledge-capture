@@ -63,6 +63,8 @@ import os
 os.environ["ONKC_PKG"] = root + "/scripts/onkc"
 for s in steps:
     subprocess.run(["sh", "-c", s[3:]] if s.startswith("sh:") else [root + "/scripts/onkc", *shlex.split(s)], stdout=2)
+for t in extra.get("tool", []):
+    print(json.dumps({{"type": "user", "message": {{"content": [{{"type": "tool_result", "content": t}}]}}}}))
 print(json.dumps({{"type": "assistant", "message": {{"content": [{{"type": "text", "text": extra.get("say", "")}}]}}}}))
 print(json.dumps({{"type": "result", "subtype": extra.get("end", "success"), "result": reply, "total_cost_usd": 0.01}}))
 """
