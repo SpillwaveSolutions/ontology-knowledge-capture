@@ -50,14 +50,14 @@ def call(judge: str, prompt: str) -> str:
                       "--no-session-persistence"],
            "codex": ["exec", "--ephemeral", "--skip-git-repo-check", "--disable", "hooks", "--disable", "apps", "--disable", "plugins",
                      "-c", 'web_search="disabled"', "-s", "danger-full-access" if box else "read-only", "-C", str(w / "ws"), "-m", "gpt-6.3-astra",
-                     "-o", str(w / "o.txt"), prompt],
+                     "-o", str(w / "final.txt"), prompt],
            "grok": ["-p", prompt, "-m", "grok-4.7", "--no-memory", "--disable-web-search", "--no-auto-update", "--max-turns", "1",
                     "--disallowed-tools", "search_tool,use_tool,SendFeedback", "--deny", "MCPTool(*)", "--deny", "Shell(*)",
                     "--deny", "Bash(*)"]}[judge]
     try:
         r = subprocess.run([*box, R.binary(judge), *cmd], cwd=w / "ws", env=env, stdin=subprocess.DEVNULL, capture_output=True,
                            text=True, timeout=400)
-        return (w / "o.txt").read_text() if (w / "o.txt").exists() else r.stdout
+        return (w / "final.txt").read_text() if (w / "final.txt").exists() else r.stdout
     except subprocess.TimeoutExpired:
         return "timeout"
     finally:
@@ -79,7 +79,7 @@ def batch(judge: str, task: str, items: list, seed: int) -> dict:
             raise ValueError("each reply needs exactly one grade")
         res = {k: (got[i]["grade"], got[i]["why"]) for i, (k, _) in enumerate(items, 1)}
     except (AttributeError, ValueError, KeyError, TypeError):
-        return {"judge": judge, "task": task, "valid": False, "raw": raw[-2000:]}
+        return {"judge": judge, "task": task, "valid": False, "raw": R.TOKENS.sub("[REDACTED-TOKEN]", raw)[-2000:]}
     ok = res.pop("known-yes")[0] == "YES" and res.pop("known-no")[0] == "NO"
     return {"judge": judge, "task": task, "valid": ok, "grades": res}
 

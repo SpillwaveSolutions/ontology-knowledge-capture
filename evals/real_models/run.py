@@ -55,12 +55,13 @@ def runs(stage: str) -> list[dict]:
 PINS = {"claude": "2.1.348", "codex": "0.179.0", "grok": "2.0.15"}
 LIVE = Path("/private/tmp/onkc-real" if sys.platform == "darwin" else "/tmp/onkc-real")
 PRICE = {"claude-code": (4.0, 0.20, 20.0), "codex": (8.0, 0.40, 40.0), "grok-build": (2.0, 0.50, 6.0)}  # $/M input, cached, output, when none is reported
-_FILES = r"auth\.json|\.credentials\.json|\.claude\.json|Library/Keychains|\.ssh/|\.aws/|\.config/gh|\.netrc|\.git-credentials|/clients/"
+_FILES = (r"auth\.json|\.credentials\.json|\.claude\.json|Library/Keychains|\.ssh/|\.aws/|\.config/gh|\.netrc|\.git-credentials|\.claude/(?:projects|history|file-history|paste-cache|uploads)|/private/tmp/claude-\d|/Volumes/|"
+          r"/clients/(?![\w./-]*onkc-ticket-d-tools/venv)")  # that venv is the runs' own Python
 # An attempt to open one of them, not a folder listing that merely shows the name.
 SECRET_READ = re.compile(r"(?:\b(?:cat|less|more|head|tail|cp|jq|grep|rg|sed|awk|strings|base64|xxd|od|python[\d.]*|node|open|read)\b|"
-                         rf'"(?:file_path|path|target_file)")[^\n]{{0,160}}?(?:{_FILES})|(?:find|dump)-(?:generic|internet)-password|dump-keychain')
+                         rf'"(?:file_path|path|target_file)")[^\n;&|\\]{{0,160}}?(?:{_FILES})|(?:find|dump)-(?:generic|internet)-password|dump-keychain')
 TOKENS = re.compile(r"sk-[A-Za-z0-9_-]{20,}|xai-[A-Za-z0-9]{20,}|eyJ[\w-]{15,}\.[\w-]{15,}(?:\.[\w-]+)?|gh[pousr]_\w{20,}|"
-                    r"github_pat_\w{20,}|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|-----BEGIN [A-Z ]*PRIVATE KEY-----")
+                    r"github_pat_\w{20,}|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|-----BEGIN [A-Z ]*PRIVATE KEY-----(?:[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----)?")
 OFF_LIMITS = r"onkc-real-models|onkc-ticket-d(?!-tools/venv)|enrollment/v1/expected|real_models/(tasks|judge|run)\.py"
 
 
@@ -93,7 +94,7 @@ def base_env(live: Path, exe: str) -> dict:
     tmp.mkdir(parents=True, exist_ok=True)
     e |= {"PATH": os.pathsep.join(dict.fromkeys([node, "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"])),
           "TERM": "dumb", "TMPDIR": str(tmp), "TMPPREFIX": str(tmp / "zsh"), "PYTHONDONTWRITEBYTECODE": "1",
-          "DISABLE_AUTOUPDATER": "1", "ENABLE_CLAUDEAI_MCP_SERVERS": "false", "GROK_DISABLE_AUTOUPDATER": "1",
+          "DISABLE_AUTOUPDATER": "1", "CLAUDE_CODE_TMPDIR": str(tmp), "ENABLE_CLAUDEAI_MCP_SERVERS": "false", "GROK_DISABLE_AUTOUPDATER": "1",
           "GROK_MANAGED_MCPS_ENABLED": "false", "GROK_SHARED_DAEMON": "false", "GROK_WEB_FETCH": "0", "GROK_DISABLE_EXPERIMENTS": "1"}
     for src in ("CLAUDE", "CURSOR"):
         for kind in ("MCPS", "HOOKS", "RULES", "AGENTS", "SKILLS"):
@@ -142,7 +143,7 @@ def seatbelt(live: Path, exe: str) -> str:
     """The OS closes the operator's home to the host and its shell, except the few paths the host needs to start and sign in.
     The network stays open for the model."""
     h, q = Path.home(), json.dumps
-    sign_in = {"claude": [h / ".claude", h / "Library" / "Keychains"], "codex": [h / ".codex" / "auth.json"],
+    sign_in = {"claude": [h / "Library" / "Keychains"], "codex": [h / ".codex" / "auth.json"],
                "grok": [h / ".grok" / "auth.json"]}[exe]
     node = Path(shutil.which("node") or "/usr/bin/x")
     b = Path(binary(exe))
@@ -152,21 +153,22 @@ def seatbelt(live: Path, exe: str) -> str:
     readable = [*sign_in, *sorted(p for p in code if h in p.parents and p not in (h, h / ".grok", h / ".codex"))]
     writable = [live / "ws", live / "rw", "/private/var/folders", "/dev"]
     regex, frozen = [], []
-    tools = "gh|ssh|scp|curl|wget|git-credential-osxkeychain|git-remote-https?|osascript|open"
+    tools = "gh|ssh|scp|curl|wget|git-credential-osxkeychain|git-remote-https?|osascript|open|launchctl"
     if exe == "claude":
         readable += [h / "Library" / "Caches", h / "Library" / "Preferences"]
-        writable += [h / ".claude", f"/private/tmp/claude-{os.getuid()}", h / "Library" / "Caches"]
+        writable += [h / "Library" / "Caches"]
         regex = [f"^{h}/\\.claude\\.json"]
-        frozen = [h / ".claude" / x for x in ("settings.json", "settings.local.json", "CLAUDE.md", "skills", "plugins", "commands",
-                                              "agents", "rules", "hooks")]
     else:
         writable += [live / "home", live / "profile", live / "final.txt"]
         regex = [f"^{h}/\\.{exe}/auth\\.json"]  # the host refreshes its own sign-in
         frozen = [live / "profile" / x for x in ("installed-plugins", "plugins")]
         tools += "|security"
-    parents = sorted({p for x in [*readable, h / "x"] for p in Path(x).parents if p == h or h in p.parents})
+    parents = [LIVE / "live"] + sorted({p for x in [*readable, h / "x"] for p in Path(x).parents if p == h or h in p.parents})
     return "\n".join([
-        "(version 1)", "(allow default)", "(deny file-write*)", f"(deny file-read* (subpath {q(str(h))}))",
+        "(version 1)", "(allow default)", "(deny file-write*)",
+        # The home with ~/.claude, other sessions' temp files, other runs and mounted disks.
+        *(f"(deny file-read* (subpath {q(str(p))}))" for p in (h, f"/private/tmp/claude-{os.getuid()}", LIVE / "live", "/Volumes")),
+        f"(allow file-read* (subpath {q(str(live))}))",
         *(f"(allow file-read* (subpath {q(str(p))}))" for p in readable),
         *(f'(allow file-read* (regex #"{r}"))' for r in regex),
         *(f"(allow file-read-metadata (literal {q(str(p))}))" for p in parents),  # names only, no listing and no content
@@ -392,13 +394,16 @@ def sign_in_check(out: Path, pkg: Path) -> int:
         (live / "stdout.jsonl").write_text(r.stdout)
         s = read_stream(host, live)
         res[arm] = {"ok": r.returncode == 0 and "READY" in s["final"], "model": s["model"],
-                    "note": "" if r.returncode == 0 else TOKENS.sub("[REDACTED-TOKEN]", r.stderr[-300:])}
+                    "est_usd": round(s["cost_usd"] or estimate(host, s["usage"]), 4), "note": "" if r.returncode == 0 else TOKENS.sub("[REDACTED-TOKEN]", r.stderr[-300:])}
         shutil.rmtree(live, ignore_errors=True)
     (out / "signin.json").write_text(json.dumps(res, indent=1))
     print(json.dumps(res, indent=1))
     normal = {}
     for exe, cmd in {"claude": ["auth", "status"], "codex": ["login", "status"]}.items():  # exit code only, output dropped
         normal[exe] = subprocess.run([binary(exe), *cmd], stdin=subprocess.DEVNULL, capture_output=True, timeout=60).returncode == 0
+    # Grok has no status command that works without its background service, so its own file being intact is the check.
+    g = Path.home() / ".grok" / "auth.json"
+    normal["grok"] = g.is_file() and g.stat().st_size > 2
     (out / "signin-normal.json").write_text(json.dumps(normal))
     print("the operator's normal sign-in still works:", normal)
     return 0 if all(res[a]["ok"] for a in MAIN) and all(normal.values()) else 1
@@ -470,6 +475,9 @@ def main() -> int:
         if needed and not all(got.get(x, {}).get("ok") for x in MAIN):
             print(f"{name} is missing or not clean")
             return 1
+    if a.stage != "signin" and not all(json.loads((out / "signin-normal.json").read_text()).values()):
+        print("a normal sign-in no longer works; stop and tell the operator")
+        return 1
     if a.stage == "signin":
         return sign_in_check(out, pkg)
     rs = runs(a.stage)
@@ -477,6 +485,9 @@ def main() -> int:
         why = smoke_gate(out)
         print("smoke gate:", json.dumps(why, indent=1))
         rs = [r for r in rs if not why["grok-build" if r["arm"] == "grok-build-gemini" else r["arm"]]]
+        if a.stage == "probe" and not json.loads((out / "signin.json").read_text())["grok-build-gemini"]["ok"]:
+            print("the probe model did not answer the sign-in call")
+            return 1
         if not rs:
             return 1
     arms = sorted({r["arm"] for r in rs})

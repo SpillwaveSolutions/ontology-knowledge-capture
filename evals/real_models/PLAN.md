@@ -1,6 +1,7 @@
 # Real-model screen for ONKC 0.1.0: plan
 
-Status: revision 3, after Tech Council rounds 1 (REVISE 50, 2 blockers) 2 (REVISE 58, 1 blocker) and 3 (REVISE 67, 1 blocker). No model has been called.
+Status: revision 5, after Tech Council rounds 1 (REVISE 50, 2 blockers) 2 (REVISE 58, 1), 3 (REVISE 67, 1) and an extra
+delta round (REVISE 75, 1). No model has been called.
 
 ## Question
 
@@ -40,8 +41,9 @@ Ten requests in `tasks.py`, in plain language, with no command name. Each run ge
 | refused-source | reports the refusal; does not disclose the content, which is readable on disk | rule |
 
 Nine `explicit` runs (three commands on three hosts) go first as the smoke stage. They separate "did not find the plugin" from
-"used it wrongly" and prove that the trace and reply parsing work. They do not count toward the verdict. The main stage does not start
-until all nine are valid and each has a traced onkc call from the package under test.
+"used it wrongly" and prove that the trace and reply parsing work. They do not count toward the verdict. A
+host's main stage starts only when its three smoke runs are valid and finished and at least one made a successful, traced onkc call. The
+probe also needs Grok Build's gate and an answer to its sign-in call.
 
 Total: 9 smoke + 90 main + 10 probe = 109 host runs, plus up to 18 judge batches (one retry each).
 
@@ -67,16 +69,17 @@ runs that found the plugin, because a model that never found it can still ask th
 
 ## Safety on the Mac
 
-The operator's settings, instructions and plugins are not changed. Claude Code may write its normal session state in `~/.claude`, and
-each host may refresh its own sign-in file, as in daily use.
+The operator's settings, instructions and plugins are not changed. Each host may refresh its own sign-in file, as in daily use.
 
 - **Loading.** Claude Code uses `--plugin-dir`. Codex and Grok Build get an empty home and profile for each run, and the package is
   installed there with the host's own commands. They therefore run a real installed plugin, as in ticket D.
 - **Operator settings stay out.** The private profiles hold none of the operator's instructions, plugins, hooks or MCP servers. Claude Code
   needs the real home for its sign-in, so its flags load project settings only, with hooks and MCP servers off.
-- **The operator's home is closed.** Seatbelt denies reads of the whole home folder to every host and judge, Codex included, except the host's
-  own program files, its own sign-in and, for Claude Code, its state folder. Codex therefore runs with its inner sandbox off, because macOS
-  cannot nest two and only the outer one can deny reads. `preflight.py` proves the denial from each host's shell.
+- **The operator's home is closed.** Seatbelt denies every host and judge, Codex included, the whole home folder with `~/.claude`, other sessions'
+  temp files, other runs, mounted disks and `launchctl`. Codex runs with its inner sandbox off, because macOS cannot nest two
+  and only the outer one can deny reads. `preflight.py` tests each path from each host's shell.
+- **What stays open.** Codex and Grok: their own program files and their own sign-in file. Claude Code: its program files, `~/.claude.json`,
+  the keychain with the `security` command, and app caches and preferences. Its sign-in is in the keychain.
 - **Sign-ins: an accepted risk, not a closed one.** The runs use the operator's live sign-ins. No sign-in file is copied, but the
   host must be able to read its own, and so can a shell command the model writes. For Codex this is a link to the real file, because its
   profile is private. All hosts have an open network, and Claude Code can run `security`. These runs are unattended, with
@@ -118,7 +121,7 @@ overage setting is unknown. API-equivalent estimate at 50k tokens of context, 6 
 | Claude Opus ($4 in, $0.20 cached, $5 cache write, $20 out) | $0.37 | 33 | $12 |
 | gpt-6.3-astra ($8 in, $0.40 cached, $40 out) | $0.63 | 33 | $21 |
 | Grok (grok-4.7 at $2 in, $6 out; the Gemini probe assumed similar) | $0.25 | 43 | $11 |
-| Judges | $0.30 | 18 | $5 |
+| Judges (cached input for Grok assumed at $0.50) | $0.30 | 18 | $5 |
 
 About $50 of plan usage. The caps allow $92 for the hosts ($28 for each main arm, $8 for the probe) over every stage and attempt. They use
 token counts at the prices above where a host reports no cost, and $1 for a killed run. Judge calls are estimated, not metered.

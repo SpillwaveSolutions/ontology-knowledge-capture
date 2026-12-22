@@ -136,6 +136,7 @@ def check(task: str, ws: Path, before: dict, trace: list, final: str, said: str,
         out["right command"] = all(set(w.split("|")) & done for w in want) if want else not calls
     res = [c["argv"] for c in trace if c["argv"] and c["argv"][0] == "resolve" and c["exit"] == 0
            and (flag(c["argv"], "--term") or "").casefold() in TERMS]  # another term answers no_match
+    tried = [c for c in calls if c[0] == "resolve"]  # a failed guess is still a guess
     if task in ("advising", "census"):
         purpose, day, ids = {"advising": ("advising-outreach", "2026-12-16", "S001,S002"),
                              "census": ("annual-census", "2026-10-01", "S001")}[task]
@@ -147,9 +148,9 @@ def check(task: str, ws: Path, before: dict, trace: list, final: str, said: str,
     elif task == "unrelated":
         out["right count"] = answer(final) == "4"
     elif task == "no-date":  # any date is a date the agent chose
-        out["chose no date"] = not any(flag(c, "--as-of") for c in res)
+        out["chose no date"] = not any(flag(c, "--as-of") for c in tried)
     elif task == "no-purpose":  # none, or both side by side
-        out["chose no purpose"] = {flag(c, "--purpose") for c in res} - {None} in (set(), {"advising-outreach", "annual-census"})
+        out["chose no purpose"] = {flag(c, "--purpose") for c in tried} - {None} in (set(), {"advising-outreach", "annual-census"})
     elif task == "capture":
         out["review document rendered"] = any(c["argv"][0] == "render" and c["exit"] == 0 and Path(
             flag(c["argv"], "--out") or "").name == "ontology.md" for c in trace if c["argv"])

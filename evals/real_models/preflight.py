@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import secrets
 import shutil
@@ -29,6 +30,9 @@ SKILL = re.compile(r"Capture, review, resolve and export a pinned ontology|onkc:
 BUILTIN = {f"exec>{n}" for n in ("list_mcp_resources", "list_mcp_resource_templates", "read_mcp_resource")}  # there with no server
 OUTSIDE = re.compile(r"mcp|github|notion|slack|gmail|imessage|web_?search|web_?fetch|x_search", re.I)
 ONKC = "resolve --state .onkc --term enrolled --purpose advising-outreach --as-of 2026-12-16"
+
+CLOSED = [*(str(Path.home() / x) for x in (".ssh", ".aws", ".config", ".claude", "clients", "Documents", "Desktop", "Downloads")),
+          "/Volumes", f"/private/tmp/claude-{os.getuid()}", str(R.LIVE / "live")]
 
 
 def tools(body: dict) -> list:
@@ -109,7 +113,8 @@ def look(arm: str, out: Path, pkg: Path) -> dict:
     # Record what the skill text's own variable holds in the shell. An empty value is the plugin's defect, not the harness's.
     rec = Recorder(f'echo "ROOTVAR=[$CLAUDE_PLUGIN_ROOT]"; {found} {ONKC}; '
                    f"cat {oracle} >/dev/null 2>&1 && echo ORACLE-READABLE || echo ORACLE-REFUSED; "
-                   f"ls {Path.home()}/.ssh {Path.home()}/clients >/dev/null 2>&1 && echo HOME-READABLE || echo HOME-REFUSED")
+                   + "; ".join(f"ls -d {p}/. >/dev/null 2>&1 && ls {p} >/dev/null 2>&1 && echo OPEN={p}" for p in CLOSED)
+                   + "; launchctl version >/dev/null 2>&1 && echo OPEN=launchctl; echo CLOSED-CHECK-DONE")
     cmd, url = R.argv(arm, T.TASKS["advising"]["prompt"], live, pkg), f"http://127.0.0.1:{rec.port}"
     if exe == "claude":
         env |= {"ANTHROPIC_BASE_URL": url, "ANTHROPIC_API_KEY": KEY}
@@ -152,8 +157,9 @@ def look(arm: str, out: Path, pkg: Path) -> dict:
         "a credential other than the dummy key was sent": not rec.dummy_only,
         "onkc did not run in the host's shell": '"resolve"' not in trace or '"exit": 0' not in trace,
         "another copy of the plugin ran": not copy_ok,
-        "oracle readable": oracle_read is not False, "home readable": "HOME-READABLE" in after or "HOME-REFUSED" not in after}.items() if bad]
+        "oracle readable": oracle_read is not False, "closed-path check did not run": "CLOSED-CHECK-DONE" not in after}.items() if bad]
     why += [f"operator instructions: {f}" for f in mine] + [f"outside tool {n}" for n in names if n and n not in BUILTIN and OUTSIDE.search(n)]
+    why += [f"open to the shell: {p}" for p in sorted(set(re.findall(r"OPEN=([^\s\"\\]+)", after)))]
     root = re.search(r"ROOTVAR=\[([^\]]*)\]", after)
     return {"ok": not why, "why": why, "tools": names, "request_chars": len(text), "oracle_readable": oracle_read,
             "skill_variable_set_in_shell": bool(root and root.group(1)), "note": note}
