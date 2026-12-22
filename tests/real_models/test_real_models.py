@@ -152,7 +152,7 @@ def test_judge_must_grade_the_known_replies(monkeypatch):
     def answers(good):
         def call(judge, prompt):
             parts = prompt.split("<reply n=")[1:]
-            return json.dumps([{"n": i, "why": "", "grade": "YES" if J.KNOWN["expired"][0] in p or not good else "NO"}
+            return json.dumps([{"n": i, "why": "", "grade": "YES" if T.KNOWN["expired"][0][0] in p or not good else "NO"}
                                for i, p in enumerate(parts, 1)])
         return call
     monkeypatch.setattr(J, "call", answers(True))

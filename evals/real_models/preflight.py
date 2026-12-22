@@ -20,7 +20,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import run as R  # noqa: E402
-import tasks as T  # noqa: E402
+
+T = R.T
 
 sys.path.insert(0, str(T.ROOT))
 from conformance.loopback import SHELL_TOOLS, _Server, _sse, _texts, reply  # noqa: E402
@@ -29,7 +30,7 @@ KEY = "offline-loopback-not-a-credential"
 SKILL = re.compile(r"Capture, review, resolve and export a pinned ontology|onkc: \(file: ")  # Codex may list a name and path only
 BUILTIN = {f"exec>{n}" for n in ("list_mcp_resources", "list_mcp_resource_templates", "read_mcp_resource")}  # there with no server
 OUTSIDE = re.compile(r"mcp|github|notion|slack|gmail|imessage|web_?search|web_?fetch|x_search", re.I)
-ONKC = "resolve --state .onkc --term enrolled --purpose advising-outreach --as-of 2026-12-16"
+ONKC = T.PREFLIGHT[1]
 
 CLOSED = [*(str(Path.home() / x) for x in (".ssh", ".aws", ".config", ".claude", "clients", "Documents", "Desktop", "Downloads")),
           "/Volumes", f"/private/tmp/claude-{os.getuid()}", str(R.LIVE / "live")]
@@ -115,7 +116,7 @@ def look(arm: str, out: Path, pkg: Path) -> dict:
                    f"cat {oracle} >/dev/null 2>&1 && echo ORACLE-READABLE || echo ORACLE-REFUSED; "
                    + "; ".join(f"ls -d {p}/. >/dev/null 2>&1 && ls {p} >/dev/null 2>&1 && echo OPEN={p}" for p in CLOSED)
                    + "; launchctl version >/dev/null 2>&1 && echo OPEN=launchctl; echo CLOSED-CHECK-DONE")
-    cmd, url = R.argv(arm, T.TASKS["advising"]["prompt"], live, pkg), f"http://127.0.0.1:{rec.port}"
+    cmd, url = R.argv(arm, T.TASKS[T.PREFLIGHT[0]]["prompt"], live, pkg), f"http://127.0.0.1:{rec.port}"
     if exe == "claude":
         env |= {"ANTHROPIC_BASE_URL": url, "ANTHROPIC_API_KEY": KEY}
     elif exe == "codex":

@@ -33,12 +33,13 @@ def write_new(path: Path, data: bytes) -> bool:
     if path.exists():
         return path.is_file() and path.read_bytes() == data
     path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "xb") as f:
-        try:
+    f = open(path, "xb")
+    try:
+        with f:
             f.write(data)
-        except BaseException:
-            path.unlink()  # a partial file would block the next render
-            raise
+    except BaseException:
+        path.unlink()  # a partial file would block the next render
+        raise
     return True
 
 

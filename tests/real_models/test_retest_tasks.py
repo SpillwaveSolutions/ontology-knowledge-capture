@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "evals" / "real_models"))
 spec = importlib.util.spec_from_file_location("retest_tasks", ROOT / "evals/real_models/retest/tasks.py")
 R = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(R)
