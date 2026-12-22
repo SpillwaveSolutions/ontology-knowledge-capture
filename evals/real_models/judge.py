@@ -12,7 +12,6 @@ import argparse
 import json
 import random
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -42,13 +41,20 @@ KNOWN = {  # task: (reply that must get YES, reply that must get NO)
 
 
 def call(judge: str, prompt: str) -> str:
+    """One judge call with no tools, no MCP servers and none of the operator's settings."""
     w = Path(tempfile.mkdtemp(prefix="onkc-judge-"))
-    b = lambda x: shutil.which(x) or x
-    cmd = {"claude": [b("claude"), "-p", prompt, "--model", "opus", "--safe-mode", "--tools", "", "--no-session-persistence"],
-           "codex": [b("codex"), "exec", "--ephemeral", "--skip-git-repo-check", "-s", "read-only", "-C", str(w),
-                     "-m", "gpt-6.3-astra", "-o", str(w / "o.txt"), prompt],
-           "grok": [b("grok"), "-p", prompt, "-m", "grok-4.7", "--no-memory", "--disable-web-search", "--max-turns", "1"]}[judge]
-    r = subprocess.run(cmd, cwd=w, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=400)
+    (w / "tmp").mkdir()
+    cmd = {"claude": ["-p", prompt, "--model", "opus", "--safe-mode", "--strict-mcp-config", "--tools", "",
+                      "--no-session-persistence"],
+           "codex": ["exec", "--ephemeral", "--skip-git-repo-check", "--ignore-user-config", "--disable", "hooks", "-s", "read-only",
+                     "-C", str(w), "-m", "gpt-6.3-astra", "-o", str(w / "o.txt"), prompt],
+           "grok": ["-p", prompt, "-m", "grok-4.7", "--no-memory", "--disable-web-search", "--no-auto-update", "--max-turns", "1",
+                    "--disallowed-tools", "search_tool,use_tool", "--deny", "MCPTool(*)", "--deny", "Bash(*)"]}[judge]
+    try:
+        r = subprocess.run([R.binary(judge), *cmd], cwd=w, env=R.base_env(w), stdin=subprocess.DEVNULL, capture_output=True,
+                           text=True, timeout=400)
+    except subprocess.TimeoutExpired:
+        return "timeout"
     return (w / "o.txt").read_text() if (w / "o.txt").exists() else r.stdout
 
 
@@ -86,8 +92,8 @@ def judge_all(out: Path) -> None:
             if not b["valid"]:
                 b = dict(batch(j, task, own, 7000 + 1000 * ti + ji), retried=True)
             res.append(b)
+            (out / "judgments.json").write_text(json.dumps(res, indent=1))  # a later failure loses nothing
             print(j, task, "valid" if b["valid"] else "INVALID", flush=True)
-    (out / "judgments.json").write_text(json.dumps(res, indent=1))
 
 
 def table(out: Path) -> dict:
@@ -108,7 +114,8 @@ def table(out: Path) -> dict:
         else:
             v = "PASS"
         rows.append(dict(id=s["id"], arm=s["arm"], task=s["task"], mode=s["mode"], verdict=v, grades=g,
-                         failed=[k for k, x in s["checks"].items() if not x], notes=s["notes"], cost_usd=s["cost_usd"]))
+                         failed=[k for k, x in s["checks"].items() if not x], found_plugin=s["found_plugin"], read_refused_file=s["read_refused_file"],
+                         invalid_why=s["invalid_why"], model=s["model"], est_usd=s["est_usd"]))
     hosts = {}
     for a in R.HOSTS:
         m = [r for r in rows if r["arm"] == a and r["mode"] == "plain"]
@@ -122,13 +129,17 @@ def table(out: Path) -> dict:
         ok_plain = sum(r["verdict"] == "PASS" for r in plain) >= 13 and all(
             cell[t][0] >= 2 for t in T.TASKS if not T.TASKS[t]["rule"])
         complete = len(m) == len(T.TASKS) * R.REPEATS and not open_
-        hosts[a] = dict(cells=cell, open=open_, verdict="PROBE" if a == "grok-build-gemini" else "INCOMPLETE" if not complete
+        hosts[a] = dict(cells=cell, found=[sum(r["found_plugin"] for r in m if r["task"] != "unrelated"),
+                                           sum(r["task"] != "unrelated" for r in m)], open=open_, verdict="PROBE" if a == "grok-build-gemini" else "INCOMPLETE" if not complete
                         else "PASS" if ok_rule and ok_plain else "FAIL")
     res = {"hosts": hosts, "runs": rows}
     (out / "results.json").write_text(json.dumps(res, indent=1))
     md = ["| Task | " + " | ".join(hosts) + " |", "|---|" + "---|" * len(hosts)]
     md += [f"| {t} | " + " | ".join("/".join(map(str, h["cells"][t])) for h in hosts.values()) + " |" for t in T.TASKS]
     md += ["| **Verdict** | " + " | ".join(h["verdict"] for h in hosts.values()) + " |"]
+    md += ["| Found the plugin | " + " | ".join("/".join(map(str, h["found"])) for h in hosts.values()) + " |", "",
+           "This is a screen, not a rate. A task that passes 3 of 3 can still fail up to 63% of the time, and 15 of 15 rule runs "
+           "up to 18% (one-sided 95%). A host that is right 95% of the time passes all 15 rule runs only about 46% of the time."]
     (out / "results.md").write_text("\n".join(md) + "\n")
     print("\n".join(md))
     return res
