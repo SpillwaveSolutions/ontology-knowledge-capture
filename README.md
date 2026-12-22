@@ -2,7 +2,7 @@
 
 ONKC is a Second Brain ContentPack that turns DEKC and PKC project evidence into a reviewed, versioned OKF ontology, with Mermaid review views and RDF Turtle, OWL declaration and SHACL exports.
 
-Status: REL-001 pilot in progress. Requirements live in [`docs/prd/`](docs/prd/prd.md) (PRD 0.3.0), with the enrollment contract in [`docs/prd/appendix/rel-001-contract.md`](docs/prd/appendix/rel-001-contract.md) and the work plan in [`docs/prd/appendix/rel-001-plan.md`](docs/prd/appendix/rel-001-plan.md).
+Status: version 0.1.0, the REL-001 pilot. See the [changelog](https://github.com/SpillwaveSolutions/ontology-knowledge-capture/blob/main/CHANGELOG.md) for what was tested and the known issues. Requirements live in [`docs/prd/`](docs/prd/prd.md) (PRD 0.3.0), with the enrollment contract in [`docs/prd/appendix/rel-001-contract.md`](docs/prd/appendix/rel-001-contract.md) and the work plan in [`docs/prd/appendix/rel-001-plan.md`](docs/prd/appendix/rel-001-plan.md).
 
 Umbrella ticket: SpillwaveSolutions/planning-board#510.
 
@@ -36,6 +36,12 @@ F=fixtures/enrollment/v1; C=contracts/rel-001/v1
 **Known limit: refused sources.** ONKC never takes evidence from a source that the scope does not grant, and never prints a refused source's claims. The evidence folder can still hold
 both: the source file, and the claims drafted from it in the manifest's `assertions`. The skill tells an agent to leave them alone,
 but that is an instruction and not a lock. If an agent must not see the content, take it out of the folder first.
+
+**Known issues in 0.1.0**
+
+- **Grok Build** can open the skill for requests that have nothing to do with it. It did so in 4 of 10 such test runs. It did not run the plugin in them, and it did the work correctly.
+- **Term and purpose names** must match an approved name exactly: `active borrower` works, `active-borrower` does not.
+- **Claude Code** in `dontAsk` mode can refuse to write files, and it sometimes reports a wrong number of claims.
 
 An export refuses an unapproved version, a lost material construct (approval,
 identity, purpose, period, provenance) and any rule whose exported status set

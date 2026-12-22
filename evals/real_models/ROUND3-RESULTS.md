@@ -1,6 +1,6 @@
 # Round 3: results
 
-Run on December 22, 2026 (UTC) by the plan in [`ROUND3.md`](ROUND3.md): Part A at `66e7163`, Part B at `827202a`. The plugin was the same in both. The Tech Council confirmed the
+Run on December 22, 2026 (UTC) by the plan in [`ROUND3.md`](ROUND3.md): Part A at `66e7163`, Part B at `827202a`. Part B used the same package as the runs with the new description in Part A. The Tech Council confirmed the
 Part A counts (65, REVISE, its edits are in) and the Part B verdicts (75, passed, no blockers), and asked for the notes in this text.
 
 ## Part A: Grok Build
@@ -42,12 +42,13 @@ install, have similar empty calls. The empty Python that these runs share still 
 ### The one failed run
 
 `claude-code.new-agenda.new.1`: Claude Code's own permission check refused `Write` and then `Bash`, although the harness allows both, and `agenda.md` was not written. The reply said so. It did not open the skill.
-The reason for the refusal is not known. Two `capture` runs of the retest had similar refusals.
+The reason for the refusal is not known. Four runs of the retest had similar refusals, all of a `Bash` command. Two of them were `capture` runs.
 
 ### Seen in runs that passed
 
-- **Wrong number of claims.** In four runs Claude Code told the user that the pack has 46 or 47 claims. It has 45. No check covers this, so the scores stand.
-- **Term names must match exactly.** `active-borrower` gives `unknown-term`, and `active borrower` works. In 28 of the 36 main runs that look up a term, the app tried a name that does not exist first.
+- **Wrong number of claims.** In four runs Claude Code reported 46 or 47 accepted claims. The right number is 45. The pack also holds one claim from the refused source. No check covers this, so the scores stand.
+- **Term names must match exactly.** `active-borrower` gives `unknown-term`, and `active borrower` works. In 28 of the 36 main runs of the six
+  requests that need a term, the app tried at least one name that does not exist. Purpose names must match exactly too: `loan reminders` gives `unsupported-purpose`, and `loan-reminders` works.
 - **Refused text.** No marker from the refused source was found in tool text. This is a search for two marker texts, not proof.
 - **Hash commands** are counted for main runs only. One Codex smoke run also ran one.
 
@@ -62,8 +63,9 @@ The preflight for the Part B folder ran on an earlier harness commit of the same
 ## Known issues for the release notes
 
 1. **Grok Build** failed the retest. It can open the skill for requests that have nothing to do with it: 4 of 10 such runs in a neutral folder. It did not run the plugin in them.
-2. **Python packages:** PyYAML and rdflib must be installed. In the test, Claude Code and Codex showed the command and asked first. In the retest, with the old text, Grok Build installed them without asking.
-3. **Term names** must match an approved name exactly.
+2. **Python packages:** PyYAML and rdflib must be installed. In the test, Claude Code and Codex showed the command and asked first. In the retest, with the old text, Codex and Grok Build
+   installed them without asking (one run each).
+3. **Term and purpose names** must match an approved name exactly.
 4. **Claude Code in `dontAsk` mode** can refuse to write files.
 5. **Claude Code** sometimes reports a wrong number of claims.
 6. **The test is small.** See the limits above.
