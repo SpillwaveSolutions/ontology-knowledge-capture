@@ -44,6 +44,10 @@ def main(argv=None) -> int:
         from core.snapshot import build_records
         from core.sources import EvidenceScope
         from views.render import render
+        if Path(a.out).resolve().is_relative_to(Path(a.fixture_root).resolve()):
+            _print({"envelope": "onkc.error/1", "error": "output-inside-evidence", "out": a.out,
+                    "note": "The evidence folder is input only. Write the review document outside it."})
+            return 2
         cand = ingest(load_json(Path(a.manifest)), Path(a.fixture_root),
                       EvidenceScope.from_json(load_json(Path(a.scope))))
         disp = load_json(Path(a.dispositions))["dispositions"] if a.dispositions else []
