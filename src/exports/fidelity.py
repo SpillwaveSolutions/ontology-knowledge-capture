@@ -2,26 +2,31 @@
 
 Rule facts come from the files, not from the snapshot: ontology.ttl first, and
 the rule shape in shapes.ttl when ontology.ttl lost the fact. The result must
-match the approved snapshot's own evaluation, and the status set and grain must
-be the approved ones, whatever the receipts claim.
+match the approved snapshot's own evaluation by the core, and the status set and
+grain must be the approved ones, whatever the receipts claim. Both count members
+on the last day of the rule's period, so a row that starts later is left out.
 """
 from __future__ import annotations
 
+import datetime as _dt
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from core.resolve import _date_column, _members as core_members  # noqa: E402
 from core.snapshot import value  # noqa: E402
 
 from .mapping import Profile, _status_set  # noqa: E402
 from .receipts import G  # noqa: E402
-from .terms import RDF, SH, IRI  # noqa: E402
+from .terms import RDF, SH, XSD, IRI  # noqa: E402
 
 
-def _members(rows, status_col, key_col, allowed) -> list[str] | None:
+def _members(rows, status_col, key_col, allowed, date_col, as_of) -> list[str] | None:
     if not status_col or not key_col or allowed is None:
         return None
-    return sorted({r.get(key_col) for r in rows if r.get(status_col) in allowed})
+    # A row without a date is not effective.
+    return sorted({r.get(key_col) for r in rows if r.get(status_col) in allowed
+                   and (date_col is None or (r.get(date_col) and _dt.date.fromisoformat(r[date_col]) <= as_of))})
 
 
 def _col(field) -> str | None:
@@ -48,9 +53,15 @@ def exported_rule(onto: G, shapes: G, rule_iri: IRI, prof: Profile) -> dict:
     status_by = status_by[0] if status_by else None
     field = lambda p: next(iter(onto.objs(p, P + "field")), None) if p else None  # noqa: E731
     f_d, f_s = field(distinct), field(status_by)
+    # The date column is the one xsd:date field on the class that the rule applies to.
+    dates = sorted({f.value for cls in onto.objs(rule_iri, P + "appliesTo")
+                    for ps in shapes.objs(IRI(cls + "/shape"), SH + "property")
+                    if IRI(XSD + "date") in shapes.objs(ps, SH + "datatype")
+                    for p in shapes.objs(ps, SH + "path") for f in onto.objs(p, P + "field")})
     return {"purpose": getattr(one(rule_iri, P + "purpose"), "value", None),
             "allowed": sorted(statuses) or None, "distinct_by": distinct,
-            "distinct_field": f_d.value if f_d else None, "status_field": f_s.value if f_s else None}
+            "distinct_field": f_d.value if f_d else None, "status_field": f_s.value if f_s else None,
+            "date_field": dates[0] if len(dates) == 1 else None}
 
 
 def representations(onto: G, shapes: G, rule_iri: IRI, prof: Profile) -> dict:
@@ -77,17 +88,21 @@ def check(manifest: dict, graphs: dict, rows: list[dict], prof: Profile) -> dict
     Every representation that a file carries must equal the approved value:
     an extra, changed or widened value fails even when another file is right."""
     by = {r["id"]: r for r in manifest["records"]}
+    snapshot = {"manifest": manifest}
     onto, shapes = G(graphs["ontology.ttl"]), G(graphs["shapes.ttl"])
     out, failure = [], None
     for rule in sorted((r for r in manifest["records"] if r["kind"] == "rule"), key=lambda r: r["id"]):
         x = prof.iri(rule["id"])
         approved_allowed = sorted(_status_set(rule))
         d_id = value(rule, "distinctBy")["id"]
-        s_id = value(rule, "statusBy")["id"]
         approved_d_field = value(by[d_id], "field")["value"]
-        expect = _members(rows, _col(value(by[s_id], "field")["value"]), _col(approved_d_field), approved_allowed)
+        as_of = value(rule, "validTo")["value"]
+        day = _dt.date.fromisoformat(as_of)
+        approved_date = _date_column(rule, snapshot)
+        expect = core_members(rule, snapshot, rows, day)
         got = exported_rule(onto, shapes, x, prof)
-        members = _members(rows, _col(got["status_field"]), _col(got["distinct_field"]), got["allowed"])
+        members = _members(rows, _col(got["status_field"]), _col(got["distinct_field"]), got["allowed"],
+                           _col(got["date_field"]), day)
         reps = representations(onto, shapes, x, prof)
         want = {"purpose": {value(rule, "purpose")["value"]}, "validFrom": {value(rule, "validFrom")["value"]},
                 "validTo": {value(rule, "validTo")["value"]}, "distinctBy": {prof.iri(d_id)}}
@@ -100,10 +115,14 @@ def check(manifest: dict, graphs: dict, rows: list[dict], prof: Profile) -> dict
         status_ok = got["allowed"] == approved_allowed and not bad["status"]
         grain_ok = (got["distinct_by"] == prof.iri(d_id) and got["distinct_field"] == approved_d_field
                     and not bad["grain"])
-        res = {"rule": rule["id"], "purpose": got["purpose"], "members": members, "expected": expect,
+        # Compared on its own: the member lists can agree by luck when no row starts late.
+        date_ok = _col(got["date_field"]) == approved_date
+        res = {"rule": rule["id"], "purpose": got["purpose"], "as_of": as_of,
+               "date_column": approved_date, "members": members, "expected": expect,
                "status_set": "ok" if status_ok else "changed", "grain": "ok" if grain_ok else "changed",
                "purpose_check": "changed" if bad["purpose"] else "ok",
-               "period": "changed" if bad["period"] else "ok"}
+               "period": "changed" if bad["period"] else "ok",
+               "date_field": "ok" if date_ok else "changed"}
         out.append(res)
         if failure is None:
             if not status_ok:
@@ -114,6 +133,8 @@ def check(manifest: dict, graphs: dict, rows: list[dict], prof: Profile) -> dict
                 failure = "fail:purpose"
             elif bad["period"]:
                 failure = "fail:period"
+            elif not date_ok:
+                failure = "fail:date-field"
             elif members != expect:
                 failure = "fail:members"
     return {"ok": failure is None, "failure": failure, "rules": out}
