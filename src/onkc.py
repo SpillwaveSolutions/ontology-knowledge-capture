@@ -46,7 +46,17 @@ def write_new(path: Path, data: bytes) -> bool:
 
 
 def main(argv=None) -> int:
-    argv = sys.argv[1:] if argv is None else argv
+    from core.resolve import InvalidRowDate
+    try:
+        return _main(sys.argv[1:] if argv is None else argv)
+    except InvalidRowDate as e:
+        _print({"envelope": "onkc.error/1", "error": "invalid-row-date", "value": str(e),
+                "note": "A row in the approved data has a date that does not exist, so nobody can be counted. "
+                        "The source needs a correction, a new revision and a new review."})
+        return 2
+
+
+def _main(argv) -> int:
     if not argv or argv[0] not in ("render", "export"):
         from core.cli import main as core_main
         return core_main(argv)

@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from core.resolve import _date_column, _members as core_members  # noqa: E402
+from core.resolve import _date_column, _members as core_members, row_date  # noqa: E402
 from core.snapshot import value  # noqa: E402
 
 from .mapping import Profile, _status_set  # noqa: E402
@@ -26,7 +26,7 @@ def _members(rows, status_col, key_col, allowed, date_col, as_of) -> list[str] |
         return None
     # A row without a date is not effective.
     return sorted({r.get(key_col) for r in rows if r.get(status_col) in allowed
-                   and (date_col is None or (r.get(date_col) and _dt.date.fromisoformat(r[date_col]) <= as_of))})
+                   and (date_col is None or (r.get(date_col) and row_date(r[date_col]) <= as_of))})
 
 
 def _col(field) -> str | None:
@@ -101,7 +101,10 @@ def check(manifest: dict, graphs: dict, rows: list[dict], prof: Profile) -> dict
         approved_date = _date_column(rule, snapshot)
         expect = core_members(rule, snapshot, rows, day)
         got = exported_rule(onto, shapes, x, prof)
-        members = _members(rows, _col(got["status_field"]), _col(got["distinct_field"]), got["allowed"],
+        # Compared on its own, and first: the member lists can agree by luck when no row
+        # starts late, and a wrong column may hold no dates at all.
+        date_ok = _col(got["date_field"]) == approved_date
+        members = None if not date_ok else _members(rows, _col(got["status_field"]), _col(got["distinct_field"]), got["allowed"],
                            _col(got["date_field"]), day)
         reps = representations(onto, shapes, x, prof)
         want = {"purpose": {value(rule, "purpose")["value"]}, "validFrom": {value(rule, "validFrom")["value"]},
@@ -115,8 +118,6 @@ def check(manifest: dict, graphs: dict, rows: list[dict], prof: Profile) -> dict
         status_ok = got["allowed"] == approved_allowed and not bad["status"]
         grain_ok = (got["distinct_by"] == prof.iri(d_id) and got["distinct_field"] == approved_d_field
                     and not bad["grain"])
-        # Compared on its own: the member lists can agree by luck when no row starts late.
-        date_ok = _col(got["date_field"]) == approved_date
         res = {"rule": rule["id"], "purpose": got["purpose"], "as_of": as_of,
                "date_column": approved_date, "members": members, "expected": expect,
                "status_set": "ok" if status_ok else "changed", "grain": "ok" if grain_ok else "changed",

@@ -1,5 +1,6 @@
 """Defects in the core that the real-model retest found (evals/real_models/RETEST-RESULTS.md)."""
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -106,3 +107,41 @@ def test_review_document_names_its_own_ontology(library):
 def test_the_enrollment_pilot_keeps_its_reviewed_bytes():
     from views.render import render
     assert render(O.sealed("a")["manifest"]["records"]).encode() == (O.FIX / "review/ontology.md").read_bytes()
+
+
+def test_a_wrong_date_column_fails_before_any_date_is_read(exported):
+    """The date property mapped to a text column: a refusal, not a Python error."""
+    manifest, graphs, rows, prof = exported
+    text = lambda x: str(getattr(x, "value", x))  # noqa: E731
+    date = {t[0] for t in graphs["shapes.ttl"] if text(t[1]).endswith("#datatype") and text(t[2]).endswith("#date")}
+    column = {t[2] for t in graphs["shapes.ttl"] if t[0] in date and text(t[1]).endswith("#path")}
+    status = next(k for k in rows[0] if "status" in k)
+    graphs["ontology.ttl"] = [(t[0], t[1], type(t[2])(f"loan.{status}")) if t[0] in column and text(t[1]).endswith("field") else t
+                              for t in graphs["ontology.ttl"]]
+    assert check(manifest, graphs, rows, prof)["failure"] == "fail:date-field"
+
+
+@pytest.fixture(scope="module")
+def bad_date(tmp_path_factory):
+    """The library data with a date that does not exist, sealed and approved."""
+    d = tmp_path_factory.mktemp("bad")
+    shutil.copytree(LIB.HERE / "sources", d / "from" / "sources")
+    loan = d / "from" / "sources" / "dekc" / "loan.md"
+    assert "2027-04-02" in loan.read_text()
+    loan.write_text(loan.read_text().replace("2027-04-02", "2027-02-30"))
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(LIB, "HERE", d / "from")
+        LIB._evidence(d, ROOT)
+    LIB._state(d, ROOT, d / LIB.STATE, True)
+    return d
+
+
+@pytest.mark.parametrize("command", [
+    ["resolve", "--term", "active borrower", "--purpose", "funding-report", "--as-of", "2027-03-15"],
+    ["export", "--out", "out"]])
+def test_an_invalid_row_date_is_reported_as_json(bad_date, command):
+    r = subprocess.run([sys.executable, str(ROOT / "scripts/onkc"), *command, "--state", LIB.STATE], cwd=bad_date, capture_output=True, text=True)
+    assert "Traceback" not in r.stderr
+    out = json.loads(r.stdout)
+    assert (r.returncode, out["error"], out["value"]) == (2, "invalid-row-date", "2027-02-30")
+    assert not (bad_date / "out").exists()

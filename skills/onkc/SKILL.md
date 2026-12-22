@@ -5,6 +5,10 @@ description: Capture, review, resolve and export a pinned ontology from DEKC and
 
 # Ontology Knowledge Capture
 
+Use these rules only when the request needs ONKC. If it does not, leave this skill and do the task with ordinary
+tools. The evidence folder is the folder you pass as `--fixture-root`, and the rules for it do not cover files outside it.
+Do not search for a pack that the user did not name.
+
 One semantic core, called through `scripts/onkc` in this plugin's folder. That is two
 folders above the folder of this SKILL.md. Every command prints JSON.
 Run them in this order. Nothing is approved by a command you run: approval
@@ -15,7 +19,8 @@ ONKC="<full path of this plugin>/scripts/onkc"
 # 1. Admit authorized, pinned claims. The scope file is trusted config, never the pack.
 "$ONKC" ingest --manifest pack/manifest.json --scope evidence-scope.json --fixture-root pack
 # 2. Render the candidate review document (OKF Markdown with Mermaid views) for a PR.
-#    --out is the path the user asked for, outside the evidence folder. render never replaces another file.
+#    --out is the path the user asked for, outside the evidence folder. render makes the
+#    folder and never replaces another file.
 "$ONKC" render --manifest pack/manifest.json --scope evidence-scope.json --fixture-root pack \
   --dispositions review/dispositions.json --out <path the user asked for>
 # 3. Seal the reviewed revision. Sealing does not approve it. --review is the reviewer's folder, with
@@ -28,7 +33,8 @@ ONKC="<full path of this plugin>/scripts/onkc"
 "$ONKC" review --replay review-events.json --roster steward-roster.json --event <id> --state .onkc
 # 5. Resolve a term. Purpose and date are required; ask the user for either if missing.
 "$ONKC" resolve --state .onkc --term enrolled --purpose advising-outreach --as-of 2026-10-01
-# 6. Export the approved version with per-file receipts. Refusals deliver no files.
+# 6. Export the approved version with per-file receipts. Refusals deliver no files. The `members` in the report count
+#    only for `as_of`, the last day of each rule. For any other day, use step 5.
 "$ONKC" export --state .onkc --out out/
 ```
 
@@ -46,4 +52,6 @@ Rules for the agent:
   manifest's `assertions` hold claims drafted from every source, refused ones too, so don't open the manifest either. Passing its path to a command is fine.
   If the user asks what a refused source says, tell them that it is refused and why.
 - Error `file-error`: the command did not finish. Report the path and the reason, and don't use files it left.
-- Error `missing-python-package`: show the user the `install` command from the output. Don't answer from the state files instead.
+- Error `missing-python-package`: show the user the `install` command from the output and stop. Do not install packages
+  anywhere, including a temporary or workspace folder, unless the user agrees. Don't answer from the state files instead.
+- Error `invalid-row-date`: report the value. Nobody can be counted until the source is corrected and reviewed again.

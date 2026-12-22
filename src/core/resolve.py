@@ -23,6 +23,17 @@ def _date(s: str) -> _dt.date:
     return _dt.date.fromisoformat(s)
 
 
+class InvalidRowDate(ValueError):
+    """A row that counts has a date that is not a real day, so no member list is safe."""
+
+
+def row_date(s: str) -> _dt.date:
+    try:
+        return _date(s)
+    except ValueError:
+        raise InvalidRowDate(s) from None
+
+
 def _by_id(snapshot: dict) -> dict:
     return {r["id"]: r for r in snapshot["manifest"]["records"]}
 
@@ -56,7 +67,7 @@ def _members(rule: dict, snapshot: dict, rows: list[dict], as_of: _dt.date | Non
     date_col = _date_column(rule, snapshot) if as_of else None
 
     def live(r):
-        return date_col is None or (r.get(date_col) and _date(r[date_col]) <= as_of)
+        return date_col is None or (r.get(date_col) and row_date(r[date_col]) <= as_of)
 
     return sorted({r[key_col] for r in rows if r.get(status_col) in allowed and live(r)})
 
