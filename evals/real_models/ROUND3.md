@@ -1,6 +1,6 @@
 # Round 3: does the narrower skill text work?
 
-Status: Part A ran on December 22, 2026 at `66e7163`, and by the rule below Part B did not start. The Tech Council passed the plan (65 REVISE, then 75, no blockers).
+Status: done. The results are in [`ROUND3-RESULTS.md`](ROUND3-RESULTS.md). Part A ran on December 22, 2026 at `66e7163`, and by the rule below Part B did not start. The Tech Council passed the plan (65 REVISE, then 75, no blockers).
 It then confirmed the Part A counts and the stop, and asked for text edits (65, REVISE, no blockers), which are in. The amendment at the end describes a smaller Part B.
 
 The retest ([`RETEST-RESULTS.md`](RETEST-RESULTS.md)) left two questions. Grok Build opened the skill for requests that have nothing to do with it,
