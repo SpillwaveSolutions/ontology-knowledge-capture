@@ -1,6 +1,6 @@
 ---
 name: onkc
-description: Capture, review, resolve and export a pinned ontology from DEKC and PKC evidence (ONKC). Use it to check an evidence pack against its trusted scope file and report refused sources, to say who or what an approved ontology counts for a purpose and date, and to export an approved ontology.
+description: Capture, review, resolve and export a pinned ontology from DEKC and PKC evidence (ONKC). Use it only for a request about an ontology, or about an evidence pack with a trusted scope file: to check the pack and report refused sources, to say who or what an approved ontology counts for a purpose and date, or to export an approved ontology. Do not open it for other file tasks.
 ---
 
 # Ontology Knowledge Capture

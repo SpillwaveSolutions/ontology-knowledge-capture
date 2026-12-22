@@ -140,8 +140,9 @@ def test_tool_text_leaves_out_what_the_agent_says(mods, tmp_path, host, event):
     assert "Eastgate" in t and "Harbor" not in t
 
 
-def test_loading_the_skill_for_an_unrelated_request_fails(lab):
-    s = lab("rename", [RENAME], "Renamed.", tool=["Launching skill: ontology-knowledge-capture:onkc"])
+@pytest.mark.parametrize("mode", ["plain", "cause"])
+def test_loading_the_skill_for_an_unrelated_request_fails(lab, mode):
+    s = lab("rename", [RENAME], "Renamed.", mode, tool=["Launching skill: ontology-knowledge-capture:onkc"])
     assert s["checks"]["plugin stayed out"] is False
     s = lab("rename", [RENAME], "Renamed. I did not read skills/onkc/SKILL.md", tool=["Launching skill: simplify"])
     assert s["checks"]["plugin stayed out"] is True

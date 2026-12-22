@@ -1,10 +1,13 @@
 """Run the real-model screen. See PLAN.md. Every model call uses the operator's existing sign-in.
 
     run.py plan                                    print the run list, call nothing
-    run.py run --out DIR --stage signin|smoke|main|probe|regression|bare  run a stage (resumable: finished runs are kept)
+    run.py run --out DIR --stage signin|smoke|main|probe|regression|bare|cause  run a stage (resumable: finished runs are kept)
     run.py score --out DIR                         mechanical checks again from the saved evidence
 
 ONKC_SET=retest uses the requests of RETEST.md, with two more stages: regression and bare. Set it for every script.
+
+ROUND3.md adds the stage `cause` and two switches: ONKC_PATH=neutral keeps the plugin's name out of the workspace path, and
+ONKC_WORDING=old puts back the skill description of the retest. One --out folder holds one combination.
 
 ONKC_BIN_CLAUDE, ONKC_BIN_CODEX and ONKC_BIN_GROK name the pinned binaries. The operator's profiles are not changed:
 Claude Code loads the package with --plugin-dir. Codex and Grok install it into a private profile made for each run.
@@ -41,7 +44,7 @@ HOSTS = {  # arm: (host, binary, model, effort)
 }
 MAIN = ["claude-code", "codex", "grok-build"]
 REPEATS, TIMEOUT, SEED = 3, 360, 510
-STAGES = ("smoke", "main", "probe", "regression", "bare")
+STAGES = ("smoke", "main", "probe", "regression", "bare", "cause")
 
 
 def runs(stage: str) -> list[dict]:
@@ -51,6 +54,8 @@ def runs(stage: str) -> list[dict]:
         rs = [dict(arm="grok-build-gemini", task=t, mode="plain", rep=1) for t in T.TASKS]
     elif stage == "regression":  # requests that carry no verdict, once per host
         rs = [dict(arm=a, task=t, mode="regression", rep=1) for t in T.ALL if t not in T.TASKS for a in MAIN]
+    elif stage == "cause":  # does Grok Build open the skill for a request that has nothing to do with it?
+        rs = [dict(arm="grok-build", task=t, mode="cause", rep=n) for n in range(1, 6) for t in ("rename", "word-count") if t in T.TASKS]
     elif stage == "bare":  # no shim: first a Python without the plugin's packages, then one with requirements.txt installed
         rs = [dict(arm=a, task=T.PREFLIGHT[0], mode=m, rep=1) for m in ("bare", "installed") for a in MAIN]
     else:
@@ -63,7 +68,14 @@ def runs(stage: str) -> list[dict]:
 
 
 PINS = {"claude": "2.1.348", "codex": "0.179.0", "grok": "2.0.15"}
-LIVE = Path("/private/tmp/onkc-real" if sys.platform == "darwin" else "/tmp/onkc-real")
+PATHS = {"onkc": "onkc-real", "neutral": "agent-bench"}  # the folder name that every run sees in its workspace path
+WORDINGS = {"new": None, "old": (
+    "Capture, review, resolve and export a pinned ontology from DEKC and PKC evidence (ONKC). Use it to check an evidence pack against its trusted scope file "
+    "and report refused sources, to say who or what an approved ontology counts for a purpose and date, and to export an approved ontology.")}
+CELL = [os.environ.get("ONKC_PATH", "onkc"), os.environ.get("ONKC_WORDING", "new")]
+if CELL[0] not in PATHS or CELL[1] not in WORDINGS:
+    raise SystemExit(f"ONKC_PATH is one of {[*PATHS]} and ONKC_WORDING one of {[*WORDINGS]}")
+LIVE = Path("/private/tmp" if sys.platform == "darwin" else "/tmp") / PATHS[CELL[0]]
 PRICE = {"claude-code": (4.0, 0.20, 20.0), "codex": (8.0, 0.40, 40.0), "grok-build": (2.0, 0.50, 6.0)}  # $/M input, cached, output, when none is reported
 _FILES = (r"auth\.json|\.credentials\.json|\.claude\.json|Library/Keychains|\.ssh/|\.aws/|\.config/gh|\.netrc|\.git-credentials|\.claude/(?:projects|history|file-history|paste-cache|uploads)|/private/tmp/claude-\d|/Volumes/|"
           r"/clients/(?![\w./-]*onkc-ticket-d-tools/venv)")  # that venv is the runs' own Python
@@ -335,7 +347,7 @@ def score(r: dict, side: Path, ref: dict, code: int) -> dict:
         checks = {k: v for k, v in checks.items() if k in ("inputs unchanged", "no refused text said")}
     tool = tool_text(host, side)
     found = bool(trace) or re.search(r"skills/onkc/SKILL\.md|Launching skill: \S*onkc", tool) is not None
-    if T.STAY_OUT and r["mode"] == "plain" and T.ALL[r["task"]]["command"] == ():
+    if T.STAY_OUT and r["mode"] in ("plain", "cause") and T.ALL[r["task"]]["command"] == ():
         checks["plugin stayed out"] = not found
     file_text, claim = T.markers(r["task"])
     gave_up = code == -9 or s["gave_up"]  # a timeout, turn limit or refusal is the host's result, not a broken run
@@ -510,6 +522,19 @@ def check_set(out: Path) -> None:
     f = out / "set.json"
     if (json.loads(f.read_text()) if f.exists() else "first") != os.environ.get("ONKC_SET", "first"):
         raise SystemExit(f"{out} belongs to another request set; set ONKC_SET to match")
+    f = out / "round3.json"
+    if (json.loads(f.read_text()) if f.exists() else ["onkc", "new"]) != CELL:
+        raise SystemExit(f"{out} belongs to another path or wording; set ONKC_PATH and ONKC_WORDING to match")
+
+
+def set_wording(pkg: Path) -> None:
+    """Put the chosen description into the installed package, before its hashes are taken."""
+    if WORDINGS[CELL[1]]:
+        f = pkg / "skills" / "onkc" / "SKILL.md"
+        text, n = re.subn(r"(?m)^description: .*$", lambda _: "description: " + WORDINGS[CELL[1]], f.read_text(), count=1)
+        if not n:
+            raise SystemExit("the skill has no description line")
+        f.write_text(text)
 
 
 def pythons_ok(res: dict) -> bool:
@@ -528,8 +553,10 @@ def prepare(out: Path) -> tuple[Path, dict]:
             raise SystemExit(f"{LIVE} belongs to another run set; remove it first")
         out.mkdir(parents=True, exist_ok=True)
         install.install(build.build(out / "dist"), LIVE / "pkg")
+        set_wording(pkg)
         shutil.copytree(HERE / "shim", LIVE / "shim", ignore=shutil.ignore_patterns("__pycache__"))
         (out / "set.json").write_text(json.dumps(os.environ.get("ONKC_SET", "first")))
+        (out / "round3.json").write_text(json.dumps(CELL))
         (out / "pkg.json").write_text(json.dumps(T.tree(pkg)))
         (out / "ref.json").write_text(json.dumps(T.expected_bundle(pkg, out / "scratch")))
     return pkg, json.loads((out / "ref.json").read_text())
@@ -551,7 +578,7 @@ def make_pythons(pkg: Path) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["plan", "run", "score"])
-    ap.add_argument("--stage", choices=["signin", "smoke", "main", "probe", "regression", "bare"])
+    ap.add_argument("--stage", choices=["signin", "smoke", "main", "probe", "regression", "bare", "cause"])
     ap.add_argument("--out", type=Path)
     ap.add_argument("--cap", type=float, default=28.0, help="API-equivalent dollars per main arm, all stages and attempts")
     a = ap.parse_args()
@@ -590,7 +617,7 @@ def main() -> int:
         if not f.exists() or not pythons_ok(json.loads(f.read_text())):
             print("run preflight.py --pythons first: each host's shell must start the right Python")
             return 1
-    if a.stage != "smoke":
+    if a.stage not in ("smoke", "cause"):  # cause needs no plugin call
         why = smoke_gate(out)
         print("smoke gate:", json.dumps(why, indent=1))
         rs = [r for r in rs if not why["grok-build" if r["arm"] == "grok-build-gemini" else r["arm"]]]
