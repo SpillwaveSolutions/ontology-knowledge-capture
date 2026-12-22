@@ -1,6 +1,6 @@
 # Retest after the 0.1.0 screen: plan
 
-Status: revision 4, after two Tech Council reviews of the harness (60 and 70, one blocker each). Not run. The Tech Council must pass this plan and the harness before any run.
+Status: run on December 22, 2026 at `6ee6764`, after three Tech Council reviews of the harness (60, 70, then 85 and passed). See [`RETEST-RESULTS.md`](RETEST-RESULTS.md). The Tech Council must pass this plan and the harness before any run.
 The requests, evidence and expected answers in `retest/tasks.py` were committed at `61a0fe3`, before any plugin fix, and have not changed since.
 The judge questions for `not-yet`, `refused-list` and `refused-topic`, the judge controls, the mechanical checks, the seeds and the reviewer's `ontology.md`
 in the evidence came later, at the Council's request.
