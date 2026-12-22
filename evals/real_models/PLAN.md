@@ -107,6 +107,8 @@ The package needs PyYAML, rdflib, pyoxigraph and pySHACL but neither installs no
 at load. The shim runs the packaged script on the locked Python, so a pass says nothing about a machine without
 those packages. This is reported as a defect whatever the result.
 
+Correction after the run: only PyYAML and rdflib are needed at run time. pyoxigraph and pySHACL are used by the conformance checks.
+
 The skill's own command, `${CLAUDE_PLUGIN_ROOT}/scripts/onkc`, works as written only in Claude Code. Codex and Grok give the model the
 raw text, the variable is empty in their shells, and `/scripts/onkc` does not exist. The model must work out the path from where SKILL.md is.
 The screen tests the plugin as shipped, so this defect is part of what it measures, and the report names it.

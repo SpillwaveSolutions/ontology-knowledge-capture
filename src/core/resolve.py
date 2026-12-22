@@ -95,7 +95,7 @@ def resolve(snapshot: dict | None, term: str, purpose: str | None, as_of: str | 
             if _date(value(r, "validFrom")["value"]) <= day <= _date(value(r, "validTo")["value"])]
     if not live:
         return res("no_match", "no-rule-in-effect",
-                   note="No approved rule covers this date, so the members cannot be determined. This is not a count of zero.")
+                   note="No approved rule covers this date for this purpose, so the members cannot be determined. This is not a count of zero.")
     if len(live) > 1:
         return res("clarify", "ambiguous", scopes=[_scope(r) for r in sorted(live, key=lambda r: r["id"])])
     rule = live[0]

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -17,6 +18,21 @@ DEFAULT_PROFILES = ROOT / "contracts" / "rel-001" / "v1" / "profiles.json"
 def _print(obj) -> None:
     json.dump(obj, sys.stdout, indent=2, ensure_ascii=False, sort_keys=True)
     sys.stdout.write("\n")
+
+
+def inside(path: Path, folder: Path) -> bool:
+    """Is path in folder on disk, however it is spelled? Two spellings can name one folder on a case-blind disk."""
+    return any(p.exists() and os.path.samefile(p, folder) for p in path.resolve().parents)
+
+
+def write_new(path: Path, data: bytes) -> bool:
+    """Create the file and its folder. Never replace a file or link that holds something else."""
+    if os.path.lexists(path):
+        return path.is_file() and path.read_bytes() == data
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "xb") as f:
+        f.write(data)
+    return True
 
 
 def main(argv=None) -> int:
@@ -44,14 +60,18 @@ def main(argv=None) -> int:
         from core.snapshot import build_records
         from core.sources import EvidenceScope
         from views.render import render
-        if Path(a.out).resolve().is_relative_to(Path(a.fixture_root).resolve()):
+        if inside(Path(a.out), Path(a.fixture_root)):
             _print({"envelope": "onkc.error/1", "error": "output-inside-evidence", "out": a.out,
                     "note": "The evidence folder is input only. Write the review document outside it."})
             return 2
         cand = ingest(load_json(Path(a.manifest)), Path(a.fixture_root),
                       EvidenceScope.from_json(load_json(Path(a.scope))))
         disp = load_json(Path(a.dispositions))["dispositions"] if a.dispositions else []
-        Path(a.out).write_text(render(build_records(cand, disp)), encoding="utf-8")
+        if not write_new(Path(a.out), render(build_records(cand, disp)).encode()):
+            _print({"envelope": "onkc.error/1", "error": "output-exists", "out": a.out,
+                    "note": "This path already holds something else, and render never replaces it. "
+                            "Choose a new path, or ask the user to move the old file."})
+            return 2
         _print({"envelope": "onkc.rendered/1", "out": a.out, "approved": False})
         return 0
     from core.store import Store

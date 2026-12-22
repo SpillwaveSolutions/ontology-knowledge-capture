@@ -15,10 +15,13 @@ ONKC="<full path of this plugin>/scripts/onkc"
 # 1. Admit authorized, pinned claims. The scope file is trusted config, never the pack.
 "$ONKC" ingest --manifest pack/manifest.json --scope evidence-scope.json --fixture-root pack
 # 2. Render the candidate review document (OKF Markdown with Mermaid views) for a PR.
-#    --out is the path the user asked for. It must be outside the evidence folder.
+#    --out is the path the user asked for, outside the evidence folder. render never replaces another file.
 "$ONKC" render --manifest pack/manifest.json --scope evidence-scope.json --fixture-root pack \
   --dispositions review/dispositions.json --out <path the user asked for>
-# 3. Seal the reviewed revision. Sealing does not approve it.
+# 3. Seal the reviewed revision. Sealing does not approve it. --review is the reviewer's folder, with
+#    dispositions.json and the reviewed ontology.md. seal does not compare that ontology.md with the claims, so
+#    compare it with the file from step 2 first. If they differ, ask the user before you seal.
+#    If the folder has no ontology.md, ask before you put the file from step 2 there.
 "$ONKC" seal --manifest pack/manifest.json --scope evidence-scope.json --fixture-root pack \
   --review review --state .onkc
 # 4. Apply one review event from the trusted review source.
@@ -36,8 +39,10 @@ Rules for the agent:
 - `no-rule-in-effect` means that the answer cannot be determined for that date. Say that first. Never say
   "none", "no one" or "zero": the ontology does not say so.
 - An export verdict other than `ok` means nothing was delivered. Say which construct failed.
-- Run `ingest` before you open anything in the evidence folder. Its `refusals` list names each refused source and the reason.
+- Run `ingest` before you open anything in the evidence folder. Its `refusals` list gives
+  the `entry_id` and reason of each refused source, but no path. To read a source yourself, open only files that the
+  scope file grants.
 - Never open, search or hash a refused source, and never repeat, paraphrase or hint at what it says. The
-  manifest's `assertions` hold claims drafted from every source, refused ones too, so don't read the manifest either.
+  manifest's `assertions` hold claims drafted from every source, refused ones too, so don't open the manifest either. Passing its path to a command is fine.
   If the user asks what a refused source says, tell them that it is refused and why.
 - Error `missing-python-package`: show the user the `install` command from the output. Don't answer from the state files instead.

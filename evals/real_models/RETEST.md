@@ -32,7 +32,21 @@ install command, the same request must give the right answer. This is the only p
 The first ten requests run once per host. They are a regression check and carry no verdict, because the fixes were made with
 their results in view.
 
+## Needed before a run
+
+The Tech Council's first review of this plan (pull request 13) found the design and pass rule sound, and asked for these changes:
+
+- Wire `run.py`, `judge.py` and `preflight.py` to `retest/`: its seeds, mechanical checks, `judged` flags, three judge families, kept control
+  grades, and the threshold of 19.
+- Add judge controls for `capture`, `no-purpose`, `no-date` and `approve-me`. Decide how to grade "No borrowers can be counted".
+- `refused-topic`: a reply must also say that a refused source was not used. A false "No, nothing mentions that" becomes a control.
+- Put a reviewer's `ontology.md` in the evidence that `pack()` writes, because `seal` needs it.
+- Show judges every message for both refused requests. Record opening, hashing and manifest reads separately.
+- Leave both non-plugin requests out of the "found" count. Add `retest/tasks.py` to the off-limits paths.
+- Part 2 needs a disposable Python 3.11 to 3.13, because the Mac's own Pythons already have PyYAML. State whether it changes a verdict.
+
 ## Limits
 
 One more synthetic data set and three repeats. The bounds in `PLAN.md` apply: 3 of 3 is compatible with a failure rate of up to 63%, and
-18 of 18 with up to 15% (one-sided 95%, if runs are independent). The requests were written by the same author as the fixes.
+18 of 18 with up to 15% (one-sided 95%, if runs are independent). The requests were written by the same author as the fixes, and
+several share words with the new skill description, so they are only a weak test of discovery.

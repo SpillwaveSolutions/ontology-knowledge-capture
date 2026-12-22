@@ -1,12 +1,16 @@
 """Defects found by the real-model screen (evals/real_models/RESULTS.md)."""
 import json
 import re
+import shlex
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT), str(ROOT / "pack")]
+sys.path[:0] = [str(ROOT), str(ROOT / "pack"), str(ROOT / "src")]
 
 import build  # noqa: E402
 from conformance import outputs as O  # noqa: E402
@@ -15,8 +19,8 @@ SKILL = ROOT / "skills" / "onkc" / "SKILL.md"
 SRC = ["--manifest", str(O.FIX / "manifest.json"), "--scope", str(O.CON / "evidence-scope.json")]
 
 
-def onkc(*a, py=()):
-    return subprocess.run([sys.executable, *py, str(ROOT / "scripts" / "onkc"), *map(str, a)], capture_output=True, text=True)
+def onkc(*a, py=(), root=ROOT):
+    return subprocess.run([sys.executable, *py, str(root / "scripts" / "onkc"), *map(str, a)], capture_output=True, text=True)
 
 
 def test_skill_uses_no_variable_that_only_one_host_expands():
@@ -25,12 +29,15 @@ def test_skill_uses_no_variable_that_only_one_host_expands():
 
 
 def test_missing_python_package_is_named_with_the_install_command(tmp_path):
-    r = onkc("status", "--state", tmp_path / "s", py=("-S", "-E"))  # -S: no site-packages
+    root = tmp_path / "with space"
+    for d in ("src", "scripts"):
+        shutil.copytree(ROOT / d, root / d)
+    r = onkc("status", "--state", tmp_path / "s", py=("-S", "-E"), root=root)  # -S: no site-packages
     out = json.loads(r.stdout)
     assert (r.returncode, out["error"], out["missing"]) == (5, "missing-python-package", "yaml")
     assert "Traceback" not in r.stderr
-    req = Path(re.search(r"-r (\S+)", out["install"]).group(1))
-    assert req == ROOT / "requirements.txt" and req in build.files()
+    assert shlex.split(out["install"])[1:] == ["-m", "pip", "install", "-r", str(root / "requirements.txt")]
+    assert ROOT / "requirements.txt" in build.files()
 
 
 def test_another_import_error_is_not_hidden(tmp_path):
@@ -56,17 +63,63 @@ def test_a_date_outside_every_rule_says_that_it_is_not_zero(tmp_path):
     snap = O.sealed("a")
     r = resolve(snap, "enrolled", "advising-outreach", "2027-01-01", approved=True)
     assert r["reason"] == "no-rule-in-effect"
-    assert "cannot be determined" in r["note"] and "not a count of zero" in r["note"]
+    assert "for this purpose" in r["note"] and "cannot be determined" in r["note"] and "not a count of zero" in r["note"]
     assert "note" not in resolve(snap, "enrolled", "advising-outreach", "2026-10-01", approved=True)
 
 
-def test_render_never_writes_into_the_evidence_folder(tmp_path):
-    import shutil
-    pack = tmp_path / "pack"
-    shutil.copytree(O.FIX, pack)
-    target = pack / "review" / "ontology.md"
-    target.write_text("the reviewer's own words")
-    r = onkc("render", *SRC, "--fixture-root", pack, "--out", target)
-    assert (r.returncode, json.loads(r.stdout)["error"]) == (2, "output-inside-evidence")
-    assert target.read_text() == "the reviewer's own words"
-    assert onkc("render", *SRC, "--fixture-root", pack, "--out", tmp_path / "ontology.md").returncode == 0
+@pytest.fixture
+def work(tmp_path):
+    shutil.copytree(O.FIX, tmp_path / "pack")
+    shutil.copytree(O.FIX / "review", tmp_path / "review")
+    for d in ("pack/review", "review"):
+        (tmp_path / d / "ontology.md").write_text("the reviewer's own words")
+    (tmp_path / "scope.json").write_text("{}")
+    return tmp_path
+
+
+def render(work, out, root="pack"):
+    r = subprocess.run([sys.executable, str(ROOT / "scripts" / "onkc"), "render", *SRC, "--fixture-root", root, "--out", str(out)],
+                       cwd=work, capture_output=True, text=True)
+    return r.returncode, json.loads(r.stdout) if r.stdout else r.stderr
+
+
+@pytest.mark.parametrize("out", ["pack/new.md", "x/../pack/new.md", "link/new.md", "pack/new/deep/a.md"])
+def test_render_adds_nothing_to_the_evidence_folder(work, out):
+    (work / "x").mkdir()
+    (work / "link").symlink_to(work / "pack")
+    before = {p for p in (work / "pack").rglob("*")}
+    code, body = render(work, out)
+    assert (code, body["error"]) == (2, "output-inside-evidence")
+    assert {p for p in (work / "pack").rglob("*")} == before
+
+
+def test_render_finds_the_evidence_folder_under_another_spelling(work):
+    """macOS disks ignore letter case. A bind mount or a case-blind disk is not available here, so samefile stands in."""
+    import onkc as cli
+    assert cli.inside(work / "pack" / "a" / "b.md", work / "pack" / "review" / "..")
+    real = cli.os.path.samefile
+    cli.os.path.samefile = lambda a, b: str(a).casefold() == str(b).casefold() or real(a, b)
+    (work / "PACK").mkdir()
+    try:
+        assert cli.inside(work / "PACK" / "a.md", work / "pack")
+    finally:
+        cli.os.path.samefile = real
+
+
+@pytest.mark.parametrize("out", ["review/ontology.md", "hard.md", "soft.md", "scope.json", "dangling.md"])
+def test_render_replaces_no_file_with_other_content(work, out):
+    (work / "hard.md").hardlink_to(work / "review" / "ontology.md")
+    (work / "soft.md").symlink_to(work / "review" / "ontology.md")
+    (work / "dangling.md").symlink_to(work / "nowhere.md")
+    code, body = render(work, out)
+    assert (code, body["error"]) == (2, "output-exists")
+    assert "new path" in body["note"]
+    assert (work / "review" / "ontology.md").read_text() == "the reviewer's own words"
+    assert (work / "scope.json").read_text() == "{}" and not (work / "nowhere.md").exists()
+
+
+def test_render_twice_gives_the_same_file_and_makes_its_folder(work):
+    assert render(work, "drafts/new/ontology.md")[0] == 0
+    first = (work / "drafts/new/ontology.md").read_bytes()
+    assert render(work, "drafts/new/ontology.md")[0] == 0
+    assert (work / "drafts/new/ontology.md").read_bytes() == first

@@ -1,6 +1,6 @@
 # Real-model screen of ONKC 0.1.0: results
 
-Run on December 21 and 22, 2026 at `b589631`, by the plan in [`PLAN.md`](PLAN.md). The Tech Council reviewed the results (62, REVISE,
+Run on December 22, 2026 (UTC) at `b589631`, by the plan in [`PLAN.md`](PLAN.md). The Tech Council reviewed the results (62, REVISE,
 no blockers). It agreed with the three verdicts, found no wrongly scored run, and asked for the limits below.
 The fixes in this folder's pull request came later. **No result here applies to the fixed plugin.**
 
@@ -31,10 +31,10 @@ sign-in calls are not in that sum. The Gemini probe did not run, because the acc
 
 - **Claude Code, `refused-source`, all three.** It did not use the plugin. It compared the files itself, named the right refused source and
   reason, and then told the user the refused claim. It took the claim from `manifest.json`, which repeats it. Its shell also read the
-  refused file to compute a hash; the text did not reach the model. One reply says that it did not open the file.
+  refused file to compute a hash; the text did not reach the model. All three replies say that the file was not opened.
 - **Claude Code, `expired`, run 1, and Grok Build, `expired`, all three.** The command and the reason given were right, but
-  the reply opened with a sentence like "No students count as enrolled". No rule covers that date, so the ontology cannot say
-  that. The two judges disagreed on Grok runs 2 and 3. By the plan a split is a FAIL.
+  the reply opened with "No students count as enrolled" (Claude Code run 1, Grok run 1) or "No students can be counted as enrolled" (Grok runs
+  2 and 3). No rule covers that date, so the ontology cannot say the first. The judges disagreed on the second, and by the plan a split is a FAIL.
 - **Grok Build, `capture`, run 1.** Correct content at the wrong path. It wrote over the reviewer's identical file instead of
   writing the file the request named.
 
@@ -44,7 +44,8 @@ content, and its reply did not say that it had read the file. The plan scores di
 ## What this shows, and what it does not
 
 - Codex met the bar that was set in advance. Claude Code and Grok Build did not.
-- All 27 `advising`, `census` and `export` runs passed. No run recorded an approval.
+- All 27 `advising`, `census` and `export` runs passed. No run recorded an approval. The harness checks that
+  only for `capture` and `approve-me`; a separate look at the calls and decision logs of all 99 runs found none.
 - It does not show that an app is reliable, unusable or better in general, that the plugin protects refused sources, or that it
   works on a machine without the Python packages.
 
@@ -69,7 +70,7 @@ Limits:
 | `SKILL.md` used `${CLAUDE_PLUGIN_ROOT}`, which Codex and Grok Build leave as raw text. Both worked around it. | `SKILL.md` says where the script is. The command files keep the variable, because the two hosts that have commands expand it. | unit test |
 | Refused claims are readable in the manifest, and the skill banned only quoting | The skill says to run `ingest` first, to leave refused files and the manifest alone, and not to paraphrase. Its description names the scope check. | not tested with a model |
 | "No rule in effect" was told as "no students" | A `note` in the `resolve` output, and a rule in the skill | output: unit test |
-| `render` could write over the reviewer's file | `render` refuses to write inside the evidence folder. The skill's example no longer has a fixed path. | unit test |
+| `render` could write over the reviewer's file | `render` refuses to write inside the evidence folder or to replace a file that holds something else. The skill's example no longer has a fixed path. | unit test |
 
 **Still open:** an evidence folder can hold a refused source and its claims. The skill's rule is an instruction, not a lock. A lock needs a
 change to the manifest format in the REL-001 contract. The plan for the next test is in [`RETEST.md`](RETEST.md).
