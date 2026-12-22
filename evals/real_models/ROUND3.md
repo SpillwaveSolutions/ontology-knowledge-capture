@@ -39,7 +39,8 @@ A combination needs ten valid runs, or it has no result. If that is NN, the oper
 
 - If OO opens the skill in fewer than 7 of 10, the problem did not come back, and Part A explains nothing.
 - ON and NO are read together, and only if OO is 7 or more. Only NO low (0 to 2): the wording made the change. Only ON low: the path did. Both low: either change
-  alone is enough. Neither low, and NN low: it took both.
+  alone is enough. Both high (7 or more), and NN low: it took both.
+  If ON or NO has 3 to 6, Part A names no clear cause.
 - Ten runs show only large differences: 10 of 10 against 3 of 10 is clear, 10 against 7 is not. If the true rate for NN is 40%, Part B still starts in up to 17% of cases.
 
 ## Part B: the full retest on the new version (147 runs)
@@ -65,5 +66,4 @@ New description, neutral path, own `--out` folder, `--cap 10 --total 25`. The or
 
 ## Cost
 
-187 host runs. By the retest's cost per run, about $19 with the five sign-in checks: Grok Build about $8, Claude Code about $7, Codex about $4. The
-no new host run starts once the round has reached $25. Up to three may be under way at that moment, so it can end slightly above. The 21 judge batches (up to 42 with retries) use the same plans, are not in these numbers, and their cost is not recorded.
+187 host runs. By the retest's cost per run, about $19 with the five sign-in checks: Grok Build about $8, Claude Code about $7, Codex about $4. No new host run starts once the round has reached $25. Up to three may be under way at that moment, so it can end slightly above. The 21 judge batches (up to 42 with retries) use the same plans, are not in these numbers, and their cost is not recorded.
