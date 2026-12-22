@@ -18,16 +18,21 @@ PRIVATE = VENV / "bin" / "python"
 PACKAGES = ("yaml", "rdflib")
 
 
+def outside(python):
+    """This Python, or the one that it links to if it is in VENV, which --clear empties. None if both are in VENV."""
+    for p in (python, os.path.realpath(python)):
+        if Path(os.path.realpath(VENV), "bin") != Path(os.path.realpath(os.path.dirname(p))):
+            return p
+
+
 def missing_package(name) -> dict:
     """Name the package and a command that installs into VENV only. Homebrew and Debian refuse a plain `pip install`."""
     out = {"envelope": "onkc.error/1", "error": "missing-python-package", "missing": name}
     here = sys.version_info[:2]
+    found = [shutil.which(p) for p in ("python3.13", "python3.12", "python3.11")]
     if (3, 11) <= here <= (3, 13):
-        python = getattr(sys, "_base_executable", None) or sys.executable
-        if VENV in Path(python).parents:  # a damaged environment names itself as its base, and --clear would remove it
-            python = os.path.realpath(python)
-    else:
-        python = next(filter(None, map(shutil.which, ("python3.13", "python3.12", "python3.11"))), None)
+        found.insert(0, getattr(sys, "_base_executable", None) or sys.executable)
+    python = next(filter(None, map(outside, filter(None, found))), None)
     if not python:
         python = "python3.13"
         out["note"] = f"ONKC is tested on Python 3.11 to 3.13. This is {here[0]}.{here[1]}, and none of those was found. Install one first."

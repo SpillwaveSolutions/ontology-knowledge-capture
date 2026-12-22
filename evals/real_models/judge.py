@@ -74,7 +74,7 @@ def batch(judge: str, task: str, items: list, seed: int) -> dict:
 
 
 def load(out: Path) -> list:
-    rs = [r for st in R.STAGES for r in R.runs(st)]
+    rs = {r["id"]: r for st in R.STAGES for r in R.runs(st)}.values()  # bare runs have the same ids in two stages
     return [json.loads(f.read_text()) for r in rs if (f := out / "runs" / r["id"] / "score.json").exists()]
 
 

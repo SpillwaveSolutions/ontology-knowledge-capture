@@ -134,3 +134,21 @@ def test_a_closed_home_folder_is_not_an_error(tmp_path):
     closed = ("import os; real = os.stat\ndef stat(p, *a, **k):\n    if str(p).endswith('pyvenv.cfg'): raise PermissionError(1, 'no')\n"
               "    return real(p, *a, **k)\nos.stat = stat")
     install(run(tmp_path, "status", "--state", "s", pre=closed))
+
+
+@pytest.mark.parametrize("copies", (False, True))
+def test_a_private_python_on_the_path_is_not_named(tmp_path, copies):
+    """--clear removes it, so the command must start with another one: the Python that it links to, or the next on the path."""
+    venv = tmp_path / ".local" / "share" / "onkc" / "venv"
+    real = tmp_path / "bin" / "python3.12"
+    for exe in (real, venv / "bin" / "python3.13"):
+        exe.parent.mkdir(parents=True)
+    real.write_text("#!/bin/sh\n")
+    real.chmod(0o755)
+    if copies:
+        (venv / "bin" / "python3.13").write_text("#!/bin/sh\n")
+        (venv / "bin" / "python3.13").chmod(0o755)
+    else:
+        (venv / "bin" / "python3.13").symlink_to(real)
+    out, (make, _) = install(run(tmp_path, "status", "--state", "s", path=f"{venv / 'bin'}:{real.parent}", pre=NEW))
+    assert make[0] == str(real) and "note" not in out

@@ -59,3 +59,9 @@ def test_the_command_line_knows_the_stage():
     from test_round3 import HERE
     r = subprocess.run([sys.executable, str(HERE / "run.py"), "plan"], capture_output=True, text=True)
     assert "install 8" in r.stdout
+
+
+def test_a_run_that_two_stages_share_is_listed_once(tmp_path):
+    (tmp_path / "runs" / "codex.reminders.bare.1").mkdir(parents=True)
+    (tmp_path / "runs" / "codex.reminders.bare.1" / "score.json").write_text('{"id": "codex.reminders.bare.1", "valid": true}')
+    assert ask(f"import judge as J; from pathlib import Path; print(len(J.load(Path({str(tmp_path)!r}))))") == "1"
