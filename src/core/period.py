@@ -82,6 +82,11 @@ def later_versions(rule: dict, records: list[dict]) -> list[dict]:
     return [found[i] for i in sorted(found)]
 
 
+def earlier_versions(rule: dict, records: list[dict]) -> list[dict]:
+    """Each rule that this one replaced, directly or through other rules."""
+    return [r for r in records if any(x["id"] == rule["id"] for x in later_versions(r, records))]
+
+
 def _start_at_latest(rule: dict, records: list[dict]) -> _dt.date | None:
     """A rule starts no later than a version that replaced it."""
     later = [stated_date(r, "validFrom") for r in later_versions(rule, records)]
@@ -90,7 +95,7 @@ def _start_at_latest(rule: dict, records: list[dict]) -> _dt.date | None:
 
 def _start_at_earliest(rule: dict, records: list[dict]) -> _dt.date | None:
     """A rule starts no earlier than a version that it replaced."""
-    older = [stated_date(r, "validFrom") for r in records if any(x["id"] == rule["id"] for x in later_versions(r, records))]
+    older = [stated_date(r, "validFrom") for r in earlier_versions(rule, records)]
     return max((d for d in older if d), default=None)
 
 

@@ -236,7 +236,7 @@ class _Text:
         if p.end_basis == "worked-out":
             # The date is only as good as the start it is worked out from, and that start can be inferred.
             basis = [c for i in p.replaced_by for c in effective_claims(self.by[i]) if c["predicate"] == "validFrom"]
-            return f"{p.end} (worked out{' from an inferred date' if p.end_inferred else ''})" if short else f"{p.end} (worked out: the day before {newer} starts {self.cite(basis)})"
+            return f"{p.end} (worked out{' from an inferred claim' if p.end_inferred else ''})" if short else f"{p.end} (worked out: the day before {newer} starts {self.cite(basis)})"
         if short:
             return "open" if p.end_basis == "open" else NOT_STATED
         if p.end_basis == "open":
@@ -292,8 +292,8 @@ def _changes(rules: list[dict], t: _Text) -> list[str]:
                            "`resolve` asks about a date that this leaves open.")
             elif p_old.start and p_new.start <= p_old.start:
                 out.append("- Check the dates: the new version does not start after the old one.")
-            elif p_old.end_basis == "stated" and p_old.end >= p_new.start:
-                out.append("- Check the dates: the old version's stated end is not before the start of the new one, so both apply for a time.")
+            elif p_old.end and p_old.end >= p_new.start:
+                out.append("- Check the dates: the old version does not end before the new one starts, so both apply for a time.")
             rows, same = [["ID", f"`{old['id']}`", f"`{new['id']}`"]], []
             for pred, name in {"label": "Name", **NAMES}.items():
                 if pred == "replaces":

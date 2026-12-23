@@ -13,6 +13,50 @@
     {"purpose": "locker-fees", "as_of": "2026-05-01", "result": "resolved", "rule": "LOCKER", "members": ["M1"]},
     {"purpose": "locker-fees", "as_of": "2027-01-01", "result": "no_match", "reason": "no-rule-in-effect"}
   ],
+  "variants_note": "Added after the first review, each written by hand. THIRD is a copy of REPORT_NEW without its start and its link. The term is active member unless a case gives one.",
+  "variants": [
+    {"name": "a chain whose middle version has no date",
+     "remove": [["REPORT_NEW", "validFrom"]],
+     "add": [["THIRD", "replaces", "@REPORT_NEW"], ["THIRD", "validFrom", "2026-10-01"]],
+     "resolve": [
+       {"purpose": "monthly-report", "as_of": "2025-12-31", "result": "no_match", "reason": "no-rule-in-effect"},
+       {"purpose": "monthly-report", "as_of": "2026-08-01", "result": "clarify", "reason": "period-not-stated", "scopes": ["REPORT_OLD", "REPORT_NEW"]},
+       {"purpose": "monthly-report", "as_of": "2026-09-30", "result": "clarify", "reason": "period-not-stated", "scopes": ["REPORT_OLD", "REPORT_NEW"]},
+       {"purpose": "monthly-report", "as_of": "2026-10-01", "result": "resolved", "rule": "THIRD"}]},
+    {"name": "a chain with every date",
+     "add": [["THIRD", "replaces", "@REPORT_NEW"], ["THIRD", "validFrom", "2026-10-01"]],
+     "resolve": [
+       {"purpose": "monthly-report", "as_of": "2026-06-30", "result": "resolved", "rule": "REPORT_OLD"},
+       {"purpose": "monthly-report", "as_of": "2026-09-30", "result": "resolved", "rule": "REPORT_NEW"},
+       {"purpose": "monthly-report", "as_of": "2026-10-01", "result": "resolved", "rule": "THIRD"}]},
+    {"name": "two rules replace one, on different days",
+     "add": [["THIRD", "replaces", "@REPORT_OLD"], ["THIRD", "validFrom", "2026-09-01"]],
+     "resolve": [
+       {"purpose": "monthly-report", "as_of": "2026-06-30", "result": "resolved", "rule": "REPORT_OLD"},
+       {"purpose": "monthly-report", "as_of": "2026-08-01", "result": "clarify", "reason": "period-not-stated", "scopes": ["REPORT_OLD", "REPORT_NEW"]},
+       {"purpose": "monthly-report", "as_of": "2026-09-01", "result": "clarify", "reason": "ambiguous", "scopes": ["REPORT_NEW", "THIRD"]}]},
+    {"name": "two rules replace one, and one has a new name",
+     "remove": [["THIRD", "alias"]],
+     "add": [["THIRD", "replaces", "@REPORT_OLD"], ["THIRD", "validFrom", "2026-09-01"], ["THIRD", "alias", "counted member"]],
+     "resolve": [
+       {"purpose": "monthly-report", "as_of": "2026-09-01", "result": "clarify", "reason": "ambiguous", "scopes": ["REPORT_NEW", "THIRD"]},
+       {"term": "counted member", "purpose": "monthly-report", "as_of": "2026-09-01", "result": "clarify", "reason": "ambiguous", "scopes": ["REPORT_NEW", "THIRD"]}]},
+    {"name": "two rules replace one, each for its own purpose",
+     "remove": [["THIRD", "purpose"]],
+     "add": [["THIRD", "replaces", "@REPORT_OLD"], ["THIRD", "validFrom", "2026-07-01"], ["THIRD", "purpose", "yearly-report"]],
+     "resolve": [
+       {"purpose": "monthly-report", "as_of": "2026-08-01", "result": "resolved", "rule": "REPORT_NEW"},
+       {"purpose": "yearly-report", "as_of": "2026-08-01", "result": "resolved", "rule": "THIRD"}]},
+    {"name": "a new name, and an old version that ends late",
+     "remove": [["REPORT_NEW", "alias"]],
+     "add": [["REPORT_OLD", "validTo", "2026-08-31"], ["REPORT_NEW", "alias", "counted member"]],
+     "resolve": [
+       {"purpose": "monthly-report", "as_of": "2026-06-30", "result": "resolved", "rule": "REPORT_OLD"},
+       {"purpose": "monthly-report", "as_of": "2026-08-01", "result": "clarify", "reason": "ambiguous", "scopes": ["REPORT_OLD", "REPORT_NEW"]},
+       {"term": "counted member", "purpose": "monthly-report", "as_of": "2026-08-01", "result": "clarify", "reason": "ambiguous", "scopes": ["REPORT_OLD", "REPORT_NEW"]},
+       {"purpose": "monthly-report", "as_of": "2026-09-01", "result": "no_match", "reason": "no-rule-in-effect"},
+       {"term": "counted member", "purpose": "monthly-report", "as_of": "2026-09-01", "result": "resolved", "rule": "REPORT_NEW"}]}
+  ],
   "changes": [["REPORT_NEW", "REPORT_OLD"], ["NEWS_NEW", "NEWS_OLD"]],
   "conflicts": [["LOCKER", "allowedStatus"]],
   "ends": {

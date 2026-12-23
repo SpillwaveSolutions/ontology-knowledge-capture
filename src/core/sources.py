@@ -81,7 +81,7 @@ def source_date(text: str) -> dict:
         return {}
     for k in DATE_FIELDS if isinstance(head, dict) else ():
         try:
-            day = re.match(r"(\d{4}-\d\d-\d\d)([T ]|$)", str(head.get(k)))
+            day = re.match(r"(\d{4}-\d\d-\d\d)([Tt ]\d\d?:\d\d.*)?$", str(head.get(k)))
             return {"date": str(_dt.date.fromisoformat(day.group(1))), "date_field": k}
         except (AttributeError, ValueError):
             continue

@@ -44,13 +44,14 @@ Rules for the agent:
 - Report `clarify` results as a question with the listed options. Never pick a purpose or date.
 - Report `no_match` reasons as they are. Never fall back to another revision.
 - `no-rule-in-effect` means that the answer cannot be determined for that date. Say that first. Never say
-  "none", "no one" or "zero": the ontology does not say so. If it lists `replaced_by`, name the newer rule, but don't answer from it.
+  "none", "no one" or "zero": the ontology does not say so. If it lists `replaced_by`, name the newer rule, but don't answer from it. If it lists `scopes`, a date behind this answer is not
+  stated by a source: say so.
 - `period-not-stated` is a `clarify` result: the sources do not say which of the listed rules was in effect on that date. Ask which
   one applies. Do not pick the newer one.
 - `purpose-not-stated` is a `clarify` result: no source says what one of the listed rules is for. Ask which one applies.
 - A `period` with `valid_to_basis: worked-out` has an end date that no source states: it is the day before the newer version starts.
   `inferred` and `worked-out-from-inferred` mean that no source gives the date, or the start behind it, in so many words. Say so when you give the date.
-  `open` means that no end is stated and no newer version is recorded.
+  `valid_from_basis: inferred` says the same about the start. `open` means that no end is stated and no newer version is recorded.
 - `members_not_determined` lists what the sources leave out. Report it, and give no list.
 - If the user asks you to draft claims and a source says that a rule changed, draft one rule for each version, and link the new one
   to the old one with `replaces`, pinned to the source that says so. Do not draft that link only because a source is newer. If two
@@ -67,7 +68,7 @@ Rules for the agent:
   manifest's `assertions` hold claims drafted from every source, refused ones too, so don't open the manifest either. Passing its path to a command is fine.
   If the user asks what a refused source says, tell them that it is refused and why.
 - Error `no-evidence`, or exit code 3 from `ingest`: no claim was admitted. Report the refusals. There is no document.
-- Error `invalid-claims`: the manifest has a claim that ONKC cannot use. Report the predicate and the entry. Do not change or
+- Error `invalid-claims`: the manifest has a claim that ONKC cannot use. Report the predicate and the entry. A loop has no entry: report the rule in `subject`. Do not change or
   remove the claim unless the user agrees.
 - Error `disposition-mismatch`: the reviewer's dispositions do not fit the current conflicts. Do not edit them. The reviewer
   must decide again. If it lists refusals, report them too: a source that is now refused can be the reason.

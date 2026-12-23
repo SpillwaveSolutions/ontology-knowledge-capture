@@ -202,50 +202,38 @@ def set_value(pack, entry_name, predicate, value, basis="observed"):
             a["object"], a["basis"] = {"value": value}, basis
 
 
-def add_version(pack, letter, *claims):
-    """One more version of the report rule, in the newest source: a copy of the second one with other claims."""
-    ident = ID["REPORT_NEW"][:-1] + letter
-    pack[0]["subjects"].append({**next(s for s in pack[0]["subjects"] if s["id"] == ID["REPORT_NEW"]), "id": ident})
-    e = entry(pack[0], "report-change")
-    copies = [{**a, "subject": ident} for a in e if a["subject"] == ID["REPORT_NEW"] and a["predicate"] not in ("replaces", "validFrom")]
-    links = [{"subject": ident, "predicate": p, "basis": "observed", "object": o} for p, o in claims]
-    e += copies + links
-    return ident
-
-
 def rules_of(got):
     return [got["rule"]] if "rule" in got else [s["rule"] for s in got["scopes"]]
 
 
-def test_a_chain_with_a_middle_version_without_a_date(pack):
-    # The first starts in January, the second at an unknown date, the third on October 1.
-    without(pack[0], "REPORT_NEW", "validFrom")
-    third = add_version(pack, "C", ("replaces", {"id": ID["REPORT_NEW"]}), ("validFrom", {"value": "2026-10-01"}))
+THIRD = ID["REPORT_NEW"][:-1] + "C"
+
+
+@pytest.mark.parametrize("variant", EXPECTED["variants"], ids=lambda v: v["name"])
+def test_variants_match_the_expected_answers(pack, variant, monkeypatch):
+    monkeypatch.setitem(ID, "THIRD", THIRD)
+    claims = entry(pack[0], "report-change")
+    if any(name == "THIRD" for name, *_ in variant["add"]):
+        pack[0]["subjects"].append({**next(s for s in pack[0]["subjects"] if s["id"] == ID["REPORT_NEW"]), "id": THIRD})
+        claims += [{**a, "subject": THIRD} for a in claims if a["subject"] == ID["REPORT_NEW"] and a["predicate"] not in ("replaces", "validFrom")]
+    for name, predicate in variant.get("remove", []):
+        without(pack[0], name, predicate)
+    entry(pack[0], "report-change").extend(claim(*c) for c in variant["add"])
     snap = sealed(pack)
-    assert ask(snap, "monthly-report", "2025-12-31")["reason"] == "no-rule-in-effect"
-    got = ask(snap, "monthly-report", "2026-08-01")
-    assert got["reason"] == "period-not-stated" and rules_of(got) == [ID["REPORT_OLD"], ID["REPORT_NEW"]]
-    got = ask(snap, "monthly-report", "2026-10-01")
-    assert got["result"] == "resolved" and rules_of(got) == [third]
-    assert "- Valid to: 2026-09-30 (worked out" in block(render(snap["manifest"]["records"]), "REPORT_NEW")
+    for case in variant["resolve"]:
+        got = ask(snap, case["purpose"], case["as_of"], case.get("term", "active member"))
+        assert (got["result"], got.get("reason")) == (case["result"], case.get("reason")), case
+        assert got.get("rule") == ID.get(case.get("rule")), case
+        if "scopes" in case:
+            assert rules_of(got) == [ID[n] for n in case["scopes"]], case
 
 
-def test_a_chain_with_every_date(pack):
-    third = add_version(pack, "C", ("replaces", {"id": ID["REPORT_NEW"]}), ("validFrom", {"value": "2026-10-01"}))
-    snap = sealed(pack)
-    assert [rules_of(ask(snap, "monthly-report", d))[0] for d in ("2026-06-30", "2026-07-01", "2026-09-30", "2026-10-01")] == [
-        ID["REPORT_OLD"], ID["REPORT_NEW"], ID["REPORT_NEW"], third]
-
-
-def test_one_rule_with_two_replacements(pack):
-    # One starts on July 1, the other on September 1. In between, nothing says whether the old one still counts.
-    other = add_version(pack, "C", ("replaces", {"id": ID["REPORT_OLD"]}), ("validFrom", {"value": "2026-09-01"}))
-    snap = sealed(pack)
-    assert rules_of(ask(snap, "monthly-report", "2026-06-30")) == [ID["REPORT_OLD"]]
-    got = ask(snap, "monthly-report", "2026-08-01")
-    assert got["reason"] == "period-not-stated" and rules_of(got) == [ID["REPORT_OLD"], ID["REPORT_NEW"]]
-    got = ask(snap, "monthly-report", "2026-09-01")
-    assert got["reason"] == "ambiguous" and rules_of(got) == [ID["REPORT_NEW"], other]
+def test_no_rule_in_effect_shows_a_date_that_is_not_stated(pack):
+    set_value(pack, "report-change", "alias", "counted member")
+    set_value(pack, "report-change", "validFrom", "2026-07-01", "inferred")
+    got = ask(sealed(pack), "monthly-report", "2026-08-01")
+    assert got["reason"] == "no-rule-in-effect"
+    assert [(r["valid_to"], r["valid_to_basis"]) for r in got["scopes"]] == [("2026-06-30", "worked-out-from-inferred")]
 
 
 @pytest.mark.parametrize("predicate,value", [("alias", "counted member"), ("purpose", "yearly-report")])
@@ -274,7 +262,7 @@ def test_an_inferred_date_is_marked_everywhere(pack, tmp_path):
     entry(pack[0], "newsletter-change").append({**claim("NEWS_NEW", "validFrom", "2026-04-01"), "basis": "inferred"})
     snap = sealed(pack)
     doc = render(snap["manifest"]["records"])
-    assert "| 2026-01-01 | 2026-06-15 (inferred) |" in doc and "| 2026-02-01 | 2026-03-31 (worked out from an inferred date) |" in doc
+    assert "| 2026-01-01 | 2026-06-15 (inferred) |" in doc and "| 2026-02-01 | 2026-03-31 (worked out from an inferred claim) |" in doc
     assert "| 2026-04-01 (inferred) | open |" in doc
     assert ask(snap, "monthly-report", "2026-06-01")["period"] == {"valid_from": "2026-01-01", "valid_to": "2026-06-15", "valid_to_basis": "inferred"}
     assert ask(snap, "newsletter", "2026-03-01")["period"]["valid_to_basis"] == "worked-out-from-inferred"
@@ -300,11 +288,17 @@ def test_a_disposition_credits_one_value(pack):
         build_records(cand, disp)
 
 
-def test_a_date_column_without_a_name_gives_no_list(pack, tmp_path):
-    without(pack[0], "EFFECTIVE", "field")
+@pytest.mark.parametrize("change,missing", [
+    (lambda m: without(m, "EFFECTIVE", "field"), "date column"),
+    (lambda m: without(m, "EFFECTIVE", "datatype"), "column type"),
+    (lambda m: (without(m, "EFFECTIVE", "datatype"), entry(m, "report-rule").append(claim("EFFECTIVE", "datatype", "xsd:dateTime"))), "date column"),
+    (lambda m: (without(m, "STATUS", "datatype"), entry(m, "report-rule").append(claim("STATUS", "datatype", "xsd:date"))), "which date column counts"),
+])
+def test_an_unclear_date_column_gives_no_list(pack, tmp_path, change, missing):
+    change(pack[0])
     snap = sealed(pack)
     got = ask(snap, "monthly-report", "2026-07-01")
-    assert got["members_not_determined"] == ["date column"] and "members" not in got
+    assert got["members_not_determined"] == [missing] and "members" not in got
     with pytest.raises(ExportRefused) as e:
         export(snap, True, tmp_path / "out", O.prof())
     assert e.value.code == "refuse:incomplete"
@@ -384,7 +378,8 @@ def test_a_wrong_link_or_date_stops_the_review(pack, bad, reason):
     ("date: next week\ndecided: '2026-02-01'", {"date": "2026-02-01", "date_field": "decided"}),
     ("timestamp: 2026-02-03T08:00:00Z", {"date": "2026-02-03", "date_field": "timestamp"}),
     ("timestamp: 2026-02-03\ncreated: 2026-01-09", {"date": "2026-01-09", "date_field": "created"}),
-    ("date: 2026-01-01oops", {}), ("a: " + "[" * 5000, {}),
+    ("date: 2026-01-01oops", {}), ("date: 2026-01-01Toops", {}),
+    ("date: '2026-01-01t09:30'", {"date": "2026-01-01", "date_field": "date"}), ("a: " + "[" * 5000, {}),
     ("date: 2026-02-30", {}), ("title: [", {}), ("- a list", {}), ("title: x", {}),
 ])
 def test_source_dates(head, want):
