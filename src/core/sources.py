@@ -13,6 +13,9 @@ from pathlib import Path
 from .canon import digest, jcs, sha256_hex
 
 ANCHOR_RE = re.compile(r"^(#{1,6}) .*\{#([a-z0-9-]+)\}\s*$")
+HEADING_RE = re.compile(r"^ {0,3}(#{1,6})(\s|$)")
+# A line such as ```x``` is inline code: the text after an opening fence holds no backtick.
+FENCE_RE = re.compile(r"^ {0,3}(`{3,}(?!.*`)|~{3,})")
 GRANT_KEYS = ("family", "source_id", "root", "relative_path", "revision", "anchor")
 PIN_KEYS = ("family", "source_id", "relative_path", "revision", "anchor")
 
@@ -62,20 +65,36 @@ def pin_of(entry: dict) -> dict:
     return {k: entry[k] for k in PIN_KEYS}
 
 
+def _fence(line: str, fence: str | None) -> str | None:
+    """The code block that is open after this line, by its opening fence."""
+    f = FENCE_RE.match(line)
+    if not fence:
+        return f.group(1) if f else None
+    # Only a bare fence of the same kind, at least as long, closes a code block.
+    return None if f and f.group(1).startswith(fence) and not line.strip().strip(fence[0]) else fence
+
+
 def section(text: str, anchor: str) -> str | None:
-    lines, out, level = text.splitlines(), None, 0
-    for line in lines:
-        m = ANCHOR_RE.match(line)
-        if m:
-            lvl = len(m.group(1))
-            if out is not None and lvl <= level:
-                break
-            if m.group(2) == anchor:
-                out, level = [], lvl
-                continue
+    """The text under an anchored heading, up to the next heading of its level or above, anchored or not.
+
+    Headings in a code block do not count. None if there is no such section, or if its end is in doubt: a
+    code block in it that is never closed, or that holds an anchored heading. The text after that point may
+    belong to a section that has no grant."""
+    out, level, fence = None, 0, None
+    for line in text.splitlines():
+        h, m = HEADING_RE.match(line), ANCHOR_RE.match(line)
+        was, fence = fence, _fence(line, fence)
+        if was:
+            if out is not None and h and ANCHOR_RE.match(line.strip()):
+                return None
+        elif h and out is not None and len(h.group(1)) <= level:
+            return "\n".join(out)
+        elif m and out is None and m.group(2) == anchor:
+            out, level = [], len(m.group(1))
+            continue
         if out is not None:
             out.append(line)
-    return None if out is None else "\n".join(out)
+    return None if out is None or fence else "\n".join(out)
 
 
 def open_pinned(entry: dict, fixture_root: Path, scope: EvidenceScope, reader: SourceReader,
@@ -113,20 +132,26 @@ def open_pinned(entry: dict, fixture_root: Path, scope: EvidenceScope, reader: S
     return (text, body) if with_text else body
 
 
-def parse_rows(section_text: str) -> list[dict]:
-    """Parse the first Markdown table in a section into row dicts."""
-    rows, header = [], None
+def table(section_text: str) -> list[dict] | None:
+    """The rows of the first Markdown table: a header line, a line of dashes, then the rows. None if there is
+    no table. A table in a code block is an example, not data."""
+    lines, fence = [], None
     for line in section_text.splitlines():
-        line = line.strip()
-        if not line.startswith("|"):
-            if header and rows:
-                break
-            continue
-        cells = [c.strip() for c in line.strip("|").split("|")]
-        if header is None:
-            header = cells
-        elif set("".join(cells)) <= set("-: "):
-            continue
-        else:
-            rows.append(dict(zip(header, cells)))
-    return rows
+        was, fence = fence, _fence(line, fence)
+        lines.append("" if was or fence else line.strip())
+    cells = lambda x: [c.strip() for c in x.strip("|").split("|")]  # noqa: E731
+    dashes = lambda x: x.startswith("|") and "-" in x and set(x) <= set("|-: ")  # noqa: E731
+    for i, line in enumerate(lines[:-1]):
+        if line.startswith("|") and not dashes(line) and dashes(lines[i + 1]) and len(cells(line)) == len(cells(lines[i + 1])):
+            rows = []
+            for row in lines[i + 2:]:
+                if not row.startswith("|"):
+                    break
+                if not dashes(row):
+                    rows.append(dict(zip(cells(line), cells(row))))
+            return rows
+    return None
+
+
+def parse_rows(section_text: str) -> list[dict]:
+    return table(section_text) or []

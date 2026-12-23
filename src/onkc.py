@@ -46,9 +46,27 @@ def write_new(path: Path, data: bytes) -> bool:
 
 
 def main(argv=None) -> int:
+    from core.ingest import InvalidClaims, NoEvidence
     from core.resolve import InvalidRowDate
+    from core.snapshot import DispositionError
     try:
         return _main(sys.argv[1:] if argv is None else argv)
+    except InvalidClaims as e:
+        _print({"envelope": "onkc.error/1", "error": "invalid-claims", "refusals": e.refusals,
+                "note": "The manifest has a claim that cannot be used, so nothing was written. An allowedStatus value must be "
+                        "a list of text, a transition needs from, to and event, a link to a record needs its id, "
+                        "and every predicate must be a known one. Correct the claim, or remove it on purpose."})
+        return 2
+    except DispositionError as e:
+        _print({"envelope": "onkc.error/1", "error": "disposition-mismatch", "reason": str(e), "refusals": getattr(e, "refusals", []),
+                "note": "The dispositions do not match the conflicts in this evidence, so nothing was written. "
+                        "The reviewer must look at the conflicts again."})
+        return 2
+    except NoEvidence as e:
+        _print({"envelope": "onkc.error/1", "error": "no-evidence", "refusals": e.refusals,
+                "note": "No claim was admitted, so there is nothing to review and nothing was written. "
+                        "Check that the scope file grants the sources and that the manifest has claims."})
+        return 2
     except InvalidRowDate as e:
         _print({"envelope": "onkc.error/1", "error": "invalid-row-date", "value": str(e),
                 "note": "A row that this request needs has a value that is not a valid YYYY-MM-DD date, so there is no list for it. "
@@ -75,9 +93,8 @@ def _main(argv) -> int:
     p.add_argument("--profiles", default=str(DEFAULT_PROFILES))
     a = ap.parse_args(argv)
     if a.cmd == "render":
-        from core.ingest import ingest
-        from core.pipeline import load_json
-        from core.snapshot import build_records
+        from core.ingest import check_reviewable, ingest
+        from core.pipeline import load_json, records_for
         from core.sources import EvidenceScope
         from views.render import render
         if inside(Path(a.out), Path(a.fixture_root).resolve(strict=True)):
@@ -86,13 +103,14 @@ def _main(argv) -> int:
             return 2
         cand = ingest(load_json(Path(a.manifest)), Path(a.fixture_root),
                       EvidenceScope.from_json(load_json(Path(a.scope))))
+        check_reviewable(cand)
         disp = load_json(Path(a.dispositions))["dispositions"] if a.dispositions else []
-        if not write_new(Path(a.out), render(build_records(cand, disp)).encode()):
+        if not write_new(Path(a.out), render(records_for(cand, disp)).encode()):
             _print({"envelope": "onkc.error/1", "error": "output-exists", "out": a.out,
                     "note": "This path already holds something else, and render never replaces it. "
                             "Choose a new path, or ask the user to move the old file."})
             return 2
-        _print({"envelope": "onkc.rendered/1", "out": a.out, "approved": False})
+        _print({"envelope": "onkc.rendered/1", "out": a.out, "approved": False, "refusals": cand["refusals"]})
         return 0
     from core.store import Store
     from exports.export import ExportRefused, export_from_store

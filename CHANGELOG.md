@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+Fixes from the first trial on a real, private project. In that trial, the 0.1.1 review document answered none of ten prepared questions in full.
+
+- **The review document shows what you approve.** It now has each definition, other name, status column, source column and relation, each with its source and whether it was inferred. Text from a source prints as plain text, so it cannot hide itself or look like a source mark. Records that share a name also show their ID. A value that no source gives reads "not stated". A conflict shows the candidate values, not only their claim IDs.
+- **`render` no longer stops with a Python error** when sources disagree about a table, column or type, or when a column has no type.
+- **The schema view** draws each table on its own and reads `schema.table.column` names correctly. The lifecycle view shows every class that has status changes, not only the first.
+- **No evidence is an error.** When no claim is admitted, `render` and `seal` stop with `no-evidence` and write nothing, and `ingest` exits with code 3. `render` also lists the refused sources.
+- **A claim that cannot be used stops `render` and `seal`** with `invalid-claims`: a status set that is not a list of text values, or is empty, a status change without `from`, `to` and `event`, a link without the `id` of a record, or an unknown predicate. Leaving it out could hide a conflict. Dispositions that do not fit the conflicts now give the error `disposition-mismatch` instead of a Python error.
+- **A section ends at the next heading of its level or above,** also when that heading has no anchor. Before, it ran on into later sections. If a row table sits under such a heading, give that heading the anchor: a rows entry without a table is now refused as `no-table`. A table needs a header and a line of dashes, and one in a code block is an example, not data. Headings in a code block do not count. A section whose end is in doubt is refused as `anchor-missing`: one with a code block that is never closed, or with an anchored heading in a code block.
+- **The skill text** explains the new errors. It was not tested again with real models.
+
+The review document's text changed, so the locked test digests changed too. Versions that were sealed before keep their own document and digest. One kind stops working: if its row table was under a later heading without an anchor, its section ran on into another table, its section has such a code block, or its rows came from an example or from lines without a line of dashes, it now fails with `rows-not-bound` and needs a new revision and review. Known limits that the trial also showed and that this does not change: a rule can only list allowed statuses for a fixed period, sources need heading anchors, and `review` accepts only the test replay, so there is no route yet for a real approval.
+
 ## 0.1.1 (2026-12-23)
 
 - **Fixed: the install command for missing Python packages.** In 0.1.0, the command used `pip install` for whichever Python `python3` starts. Homebrew and Debian refuse this, and Homebrew's current Python is newer than the versions tested here. The command now finds Python 3.11 to 3.13 and makes a private environment in `~/.local/share/onkc/venv`. `onkc` uses that environment when a package is missing. It still installs nothing by itself.

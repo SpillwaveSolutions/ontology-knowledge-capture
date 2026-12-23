@@ -5,7 +5,7 @@ from pathlib import Path
 
 import yaml
 
-from .snapshot import value
+from .snapshot import values
 
 class _NoAliasDumper(yaml.SafeDumper):
     def ignore_aliases(self, data):
@@ -16,8 +16,7 @@ TYPE_DIRS = {"OntologyConcept": "concepts", "Property": "properties", "BusinessR
 
 
 def record_to_markdown(rec: dict) -> str:
-    label = value(rec, "label")
-    title = label["value"] if label else rec["id"]
+    title = " vs ".join(str(v["value"]) for v in values(rec, "label")) or rec["id"]
     meta = {"type": rec["type"], "title": title, "status": "draft", "x-onkc-id": rec["id"],
             "x-onkc-kind": rec["kind"], "x-onkc-claims": rec["claims"], "x-onkc-dispositions": rec["dispositions"]}
     lines = [f"# {title}", "", "| Claim | Predicate | Value | Basis | Status | Source | Anchor | Conflict |",
