@@ -483,8 +483,10 @@ def render_review(records: list, rev_key: str) -> tuple[str, dict]:
     sources = []
     for n, k in enumerate(order, 1):
         p = pin_at[k]
+        header = (FIX / "sources" / p["relative_path"]).read_text(encoding="utf-8").split("---")[1]
+        assert "date:" not in header, "this renderer expects sources without a date"
         sources.append(f"- S{n}: `{p['source_id']}` ({p['family'].upper()}), file `{p['relative_path']}`, "
-                       f"section `{p['anchor']}`, revision `{p['revision'][:12]}`")
+                       f"section `{p['anchor']}`, revision `{p['revision'][:12]}`, date not stated")
     doc = "\n".join([
         "# Enrollment ontology review",
         "",
@@ -1017,7 +1019,7 @@ def main() -> int:
             "files": {
                 "ontology.ttl": {"standard": "RDF 1.1 Turtle", "vocabularies": ["SKOS", "RDFS", "DCMI Terms"],
                                  "carries": ["identity", "labels", "aliases", "definitions", "approval",
-                                             "provenance", "scoped rule descriptions", "field mappings"]},
+                                             "provenance", "scoped rule descriptions", "rule replacements", "field mappings"]},
                 "declarations.ttl": {"standard": "OWL 2 declarations", "allow": [
                     "owl:Ontology", "owl:versionIRI", "owl:Class", "owl:ObjectProperty", "owl:DatatypeProperty",
                     "rdfs:subClassOf", "rdfs:subPropertyOf", "rdfs:label", "rdfs:comment", "rdfs:isDefinedBy",
@@ -1031,7 +1033,7 @@ def main() -> int:
                                     "purpose/date and supplies focus nodes"},
             },
             "material": ["purpose", "period", "identity", "approval", "provenance", "allowedStatus",
-                         "distinctBy"],
+                         "distinctBy", "replaces"],
             "refuse_on_material_loss": True,
         }],
     }

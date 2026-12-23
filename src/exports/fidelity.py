@@ -14,9 +14,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from core.resolve import _date_column, _members as core_members, row_date  # noqa: E402
+from core.period import period  # noqa: E402
 from core.snapshot import value  # noqa: E402
 
-from .mapping import Profile, _status_set  # noqa: E402
+from .mapping import PERIOD_NAMES, Profile, _status_set, period_facts  # noqa: E402
 from .receipts import G  # noqa: E402
 from .terms import RDF, SH, XSD, IRI  # noqa: E402
 
@@ -73,8 +74,7 @@ def representations(onto: G, shapes: G, rule_iri: IRI, prof: Profile) -> dict:
     out = {}
     for f, g, s in (("ontology.ttl", onto, rule_iri), ("shapes.ttl", shapes, shape)):
         out[f] = {"purpose": {o.value for o in g.objs(s, P + "purpose")},
-                  "validFrom": {o.value for o in g.objs(s, P + "validFrom")},
-                  "validTo": {o.value for o in g.objs(s, P + "validTo")},
+                  "period": {(n, o.value) for n in PERIOD_NAMES for o in g.objs(s, P + n)},
                   "distinctBy": set(g.objs(s, P + "distinctBy"))}
     out["ontology.ttl"]["status"] = [frozenset(o.value for o in onto.objs(rule_iri, P + "allowedStatus"))]
     out["ontology.ttl"]["status"] = [x for x in out["ontology.ttl"]["status"] if x]
@@ -96,25 +96,26 @@ def check(manifest: dict, graphs: dict, rows: list[dict], prof: Profile) -> dict
         approved_allowed = sorted(_status_set(rule))
         d_id = value(rule, "distinctBy")["id"]
         approved_d_field = value(by[d_id], "field")["value"]
-        as_of = value(rule, "validTo")["value"]
-        day = _dt.date.fromisoformat(as_of)
+        when = period(rule, manifest["records"])
+        # The last day of the rule. A rule without one is compared on its first day, or not by its members.
+        day = when.end or when.start
+        as_of = str(day) if day else None
         approved_date = _date_column(rule, snapshot)
-        expect = core_members(rule, snapshot, rows, day)
+        expect = core_members(rule, snapshot, rows, day) if day else None
         got = exported_rule(onto, shapes, x, prof)
         # Compared on its own, and first: the member lists can agree by luck when no row
         # starts late, and a wrong column may hold no dates at all.
         date_ok = _col(got["date_field"]) == approved_date
-        members = None if not date_ok else _members(rows, _col(got["status_field"]), _col(got["distinct_field"]), got["allowed"],
+        members = None if not date_ok or not day else _members(rows, _col(got["status_field"]), _col(got["distinct_field"]), got["allowed"],
                            _col(got["date_field"]), day)
         reps = representations(onto, shapes, x, prof)
-        want = {"purpose": {value(rule, "purpose")["value"]}, "validFrom": {value(rule, "validFrom")["value"]},
-                "validTo": {value(rule, "validTo")["value"]}, "distinctBy": {prof.iri(d_id)}}
+        want = {"purpose": {value(rule, "purpose")["value"]}, "period": {(n, v.value) for n, v in period_facts(rule, manifest["records"])}, "distinctBy": {prof.iri(d_id)}}
         bad = {"status": False, "grain": False, "purpose": False, "period": False}
         for f, r in reps.items():
             bad["status"] |= any(set(s) != set(approved_allowed) for s in r["status"])
             bad["grain"] |= bool(r["distinctBy"]) and r["distinctBy"] != want["distinctBy"]
             bad["purpose"] |= bool(r["purpose"]) and r["purpose"] != want["purpose"]
-            bad["period"] |= any(bool(r[k]) and r[k] != want[k] for k in ("validFrom", "validTo"))
+            bad["period"] |= not r["period"] <= want["period"]
         status_ok = got["allowed"] == approved_allowed and not bad["status"]
         grain_ok = (got["distinct_by"] == prof.iri(d_id) and got["distinct_field"] == approved_d_field
                     and not bad["grain"])

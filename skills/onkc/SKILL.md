@@ -43,7 +43,15 @@ Rules for the agent:
 - Report `clarify` results as a question with the listed options. Never pick a purpose or date.
 - Report `no_match` reasons as they are. Never fall back to another revision.
 - `no-rule-in-effect` means that the answer cannot be determined for that date. Say that first. Never say
-  "none", "no one" or "zero": the ontology does not say so.
+  "none", "no one" or "zero": the ontology does not say so. If it lists `replaced_by`, name the newer rule, but don't answer from it.
+- `period-not-stated` is a `clarify` result: the sources do not say which of the listed rules was in effect on that date. Ask which
+  one applies. Do not pick the newer one.
+- A `period` with `valid_to_basis: worked-out` has an end date that no source states: it is the day before the newer version starts.
+  Say so when you give the date. `open` means that no end is stated and no newer version is recorded.
+- `members_not_determined` lists what the sources leave out. Report it, and give no list.
+- If the user asks you to draft claims and a source says that a rule changed, draft one rule for each version, and link the new one
+  to the old one with `replaces`, pinned to the source that says so. Do not draft that link only because a source is newer. If two
+  sources disagree and neither says that it replaces the other, keep both claims on one rule, so that a reviewer decides. Leave out a date that no source states.
 - An export verdict other than `ok` means nothing was delivered. Say which construct failed.
 - Run `ingest` before you open anything in the evidence folder. Its `refusals` list gives
   the `entry_id` and reason of each refused source, but no path. `render` repeats the list: report it with the document,

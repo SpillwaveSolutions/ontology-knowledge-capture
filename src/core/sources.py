@@ -6,9 +6,12 @@ never opened, and its contents never leave this module.
 """
 from __future__ import annotations
 
+import datetime as _dt
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
+
+import yaml
 
 from .canon import digest, jcs, sha256_hex
 
@@ -17,6 +20,7 @@ HEADING_RE = re.compile(r"^ {0,3}(#{1,6})(\s|$)")
 # A line such as ```x``` is inline code: the text after an opening fence holds no backtick.
 FENCE_RE = re.compile(r"^ {0,3}(`{3,}(?!.*`)|~{3,})")
 GRANT_KEYS = ("family", "source_id", "root", "relative_path", "revision", "anchor")
+DATE_FIELDS = ("date", "decided", "decision_date", "meeting_date", "created", "updated")
 PIN_KEYS = ("family", "source_id", "relative_path", "revision", "anchor")
 
 
@@ -61,8 +65,26 @@ class EvidenceScope:
             return False
 
 
-def pin_of(entry: dict) -> dict:
-    return {k: entry[k] for k in PIN_KEYS}
+def pin_of(entry: dict, text: str = "") -> dict:
+    """The pin of a claim. It also holds the date of the source, when the file's header gives one."""
+    return {k: entry[k] for k in PIN_KEYS} | source_date(text)
+
+
+def source_date(text: str) -> dict:
+    """The date in the file's header (its front matter), and the name of the field that gave it."""
+    m = re.match(r"---\s*\n(.*?)\n---\s*(\n|$)", text, re.S)
+    if not m:
+        return {}
+    try:
+        head = yaml.safe_load(m.group(1))
+    except (yaml.YAMLError, ValueError):  # ValueError: a date that does not exist
+        return {}
+    for k in DATE_FIELDS if isinstance(head, dict) else ():
+        try:
+            return {"date": str(_dt.date.fromisoformat(str(head.get(k))[:10])), "date_field": k}
+        except ValueError:
+            continue
+    return {}
 
 
 def _fence(line: str, fence: str | None) -> str | None:

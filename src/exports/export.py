@@ -15,11 +15,33 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from core.snapshot import value  # noqa: E402
 from views.render import render  # noqa: E402
 
 from . import fidelity, receipts as rc  # noqa: E402
 from .mapping import FILES, Profile, build_graphs, title_of  # noqa: E402
 from .terms import IRI, Lit, turtle  # noqa: E402
+
+
+NEEDED = {
+    "class": ("label", "definition"), "concept": ("label", "definition", "conceptOf"), "object": ("label",),
+    "datatype": ("label", "datatype"), "individual": (),
+    "rule": ("label", "definition", "purpose", "appliesTo", "statusBy", "allowedStatus", "distinctBy"),
+}
+
+
+def incomplete(records: list[dict]) -> list[dict]:
+    """Records without a value that the files need. A start or end date is not one: the files can say that it is not stated."""
+    by = {r["id"]: r for r in records}
+    out = []
+    for r in sorted(records, key=lambda r: r["id"]):
+        missing = [p for p in NEEDED[r["kind"]] if value(r, p) is None]
+        if r["kind"] == "rule":
+            missing += [f"{p} column" for p in ("statusBy", "distinctBy") if p not in missing
+                        and (value(r, p)["id"] not in by or value(by[value(r, p)["id"]], "field") is None)]
+        if missing:
+            out.append({"record": r["id"], "missing": missing})
+    return out
 
 
 class ExportRefused(RuntimeError):
@@ -71,6 +93,8 @@ def export(snap: dict, approved: bool, out: Path, prof: Profile, mutate=None) ->
     want = next(d["sha256"] for d in m["documents"] if d["path"] == "review/ontology.md")
     if hashlib.sha256(doc).hexdigest() != want:
         raise ExportRefused("refuse:review-text-mismatch")
+    if gaps := incomplete(m["records"]):
+        raise ExportRefused("refuse:incomplete", {"incomplete": gaps})
     graphs = build_graphs(m, digest, title_of({"review/ontology.md": doc}), prof)
     if mutate:
         graphs = mutate(graphs)

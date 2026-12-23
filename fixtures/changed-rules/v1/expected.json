@@ -1,0 +1,26 @@
+{
+  "note": "Written by hand before the code. Members follow from the rows: M1 active and M2 paused from January, M3 active from 2026-07-10, M4 closed.",
+  "resolve": [
+    {"purpose": "monthly-report", "as_of": "2025-12-31", "result": "no_match", "reason": "no-rule-in-effect"},
+    {"purpose": "monthly-report", "as_of": "2026-06-30", "result": "resolved", "rule": "REPORT_OLD", "members": ["M1", "M2"],
+     "period": {"valid_from": "2026-01-01", "valid_to": "2026-06-30", "valid_to_basis": "worked-out"}},
+    {"purpose": "monthly-report", "as_of": "2026-07-01", "result": "resolved", "rule": "REPORT_NEW", "members": ["M1"],
+     "period": {"valid_from": "2026-07-01", "valid_to": null, "valid_to_basis": "open"}},
+    {"purpose": "monthly-report", "as_of": "2030-01-01", "result": "resolved", "rule": "REPORT_NEW", "members": ["M1", "M3"],
+     "period": {"valid_from": "2026-07-01", "valid_to": null, "valid_to_basis": "open"}},
+    {"purpose": "newsletter", "as_of": "2026-01-31", "result": "no_match", "reason": "no-rule-in-effect"},
+    {"purpose": "newsletter", "as_of": "2026-05-01", "result": "clarify", "reason": "period-not-stated", "scopes": ["NEWS_OLD", "NEWS_NEW"]},
+    {"purpose": "locker-fees", "as_of": "2026-05-01", "result": "resolved", "rule": "LOCKER", "members": ["M1"]},
+    {"purpose": "locker-fees", "as_of": "2027-01-01", "result": "no_match", "reason": "no-rule-in-effect"}
+  ],
+  "changes": [["REPORT_NEW", "REPORT_OLD"], ["NEWS_NEW", "NEWS_OLD"]],
+  "conflicts": [["LOCKER", "allowedStatus"]],
+  "ends": {
+    "REPORT_OLD": "2026-06-30 (worked out: the day before",
+    "REPORT_NEW": "not stated, so in effect until a newer version replaces it",
+    "NEWS_OLD": "not stated: replaced by",
+    "NEWS_NEW": "not stated, so in effect until a newer version replaces it",
+    "LOCKER": "2026-12-31 [S"
+  },
+  "source_dates": {"report.md": "2025-12-10 (`date`)", "report-change.md": "2026-06-15 (`decided`)", "newsletter-change.md": "not stated"}
+}

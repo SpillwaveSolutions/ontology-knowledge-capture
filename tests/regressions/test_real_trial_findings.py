@@ -138,7 +138,7 @@ def test_a_missing_value_reads_as_not_stated(pack):
     doc = render(records(pack))
     assert "- Name: not stated" in block(doc, REGISTRATION)
     assert doc.count("- Valid to: not stated") == 2 and doc.count("- Definition: not stated") >= 4
-    assert "| 2026-10-01 | not stated | registered | not stated |" in doc
+    assert "| 2026-10-01 | open | registered | not stated |" in doc
 
 
 @pytest.mark.parametrize("entry,subject,predicate,obj", [

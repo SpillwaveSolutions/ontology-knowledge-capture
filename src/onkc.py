@@ -54,7 +54,8 @@ def main(argv=None) -> int:
     except InvalidClaims as e:
         _print({"envelope": "onkc.error/1", "error": "invalid-claims", "refusals": e.refusals,
                 "note": "The manifest has a claim that cannot be used, so nothing was written. An allowedStatus value must be "
-                        "a list of text, a transition needs from, to and event, a link to a record needs its id, "
+                        "a list of text, a transition needs from, to and event, a link to a record needs its id, a date must "
+                        "be YYYY-MM-DD, `replaces` must link two rules without a loop, "
                         "and every predicate must be a known one. Correct the claim, or remove it on purpose."})
         return 2
     except DispositionError as e:
@@ -118,7 +119,8 @@ def _main(argv) -> int:
     try:
         s = export_from_store(Store(Path(a.state)), Path(a.out), load_profile(Path(a.profiles)), a.digest)
     except ExportRefused as e:
-        _print({"envelope": "onkc.export/1", "verdict": e.code, "delivered": False})
+        gaps = e.detail if e.code == "refuse:incomplete" else {}
+        _print({"envelope": "onkc.export/1", "verdict": e.code, "delivered": False, **gaps})
         return 4
     _print(s)
     return 0

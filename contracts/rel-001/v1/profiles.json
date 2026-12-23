@@ -29,6 +29,7 @@
             "approval",
             "provenance",
             "scoped rule descriptions",
+            "rule replacements",
             "field mappings"
           ]
         },
@@ -83,7 +84,8 @@
         "approval",
         "provenance",
         "allowedStatus",
-        "distinctBy"
+        "distinctBy",
+        "replaces"
       ],
       "refuse_on_material_loss": true
     }

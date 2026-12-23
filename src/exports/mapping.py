@@ -12,6 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from core.canon import jcs  # noqa: E402
+from core.period import period, replaced  # noqa: E402
 from core.snapshot import effective_claims, value, values  # noqa: E402
 
 from .terms import DCT, IRI, OWL, RDF, RDFS, SH, SKOS, XSD, lit  # noqa: E402
@@ -60,6 +61,21 @@ def title_of(documents: dict[str, bytes]) -> str:
     first = documents["review/ontology.md"].decode("utf-8").splitlines()[0]
     t = first.lstrip("# ").strip()
     return t[: -len(" review")] if t.endswith(" review") else t
+
+
+PERIOD_NAMES = ("validFrom", "validTo", "validToWorkedOut", "openEnded", "notStated")
+
+
+def period_facts(rule: dict, records: list[dict]) -> list[tuple]:
+    """(name, literal) of each fact about when a rule is in effect. A date that no source states never uses the
+    name of a stated one, so a reader of the files can tell them apart."""
+    p, date = period(rule, records), XSD + "date"
+    out = [("validFrom", lit(str(p.start), date)) if p.start else ("notStated", lit("validFrom"))]
+    if p.end_basis == "stated":
+        return out + [("validTo", lit(str(p.end), date))]
+    if p.end_basis == "worked-out":
+        return out + [("validToWorkedOut", lit(str(p.end), date))]
+    return out + ([("openEnded", lit("true", XSD + "boolean"))] if p.end_basis == "open" else [("notStated", lit("validTo"))])
 
 
 def _v(rec, pred):
@@ -121,8 +137,8 @@ def build_graphs(manifest: dict, digest: str, title: str, prof: Profile) -> dict
               (x, IRI(SKOS + "prefLabel"), lit(_v(rule, "label"), lang="en")),
               (x, IRI(SKOS + "definition"), lit(_v(rule, "definition"), lang="en")),
               (x, P("purpose"), lit(_v(rule, "purpose"))),
-              (x, P("validFrom"), lit(_v(rule, "validFrom"), XSD + "date")),
-              (x, P("validTo"), lit(_v(rule, "validTo"), XSD + "date")),
+              *((x, P(n), v) for n, v in period_facts(rule, manifest["records"])),
+              *((x, IRI(DCT + "replaces"), R(i)) for i in replaced(rule)),
               (x, P("distinctBy"), R(value(rule, "distinctBy")["id"])),
               (x, P("statusBy"), R(value(rule, "statusBy")["id"])),
               (x, P("appliesTo"), R(value(rule, "appliesTo")["id"])),
@@ -178,8 +194,7 @@ def build_graphs(manifest: dict, digest: str, title: str, prof: Profile) -> dict
               (rs, IRI(RDFS + "label"), lit(_v(rule, "label"), lang="en")),
               (rs, P("scopedRule"), R(rule["id"])),
               (rs, P("purpose"), lit(_v(rule, "purpose"))),
-              (rs, P("validFrom"), lit(_v(rule, "validFrom"), XSD + "date")),
-              (rs, P("validTo"), lit(_v(rule, "validTo"), XSD + "date")),
+              *((rs, P(n), v) for n, v in period_facts(rule, manifest["records"])),
               (rs, P("distinctBy"), R(value(rule, "distinctBy")["id"])),
               (rs, IRI(SH + "property"), ps),
               (ps, IRI(RDF + "type"), IRI(SH + "PropertyShape")),

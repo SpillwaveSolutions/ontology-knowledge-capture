@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime as _dt
 
+from .period import Period, period
 from .snapshot import value, values
 
 
@@ -39,9 +40,27 @@ def _by_id(snapshot: dict) -> dict:
     return {r["id"]: r for r in snapshot["manifest"]["records"]}
 
 
-def _scope(rule: dict) -> dict:
-    return {"rule": rule["id"], "purpose": value(rule, "purpose")["value"],
-            "valid_from": value(rule, "validFrom")["value"], "valid_to": value(rule, "validTo")["value"]}
+def _text(rule: dict, predicate: str):
+    """A value, or None if no source gives it."""
+    v = value(rule, predicate)
+    return v["value"] if v else None
+
+
+def _scope(rule: dict, p: Period) -> dict:
+    out = {"rule": rule["id"], "purpose": _text(rule, "purpose")} | p.record()
+    if p.stated:
+        del out["valid_to_basis"]
+    else:
+        out["label"] = _text(rule, "label")
+    return out
+
+
+def _unknown(rule: dict, snapshot: dict) -> list[str]:
+    """What the sources do not say and a member list needs."""
+    recs = _by_id(snapshot)
+    out = [p for p in ("appliesTo", "allowedStatus", "statusBy", "distinctBy") if value(rule, p) is None]
+    return out + [f"{p} column" for p in ("statusBy", "distinctBy") if p not in out
+                  and (value(rule, p)["id"] not in recs or value(recs[value(rule, p)["id"]], "field") is None)]
 
 
 def _date_column(rule: dict, snapshot: dict) -> str | None:
@@ -90,35 +109,50 @@ def resolve(snapshot: dict | None, term: str, purpose: str | None, as_of: str | 
     named = [r for r in _rules(snapshot) if term.casefold() in _names(r)]
     if not named:
         return res("no_match", "unknown-term")
+    periods = {r["id"]: period(r, snapshot["manifest"]["records"]) for r in named}
+
+    def scopes(rules):
+        return [_scope(r, periods[r["id"]]) for r in sorted(rules, key=lambda r: r["id"])]
+
     if not purpose:
         return res("clarify", "missing-purpose",
-                   options=sorted({value(r, "purpose")["value"] for r in named}),
-                   scopes=[_scope(r) for r in sorted(named, key=lambda r: r["id"])])
+                   options=sorted({_text(r, "purpose") for r in named} - {None}), scopes=scopes(named))
     if not as_of:
         return res("clarify", "missing-as-of")
     try:
         day = _date(as_of)
     except ValueError:
         return res("clarify", "invalid-as-of")
-    for_purpose = [r for r in named if value(r, "purpose")["value"] == purpose]
+    for_purpose = [r for r in named if _text(r, "purpose") == purpose]
     if not for_purpose:
         return res("no_match", "unsupported-purpose")
-    live = [r for r in for_purpose
-            if _date(value(r, "validFrom")["value"]) <= day <= _date(value(r, "validTo")["value"])]
+    live = [r for r in for_purpose if periods[r["id"]].on(day) != "out"]
+    if any(periods[r["id"]].on(day) == "maybe" for r in live):
+        return res("clarify", "period-not-stated", scopes=scopes(live),
+                   note="The sources do not say which of these rules was in effect on this date. Ask which one applies.")
     if not live:
-        return res("no_match", "no-rule-in-effect",
+        # The newer version can have another name or purpose, so say where the answer moved to.
+        recs, seen = _by_id(snapshot), {r["id"] for r in for_purpose}
+        moved = sorted({i for r in for_purpose for i in periods[r["id"]].replaced_by} - seen)
+        more = {"replaced_by": [_scope(recs[i], period(recs[i], snapshot["manifest"]["records"]))
+                                | {"label": _text(recs[i], "label")} for i in moved]} if moved else {}
+        return res("no_match", "no-rule-in-effect", **more,
                    note="No approved rule covers this date for this purpose, so the members cannot be determined. This is not a count of zero.")
     if len(live) > 1:
-        return res("clarify", "ambiguous", scopes=[_scope(r) for r in sorted(live, key=lambda r: r["id"])])
+        return res("clarify", "ambiguous", scopes=scopes(live))
     rule = live[0]
     excluded = {x for d in rule["dispositions"] for x in d["excluded"]}
     citations = sorted({(c["pin"]["family"], c["pin"]["source_id"], c["pin"]["revision"], c["pin"]["anchor"])
                         for c in rule["claims"] if c["id"] not in excluded})
     out = res("resolved", rule=rule["id"], purpose=purpose, as_of=as_of,
-              label=value(rule, "label")["value"], definition=value(rule, "definition")["value"],
+              label=_text(rule, "label"), definition=_text(rule, "definition"),
               approved_digest=snapshot["digest"],
               citations=[{"family": f, "source_id": s, "revision": v, "anchor": a} for f, s, v, a in citations])
-    if rows is not None:
+    if not periods[rule["id"]].stated:
+        out["period"] = periods[rule["id"]].record()
+    if rows is not None and (unknown := _unknown(rule, snapshot)):
+        out["members_not_determined"] = unknown
+    elif rows is not None:
         out["members"] = _members(rule, snapshot, rows, day)
     return out
 
