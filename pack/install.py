@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Install a local ONKC package into a folder and verify it. No network.
 
-    pack/install.py dist/onkc-0.1.0.tgz <dest>
+    pack/install.py dist/onkc-0.1.1.tgz <dest>
 
 Refuses a member path that escapes <dest>, a link, or any file whose SHA-256
 differs from PACKAGE-MANIFEST.json. Prints the installed root.

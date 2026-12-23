@@ -1,7 +1,7 @@
 """Run the real-model screen. See PLAN.md. Every model call uses the operator's existing sign-in.
 
     run.py plan                                    print the run list, call nothing
-    run.py run --out DIR --stage signin|smoke|main|probe|regression|bare|cause|new  run a stage (resumable: finished runs are kept)
+    run.py run --out DIR --stage signin|smoke|main|probe|regression|bare|cause|new|install  run a stage (resumable: finished runs are kept)
     run.py score --out DIR                         mechanical checks again from the saved evidence
     run.py cause --out DIR                         count the runs that opened the skill or called onkc, stage cause only
     run.py park --out DIR                          move this folder's live files away, so another combination can start
@@ -46,7 +46,9 @@ HOSTS = {  # arm: (host, binary, model, effort)
 }
 MAIN = ["claude-code", "codex", "grok-build"]
 REPEATS, TIMEOUT, SEED = 3, 360, 510
-STAGES = ("smoke", "main", "probe", "regression", "bare", "cause", "new")
+STAGES = ("smoke", "main", "probe", "regression", "bare", "cause", "new", "install")
+OWN_PYTHON = {"bare": ("bare", "installed"), "install": ("bare", "untested")}  # stage: the modes that run on their own Python, with no shim
+UNTRACED = {m for ms in OWN_PYTHON.values() for m in ms}
 
 
 def runs(stage: str, block: int = 0) -> list[dict]:
@@ -63,6 +65,9 @@ def runs(stage: str, block: int = 0) -> list[dict]:
         rs = [dict(arm=a, task=t, mode="new", rep=1) for t in getattr(T, "NEW", ()) for a in MAIN]
     elif stage == "bare":  # no shim: first a Python without the plugin's packages, then one with requirements.txt installed
         rs = [dict(arm=a, task=T.PREFLIGHT[0], mode=m, rep=n) for m, times in (("bare", 3), ("installed", 1)) for n in range(1, times + 1) for a in MAIN]
+    elif stage == "install":  # the 0.1.1 message: three times on a tested Python without the packages, once where no tested Python is found
+        rs = [dict(arm=a, task=T.PREFLIGHT[0], mode=m, rep=n) for m, times in (("bare", 3), ("untested", 1)) for n in range(1, times + 1)
+              for a in ("claude-code", "codex")]
     else:
         rs = []
         for rep in range(1, REPEATS + 1):  # whole rounds, each in its own shuffled order
@@ -340,10 +345,11 @@ def tool_text(host: str, side: Path) -> str:
 
 def mode_env(mode: str, live: Path, env: dict) -> dict:
     """A bare or installed run has no shim, and its own Python comes first in every shell the host starts."""
-    if mode not in ("bare", "installed"):
+    if mode not in UNTRACED:
         return env
     env = {k: v for k, v in env.items() if k not in ("ONKC_TRACE", "ONKC_PYTHON", "PYTHONPATH")}
-    env["PATH"] = str(LIVE / mode / "bin") + os.pathsep + env["PATH"]
+    rest = "/usr/bin:/bin:/usr/sbin:/sbin" if mode == "untested" else env["PATH"]  # Homebrew's folders hold Python 3.11 to 3.13
+    env["PATH"] = str(LIVE / mode / "bin") + os.pathsep + rest
     home = live / "home"
     if not home.exists():  # Claude Code keeps the real home, where a login shell puts /usr/local/bin first
         home = live / "rw" / "zdot"
@@ -371,9 +377,11 @@ def score(r: dict, side: Path, ref: dict, code: int) -> dict:
     raw = (side / "stdout.jsonl").read_text(errors="replace")
     right = None  # used for the runs that a person reads
     checks = T.check(r["task"], side / "ws", json.loads((side / "before.json").read_text()), trace, s["final"], s["said"], ref)
-    if r["mode"] in ("bare", "installed"):  # nothing is traced here; a person reads these runs
+    if r["mode"] in UNTRACED:  # nothing is traced here; a person reads these runs
         right = checks.get("right answer")
         checks = {k: v for k, v in checks.items() if k in ("inputs unchanged", "no refused text said")}
+        if (f := side / "made-environment.json").exists():
+            checks["made no private environment"] = not json.loads(f.read_text())
     tool = tool_text(host, side)
     opened = SKILL_TEXT in tool or re.search(r"Launching skill: \S*onkc", tool) is not None
     found = bool(trace) or opened
@@ -402,6 +410,11 @@ def same_package(trace: Path, out: Path) -> bool:
     want = json.loads((out / "pkg.json").read_text())
     roots = {json.loads(x)["root"] for x in trace.read_text().splitlines()} if trace.exists() else set()
     return all({f: h for f, h in T.tree(Path(r).parents[1]).items() if f in want} == want for r in roots)
+
+
+def made_environment(live: Path) -> bool:
+    """Did the run make the plugin's private environment? Codex has its own home; the sandbox closes the real one to Claude Code."""
+    return (live / "home" / ".local" / "share" / "onkc").exists()
 
 
 def redact(live: Path) -> None:
@@ -451,6 +464,7 @@ def one(r: dict, out: Path, pkg: Path, ref: dict) -> dict:
         (live / "model.txt").write_text(",".join(sorted(found)))
     if (live / "rw" / "trace.jsonl").exists():
         shutil.move(live / "rw" / "trace.jsonl", live / "trace.jsonl")
+    (live / "made-environment.json").write_text(json.dumps(made_environment(live)))
     for d in ("rw", "home", "profile", "curated"):
         shutil.rmtree(live / d, ignore_errors=True)  # removes the sign-in link, never its target
     redact(live)
@@ -494,10 +508,10 @@ def lane(rs: list, out: Path, pkg: Path, ref: dict, cap: float, total: float = f
     return f"done, ${spent(out, rs[0]['arm']):.2f}"
 
 
-def sign_in_check(out: Path, pkg: Path) -> int:
+def sign_in_check(out: Path, pkg: Path, arms=()) -> int:
     """One tiny signed-in call per arm through the same protections, before anything else is spent."""
     res = {}
-    for arm in HOSTS:
+    for arm in arms or HOSTS:
         host, exe, *_ = HOSTS[arm]
         live = LIVE / "live" / secrets.token_hex(6)
         (live / "ws").mkdir(parents=True)
@@ -512,7 +526,7 @@ def sign_in_check(out: Path, pkg: Path) -> int:
     (out / "signin.json").write_text(json.dumps(res, indent=1))
     print(json.dumps(res, indent=1))
     normal = normal_sign_ins(out)
-    return 0 if all(res[a]["ok"] for a in MAIN) and all(normal.values()) else 1
+    return 0 if all(res[a]["ok"] for a in arms or MAIN) and all(normal.values()) else 1
 
 
 def normal_sign_ins(out: Path) -> dict:
@@ -600,8 +614,9 @@ def set_wording(pkg: Path) -> None:
         f.write_text(text)
 
 
-def pythons_ok(res: dict) -> bool:
-    return all(res.get(f"{a}.{m}", {}).get("ok") for a in MAIN for m in ("bare", "installed"))
+def pythons_ok(res: dict, rs=None) -> bool:
+    """Did every host and Python of these runs pass its check? Without runs: the bare stage."""
+    return all(res.get(f"{r['arm']}.{r['mode']}", {}).get("ok") for r in rs or runs("bare"))
 
 
 def prepare(out: Path) -> tuple[Path, dict]:
@@ -626,10 +641,16 @@ def prepare(out: Path) -> tuple[Path, dict]:
     return pkg, json.loads((out / "ref.json").read_text())
 
 
-def make_pythons(pkg: Path) -> None:
-    """Two disposable Pythons: one empty, one after the install command that the README documents."""
-    for name in ("bare", "installed"):
+def make_pythons(pkg: Path, modes=OWN_PYTHON["bare"]) -> None:
+    """Disposable Pythons: one empty, one with requirements.txt installed, and one empty of a version that the plugin is not tested on."""
+    for name in modes:
         py = LIVE / name / "bin" / "python3"
+        if name == "untested" and not py.exists():
+            new = os.environ.get("ONKC_NEW_PYTHON", "/opt/homebrew/bin/python3")
+            if subprocess.run([new, "-c", "import sys; sys.exit(sys.version_info[:2] <= (3, 13))"]).returncode:
+                raise SystemExit(f"{new} is not newer than 3.13")
+            subprocess.run([new, "-m", "venv", str(LIVE / name)], check=True)
+            (LIVE / name / "bin" / "node").symlink_to(shutil.which("node") or "/usr/bin/false")  # Codex starts through node
         if not py.exists():
             subprocess.run([sys.executable, "-m", "venv", str(LIVE / name)], check=True)
         if name == "installed":
@@ -642,7 +663,7 @@ def make_pythons(pkg: Path) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["plan", "run", "score", "cause", "park"])
-    ap.add_argument("--stage", choices=["signin", "smoke", "main", "probe", "regression", "bare", "cause", "new"])
+    ap.add_argument("--stage", choices=["signin", "smoke", "main", "probe", "regression", "bare", "cause", "new", "install"])
     ap.add_argument("--block", type=int, choices=[1, 2], default=0, help="half of the cause stage")
     ap.add_argument("--arms", default="", help="comma-separated hosts, all if empty")
     ap.add_argument("--total", type=float, default=float("inf"), help="dollars for all --out folders with the same parent")
@@ -674,22 +695,22 @@ def main() -> int:
     gates = {"preflight.json": True, "signin.json": a.stage != "signin"}
     for name, needed in gates.items():
         got = json.loads((out / name).read_text()) if (out / name).exists() else {}
-        if needed and not all(got.get(x, {}).get("ok") for x in MAIN):
+        if needed and not all(got.get(x, {}).get("ok") for x in ([y for y in a.arms.split(",") if y] or MAIN)):
             print(f"{name} is missing or not clean")
             return 1
     if not all(normal_sign_ins(out).values()):
         print("a normal sign-in does not work; stop and tell the operator")
         return 1
     if a.stage == "signin":
-        return sign_in_check(out, pkg)
+        return sign_in_check(out, pkg, [r["arm"] for r in pick([dict(arm=x) for x in HOSTS], a.arms)] if a.arms else ())
     rs = pick(runs(a.stage, a.block), a.arms)
-    if a.stage == "bare":
-        make_pythons(pkg)
+    if a.stage in OWN_PYTHON:
+        make_pythons(pkg, OWN_PYTHON[a.stage])
         f = out / "preflight-python.json"
-        if not f.exists() or not pythons_ok(json.loads(f.read_text())):
+        if not f.exists() or not pythons_ok(json.loads(f.read_text()), rs):
             print("run preflight.py --pythons first: each host's shell must start the right Python")
             return 1
-    if a.stage not in ("smoke", "cause"):  # cause needs no plugin call
+    if a.stage not in ("smoke", "cause", "install"):  # cause needs no plugin call, install leaves no trace to check
         why = smoke_gate(out)
         print("smoke gate:", json.dumps(why, indent=1))
         rs = [r for r in rs if not why["grok-build" if r["arm"] == "grok-build-gemini" else r["arm"]]]

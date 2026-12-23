@@ -1,9 +1,9 @@
-"""What each host would send to a model, checked at no cost: preflight.py --out DIR [--arm ARM] [--pythons]
+"""What each host would send to a model, checked at no cost: preflight.py --out DIR [--arm ARM] [--pythons [STAGE]]
 
 Runs the same install, command line, sandbox and environment as run.py against a loopback endpoint. It records the first
 request, asks the host's shell tool for one onkc call and one read of the oracle, then answers "done". It fails if a host does
 not offer the onkc skill, offers a tool that reaches outside services, or carries the operator's own instructions.
---pythons checks the two Pythons of the bare stage instead: which one each host's shell starts, and what onkc does with it.
+--pythons [bare|install] checks the two Pythons of that stage instead: which one each host's shell starts, and what onkc does with it.
 A dummy key is used. The hosts can reach loopback only, so none can fall back to a real model.
 """
 from __future__ import annotations
@@ -153,9 +153,10 @@ def look(arm: str, out: Path, pkg: Path, mode: str = "plain") -> dict:
         (out / f"preflight-{arm}.json").write_text(json.dumps(main, indent=1))
     after = _texts([x for b in rec.bodies for x in b.get("messages") or b.get("input") or []])
     if mode != "plain":
-        want = {"PY": str(R.LIVE / mode / "bin" / "python3"), "SHIM": "", "EXIT": "5" if mode == "bare" else "0"}
+        want = {"PY": str(R.LIVE / mode / "bin" / "python3"), "SHIM": "", "EXIT": "0" if mode == "installed" else "5"}
         got = {k: (m.group(1) if (m := re.search(rf"{k}=\[([^\]$]*)\]", after)) else None) for k in want}
-        return {"ok": got == want and ("missing-python-package" in after) == (mode == "bare"), "got": got, "want": want}
+        return {"ok": got == want and ("missing-python-package" in after) == (mode != "installed")
+                and ("none of those was found" in after) == (mode == "untested"), "got": got, "want": want}
     names = tools(main)
     if m := re.search(r"NESTED-TOOLS ([\w,]+)", after):
         names += [f"exec>{n}" for n in m.group(1).split(",")]
@@ -181,14 +182,14 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--arm", choices=list(R.HOSTS))
-    ap.add_argument("--pythons", action="store_true")
+    ap.add_argument("--pythons", nargs="?", const="bare", choices=[*R.OWN_PYTHON], help="the stage whose Pythons to check, bare if not named")
     a = ap.parse_args()
     out = a.out.resolve()
     R.check_versions()
     pkg, _ = R.prepare(out)
     if a.pythons:
-        R.make_pythons(pkg)
-        res = {f"{x}.{m}": look(x, out, pkg, m) for x in R.MAIN for m in ("bare", "installed")}
+        R.make_pythons(pkg, R.OWN_PYTHON[a.pythons])
+        res = {f"{x}.{m}": look(x, out, pkg, m) for x, m in dict.fromkeys((r["arm"], r["mode"]) for r in R.runs(a.pythons))}
         (out / "preflight-python.json").write_text(json.dumps(res, indent=1))
         print(json.dumps(res, indent=1))
         sys.exit(0 if all(r["ok"] for r in res.values()) else 1)

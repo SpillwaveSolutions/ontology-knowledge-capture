@@ -1,11 +1,54 @@
 #!/usr/bin/env python3
 """ONKC command line entry point. See `onkc --help`."""
 import json
+import os
 import shlex
+import shutil
 import sys
+from importlib.util import find_spec
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+try:
+    HOME = Path.home()
+except RuntimeError:  # no HOME and no passwd entry, as in some containers
+    HOME = Path("/nonexistent")
+VENV = HOME / ".local" / "share" / "onkc" / "venv"  # outside the plugin, so that an update keeps it
+PRIVATE = VENV / "bin" / "python"
+PACKAGES = ("yaml", "rdflib")
+
+
+def outside(python):
+    """This Python, or the one that it links to if it is in VENV, which --clear empties. None if both are in VENV."""
+    for p in (python, os.path.realpath(python)):
+        if Path(os.path.realpath(VENV), "bin") != Path(os.path.realpath(os.path.dirname(p))):
+            return p
+
+
+def missing_package(name) -> dict:
+    """Name the package and a command that installs into VENV only. Homebrew and Debian refuse a plain `pip install`."""
+    out = {"envelope": "onkc.error/1", "error": "missing-python-package", "missing": name}
+    here = sys.version_info[:2]
+    found = [shutil.which(p) for p in ("python3.13", "python3.12", "python3.11")]
+    if (3, 11) <= here <= (3, 13):
+        found.insert(0, getattr(sys, "_base_executable", None) or sys.executable)
+    python = next(filter(None, map(outside, filter(None, found))), None)
+    if not python:
+        python = "python3.13"
+        out["note"] = f"ONKC is tested on Python 3.11 to 3.13. This is {here[0]}.{here[1]}, and none of those was found. Install one first."
+    out["install"] = " && ".join(map(shlex.join, (
+        [python, "-m", "venv", "--clear", str(VENV)],
+        [str(PRIVATE), "-m", "pip", "install", "-r", str(ROOT / "requirements.txt")])))
+    return out
+
+
+restarted = os.environ.pop("ONKC_RESTARTED", None)  # one restart only, or a damaged environment loops without end
+if not restarted and not all(map(find_spec, PACKAGES)) and os.path.isfile(VENV / "pyvenv.cfg") and os.access(PRIVATE, os.X_OK):
+    try:
+        os.execve(PRIVATE, [str(PRIVATE), str(Path(__file__)), *sys.argv[1:]], {**os.environ, "ONKC_RESTARTED": "1"})
+    except OSError:
+        pass  # not a program: go on, and print the install command
+
 sys.path.insert(0, str(ROOT / "src"))
 sys.dont_write_bytecode = True
 try:
@@ -13,10 +56,9 @@ try:
 
     code = main()
 except ModuleNotFoundError as e:
-    if (e.name or "").split(".")[0] not in ("yaml", "rdflib"):
+    if (e.name or "").split(".")[0] not in PACKAGES:
         raise
-    print(json.dumps({"envelope": "onkc.error/1", "error": "missing-python-package", "missing": e.name,
-                      "install": shlex.join([sys.executable, "-m", "pip", "install", "-r", str(ROOT / "requirements.txt")])}, indent=2))
+    print(json.dumps(missing_package(e.name), indent=2))
     code = 5
 except OSError as e:
     print(json.dumps({"envelope": "onkc.error/1", "error": "file-error", "path": e.filename, "reason": e.strerror}, indent=2))

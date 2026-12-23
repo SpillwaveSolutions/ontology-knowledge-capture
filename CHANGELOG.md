@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1 (2026-12-23)
+
+- **Fixed: the install command for missing Python packages.** In 0.1.0, the command used `pip install` for whichever Python `python3` starts. Homebrew and Debian refuse this, and Homebrew's current Python is newer than the versions tested here. The command now finds Python 3.11 to 3.13 and makes a private environment in `~/.local/share/onkc/venv`. `onkc` uses that environment when a package is missing. It still installs nothing by itself.
+
+The skill text and the `onkc` subcommands did not change. The `missing-python-package` output did: its install command now has two steps, and it can include a note. In eight real-model runs with this output, no app gave a member list. Claude Code showed the install command unchanged in its last message and asked first in 4 of 4 runs. Codex did not meet the test's accept rule: it showed the command and asked first in 4 of 4 runs, but where nobody answered, its last message did not repeat the command in 3 of them. Look in the message before it. Two Codex runs also have a tool call with no recorded command, so an install attempt there cannot be fully excluded. Grok Build was not tested again. The known issues of 0.1.0 remain.
+
 ## 0.1.0 (2026-12-22)
 
 First release. ONKC turns project evidence from Data Engineering Knowledge Capture (DEKC) and Project Knowledge Capture (PKC) into a reviewed, versioned ontology in OKF, the knowledge graph format of the OKF plugin.
