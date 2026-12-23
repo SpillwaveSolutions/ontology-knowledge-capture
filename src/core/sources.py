@@ -20,7 +20,7 @@ HEADING_RE = re.compile(r"^ {0,3}(#{1,6})(\s|$)")
 # A line such as ```x``` is inline code: the text after an opening fence holds no backtick.
 FENCE_RE = re.compile(r"^ {0,3}(`{3,}(?!.*`)|~{3,})")
 GRANT_KEYS = ("family", "source_id", "root", "relative_path", "revision", "anchor")
-DATE_FIELDS = ("date", "decided", "decision_date", "meeting_date", "created", "updated")
+DATE_FIELDS = ("date", "decided", "decision_date", "meeting_date", "created", "updated", "timestamp")
 PIN_KEYS = ("family", "source_id", "relative_path", "revision", "anchor")
 
 

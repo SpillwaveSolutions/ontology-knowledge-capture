@@ -107,6 +107,15 @@ def test_no_end_date_appears_that_is_not_stated_or_marked(pack):
     assert lines and all("2026-06-30 (worked out" in x for x in lines)
 
 
+def test_a_worked_out_end_shows_that_its_start_is_inferred(pack):
+    for a in entry(pack[0], "report-change"):
+        if a["predicate"] == "validFrom":
+            a["basis"] = "inferred"
+    doc = render(sealed(pack)["manifest"]["records"])
+    assert "2026-06-30 (worked out: the day before Report members, second version starts [S6 inferred])" in block(doc, "REPORT_OLD")
+    assert "- Replaced by: Report members, second version [S6]\n" in block(doc, "REPORT_OLD")
+
+
 def test_the_diagram_shows_the_change_and_renders(pack):
     doc = render(sealed(pack)["manifest"]["records"])
     assert f"n_{ID['REPORT_NEW']} ..> n_{ID['REPORT_OLD']} : replaces" in doc
@@ -228,6 +237,8 @@ def test_a_wrong_link_or_date_stops_the_review(pack, bad, reason):
     ("date: 2026-03-01", {"date": "2026-03-01", "date_field": "date"}),
     ("date: 2026-03-01T09:30:00Z\ndecided: 2026-02-01", {"date": "2026-03-01", "date_field": "date"}),
     ("date: next week\ndecided: '2026-02-01'", {"date": "2026-02-01", "date_field": "decided"}),
+    ("timestamp: 2026-02-03T08:00:00Z", {"date": "2026-02-03", "date_field": "timestamp"}),
+    ("timestamp: 2026-02-03\ncreated: 2026-01-09", {"date": "2026-01-09", "date_field": "created"}),
     ("date: 2026-02-30", {}), ("title: [", {}), ("- a list", {}), ("title: x", {}),
 ])
 def test_source_dates(head, want):

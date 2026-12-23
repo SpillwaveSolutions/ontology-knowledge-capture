@@ -15,10 +15,10 @@ Fixes from the first trial on a real, private project. In that trial, the 0.1.1 
 Rules that change over time:
 
 - **A rule can replace another one.** Give each version its own rule, and link the new one to the old one with `replaces`. The link needs a source, like every claim. ONKC never decides that a newer source wins: two sources that disagree without such a link stay a conflict.
-- **The end date is optional.** Without one, a rule stays in effect until a newer version replaces it. If only the start of the newer version is stated, the older one ends the day before. That date always reads "worked out", never as a stated date.
+- **The end date is optional.** Without one, a rule stays in effect until a newer version replaces it. If only the start of the newer version is stated, the older one ends the day before. That date always reads "worked out", never as a stated date, and cites the start it comes from.
 - **A missing or disputed start date is a question.** If the sources do not say which version was in effect on a date, `resolve` answers `clarify` with the reason `period-not-stated` and lists the versions. `no-rule-in-effect` can name the rule that replaced the one you asked about.
 - **The review document has a "Changed rules" section:** one entry for each change, old beside new, with only what differs. It warns when the dates of two versions overlap or are in the wrong order.
-- **Sources show their date,** read from the file's own header (`date`, `decided`, `decision_date`, `meeting_date`, `created` or `updated`, in that order). The header is outside the granted section. ONKC reads only the date from it.
+- **Sources show their date,** read from the file's own header (`date`, `decided`, `decision_date`, `meeting_date`, `created`, `updated` or `timestamp`, in that order). The document names the field, because a `timestamp` can be the day a note was written or imported, not the day of a decision. The header is outside the granted section. ONKC reads only the date from it.
 - **The exported files carry the change:** `dcterms:replaces` in `ontology.ttl`, and separate terms for a worked-out end, an open end and a date that is not stated. An export that loses one of them is refused.
 - **Clearer stops.** A date that is not `YYYY-MM-DD`, a `replaces` link to something other than a rule, and rules that replace each other in a loop stop `render` and `seal` with `invalid-claims`. An export with a value missing stops with `refuse:incomplete` and names it, and `resolve` lists it in `members_not_determined`.
 

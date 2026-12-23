@@ -234,7 +234,9 @@ class _Text:
             return self.value(rule, "validTo")
         newer = " and ".join(self.name(i) for i in p.replaced_by)
         if p.end_basis == "worked-out":
-            return f"{p.end} (worked out)" if short else f"{p.end} (worked out: the day before {newer} starts)"
+            # The date is only as good as the start it is worked out from, and that start can be inferred.
+            basis = [c for i in p.replaced_by for c in effective_claims(self.by[i]) if c["predicate"] == "validFrom"]
+            return f"{p.end} (worked out)" if short else f"{p.end} (worked out: the day before {newer} starts {self.cite(basis)})"
         if short:
             return "open" if p.end_basis == "open" else NOT_STATED
         if p.end_basis == "open":
@@ -248,7 +250,7 @@ class _Text:
             if pred not in skip and (text or pred in EXPECTED.get(rec["kind"], ())):
                 out.append(f"- {name}: {text or NOT_STATED}")
             if pred == "replaces" and rec["kind"] == "rule":
-                out += [f"- Replaced by: {self.name(i)}" for i in period(rec, list(self.by.values())).replaced_by]
+                out += [f"- Replaced by: {self.name(i)} {self.cite(link(self.by[i], rec['id']))}" for i in period(rec, list(self.by.values())).replaced_by]
         return out
 
 
@@ -276,6 +278,11 @@ def _terms(records: list[dict], t: _Text) -> list[str]:
     return out
 
 
+def link(new: dict, old: str) -> list[dict]:
+    """The claims that say that a rule replaced another."""
+    return [c for c in effective_claims(new) if (c["predicate"], c["object"].get("id")) == ("replaces", old)]
+
+
 def _changes(rules: list[dict], t: _Text) -> list[str]:
     """One entry for each rule that replaced another: only what differs, old beside new."""
     out = []
@@ -284,7 +291,7 @@ def _changes(rules: list[dict], t: _Text) -> list[str]:
             old = t.by[i]
             p_old, p_new = period(old, list(t.by.values())), period(new, list(t.by.values()))
             out += [f"### {_md(_label(new))} replaces {_md(_label(old))}", "",
-                    f"- Source of the change: {t.cite([c for c in effective_claims(new) if (c['predicate'], c['object'].get('id')) == ('replaces', i)])}"]
+                    f"- Source of the change: {t.cite(link(new, i))}"]
             if p_new.start is None:
                 out.append("- When: the sources do not settle when the new version starts. "
                            "A question about a date after the old version started gets both versions as an answer.")
