@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from .canon import digest, jcs
-from .sources import EvidenceScope, Refusal, SourceReader, open_pinned, parse_rows, pin_of
+from .sources import EvidenceScope, Refusal, SourceReader, has_table, open_pinned, parse_rows, pin_of
 
 # Predicates that hold one value per subject. Distinct values on one subject form a conflict group.
 SINGLE_VALUED = frozenset({
@@ -53,6 +53,14 @@ def check_reviewable(candidates: dict) -> None:
         raise NoEvidence(candidates["refusals"])
 
 
+def valid_transition(obj: dict) -> bool:
+    v = obj.get("value")
+    return isinstance(v, dict) and all(isinstance(v.get(k), str) for k in ("from", "to", "event"))
+
+
+VALID = {"allowedStatus": valid_status_set, "transition": valid_transition}
+
+
 def ingest(manifest: dict, fixture_root: Path, scope: EvidenceScope, reader: SourceReader | None = None,
            drafted_by: str = "extractor") -> dict:
     """Admit every authorized, pinned assertion as a candidate claim.
@@ -69,7 +77,7 @@ def ingest(manifest: dict, fixture_root: Path, scope: EvidenceScope, reader: Sou
     for entry in manifest["entries"]:
         try:
             text, body = open_pinned(entry, fixture_root, scope, reader, with_text=True)
-            if entry["kind"] == "rows" and not any(x.strip().startswith("|") for x in body.splitlines()):
+            if entry["kind"] == "rows" and not has_table(body):
                 raise Refusal("no-table", entry)
         except Refusal as r:
             refusals.append(r.record())
@@ -84,9 +92,10 @@ def ingest(manifest: dict, fixture_root: Path, scope: EvidenceScope, reader: Sou
         for a in entry["assertions"]:
             if a["predicate"] not in PREDICATES:
                 refusals.append({"entry_id": entry["entry_id"], "reason": "unknown-predicate",
+                                 "predicate": a["predicate"], "subject": a["subject"],
                                  "ref": "ref_" + digest([a["subject"], a["predicate"]])[:16]})
                 continue
-            if a["predicate"] == "allowedStatus" and not valid_status_set(a["object"]):
+            if not VALID.get(a["predicate"], bool)(a["object"]):
                 refusals.append({"entry_id": entry["entry_id"], "reason": "invalid-value", "predicate": a["predicate"],
                                  "subject": a["subject"], "ref": "ref_" + digest([a["subject"], a["predicate"]])[:16]})
                 continue

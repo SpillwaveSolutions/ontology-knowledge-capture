@@ -68,29 +68,28 @@ def pin_of(entry: dict) -> dict:
 def section(text: str, anchor: str) -> str | None:
     """The text under an anchored heading, up to the next heading of its level or above, anchored or not.
 
-    A plain `# comment` in a code block is not a heading. An anchored one always is: a code block that is
-    never closed must not carry a section on into the next one, which may have no grant."""
+    Headings in a code block do not count. None if there is no such section, or if its end is in doubt: a
+    code block in it that is never closed, or that holds an anchored heading. The text after that point may
+    belong to a section that has no grant."""
     out, level, fence = None, 0, None
     for line in text.splitlines():
-        f, m = FENCE_RE.match(line), ANCHOR_RE.match(line)
-        if m:
-            fence = None
+        f, h, m = FENCE_RE.match(line), HEADING_RE.match(line), ANCHOR_RE.match(line)
         if fence:
+            if m and out is not None:
+                return None
             # Only a bare fence of the same kind, at least as long, closes a code block.
             if f and f.group(1).startswith(fence) and not line.strip().strip(fence[0]):
                 fence = None
         elif f:
             fence = f.group(1)
-        elif h := HEADING_RE.match(line):
-            lvl = len(h.group(1))
-            if out is not None and lvl <= level:
-                break
-            if m and m.group(2) == anchor:
-                out, level = [], lvl
-                continue
+        elif h and out is not None and len(h.group(1)) <= level:
+            return "\n".join(out)
+        elif m and out is None and m.group(2) == anchor:
+            out, level = [], len(m.group(1))
+            continue
         if out is not None:
             out.append(line)
-    return None if out is None else "\n".join(out)
+    return None if out is None or fence else "\n".join(out)
 
 
 def open_pinned(entry: dict, fixture_root: Path, scope: EvidenceScope, reader: SourceReader,
@@ -126,6 +125,12 @@ def open_pinned(entry: dict, fixture_root: Path, scope: EvidenceScope, reader: S
     if body is None:
         raise Refusal("anchor-missing", entry)
     return (text, body) if with_text else body
+
+
+def has_table(section_text: str) -> bool:
+    """Is there a table, with rows or only a header?"""
+    return bool(parse_rows(section_text)) or any(
+        re.fullmatch(r"\|[-:| ]*-[-:| ]*", x.strip()) for x in section_text.splitlines())
 
 
 def parse_rows(section_text: str) -> list[dict]:

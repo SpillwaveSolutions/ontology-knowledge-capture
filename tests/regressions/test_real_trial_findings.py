@@ -16,7 +16,7 @@ from conformance import outputs as O  # noqa: E402
 from core.ingest import ingest  # noqa: E402
 from core.okf import record_to_markdown  # noqa: E402
 from core.snapshot import build_records  # noqa: E402
-from core.sources import EvidenceScope, section  # noqa: E402
+from core.sources import EvidenceScope, has_table, section  # noqa: E402
 from views.mermaid import RendererMissing, render_svg, renderer  # noqa: E402
 from views.render import mermaid_blocks, render, views  # noqa: E402
 
@@ -71,7 +71,7 @@ def test_the_review_document_shows_every_admitted_claim_with_its_record(pack):
         for c in r["claims"]:
             o = c["object"]
             v = names[o["id"]] if "id" in o else o["value"]
-            want = ", ".join(v) if isinstance(v, list) else f"{v['from']} to {v['to']}" if isinstance(v, dict) else str(v)
+            want = ", ".join(v) if isinstance(v, list) else f"{v['from']} to {v['to']}, when {v['event']}" if isinstance(v, dict) else str(v)
             if c["predicate"] == "conceptOf":
                 want = r["id"]
             mark = number[c["pin"]["source_id"], c["pin"]["anchor"]] + (" inferred" if c["basis"] == "inferred" else "")
@@ -101,12 +101,12 @@ def test_a_record_whose_kind_and_type_differ_is_shown(pack):
 
 
 def test_source_text_cannot_hide_or_fake_anything(pack):
-    evil = "real <!-- text --> [S1] `x` *y* _z_ student_id &lt; a\\b"
+    evil = "real <!-- text --> [S1] `x` *y* _z_ __init__ student_id &lt; a\\b"
     for a in claims(pack, "registration-grain"):
         if a["predicate"] == "definition" and a["subject"] == STUDENT:
             a["object"]["value"] = evil
     line = next(x for x in block(render(records(pack)), STUDENT).splitlines() if x.startswith("- Definition"))
-    assert line == r"- Definition: real &lt;!-- text --&gt; \[S1\] \`x\` \*y\* \_z\_ student_id &amp;lt; a\\b [S3 inferred]"
+    assert line == r"- Definition: real &lt;!-- text --&gt; \[S1\] \`x\` \*y\* \_z\_ \_\_init\_\_ student_id &amp;lt; a\\b [S3 inferred]"
 
 
 def test_values_and_names_that_look_alike_are_told_apart(pack):
@@ -119,8 +119,8 @@ def test_values_and_names_that_look_alike_are_told_apart(pack):
     doc = render(records(pack))
     assert "- Allowed status: CONFLICT: " in block(doc, ADVISING)
     assert '"on-leave, registered" [S6]' in block(doc, ADVISING) and " on-leave, registered [S2]" in block(doc, ADVISING)
-    assert f"- Counted once by: status ({LOCK['STUDENT_ID']}) [S2]" in block(doc, ADVISING)
-    assert f"- Status column: status ({LOCK['STATUS']}) [S2]" in block(doc, ADVISING)
+    assert f"- Counted once by: status (`{LOCK['STUDENT_ID']}`) [S2]" in block(doc, ADVISING)
+    assert f"- Status column: status (`{LOCK['STATUS']}`) [S2]" in block(doc, ADVISING)
 
 
 def test_names_that_differ_only_in_punctuation_stay_apart_in_diagrams(pack):
@@ -172,13 +172,13 @@ def rename(pack, old, new):
 
 def test_columns_stay_with_their_own_table(pack):
     rename(pack, "registration.student_id", "school.dbo.registration.student_id")
-    rename(pack, "registration.status", "school.dbo.state codes.current state")
+    rename(pack, "registration.status", "school.dbo.state codes.1st state")
     rename(pack, "registration.effective_date", "effective_date")
     recs = records(pack)
     got = {t["table"]: t["columns"] for t in views(recs)["schema"]}
-    assert got == {"school.dbo.registration": ["student_id"], "school.dbo.state codes": ["current state"],
+    assert got == {"school.dbo.registration": ["student_id"], "school.dbo.state codes": ["1st state"],
                    "table not stated": ["effective_date"]}
-    assert "SCHOOL_DBO_STATE_CODES {\n        string current_state" in render(recs)
+    assert "SCHOOL_DBO_STATE_CODES {\n        string c_1st_state" in render(recs)
 
 
 def test_every_lifecycle_is_shown(pack):
@@ -189,7 +189,7 @@ def test_every_lifecycle_is_shown(pack):
 
 def test_messy_names_still_give_valid_diagrams_and_tables(pack):
     add(pack, "registration-grain", STUDENT, "transition", {"value": {"from": "in school", "to": "left/gone", "event": "a \"leave\" form"}})
-    rename(pack, "registration.status", "dbo.state codes.current state")
+    rename(pack, "registration.status", "dbo.state codes.1st state")
     for a in claims(pack, "registration-grain"):
         if a["predicate"] == "label":
             a["object"]["value"] = {"status": "status | \"code\"\n(old)", "registers for": "signs up (for)"}.get(a["object"]["value"], a["object"]["value"])
@@ -209,6 +209,47 @@ def set_status(pack, entry, value):
             a["object"]["value"] = value
 
 
+def test_a_reference_to_a_concept_says_so(pack):
+    """The dates of a rule are read from the class, so a rule on the concept counts other members."""
+    add(pack, "roster-path", ADVISING, "appliesTo", {"id": LOCK["REGISTRATION_CONCEPT"]})
+    text = block(render(records(pack)), ADVISING)
+    assert "Registration [S2]" in text and f"Registration (concept, `{LOCK['REGISTRATION_CONCEPT']}`) [S6]" in text
+
+
+def test_spaces_in_a_status_are_visible(pack):
+    set_status(pack, "roster-path", ["on  leave", "x,y"])
+    set_status(pack, "outreach-rule", ["on leave", "x,y"])
+    text = block(render(records(pack)), ADVISING)
+    assert r'"on \\u0020leave", "x,y" [S6]' in text and '"on leave", "x,y" [S2]' in text
+
+
+def test_the_overview_marks_a_conflict(pack):
+    add(pack, "roster-path", ADVISING, "purpose", {"value": "newsletter"})
+    row = next(x for x in render(records(pack)).splitlines() if x.startswith(f"| `{ADVISING}`"))
+    assert re.search("CONFLICT: (newsletter vs advising-outreach|advising-outreach vs newsletter) ", row)
+
+
+def test_every_part_of_a_status_change_is_shown(pack):
+    for a in claims(pack, "registration-status-lifecycle"):
+        a["object"]["value"]["guard"] = "dean approves"
+    assert '"guard": "dean approves"' in block(render(records(pack)), REGISTRATION)
+
+
+def test_render_lists_the_refused_sources(tmp_path, pack):
+    code, out = onkc(tmp_path, pack, "render", "--out", "o.md")
+    assert code == 0 and [(r["entry_id"], r["reason"]) for r in out["refusals"]] == [("restricted-policy", "not-granted")]
+
+
+@pytest.mark.parametrize("predicate,obj,reason", [("transition", {"value": "on leave"}, "invalid-value"), ("colour", {"value": "red"}, "unknown-predicate")])
+def test_other_unusable_claims_stop_the_review(tmp_path, pack, predicate, obj, reason):
+    add(pack, "registration-grain", REGISTRATION, predicate, obj)
+    for command in (["render", "--out", "o.md"], ["ingest", "--records-out", "records"]):
+        code, out = onkc(tmp_path, pack, *command)
+        assert (code, out["error"]) == (2, "invalid-claims")
+        assert [(r["reason"], r["predicate"]) for r in out["refusals"]] == [(reason, predicate)]
+    assert not (tmp_path / "records").exists()
+
+
 @pytest.mark.parametrize("bad", [3, [3], "registered", []])
 def test_an_unusable_status_set_stops_the_review(tmp_path, pack, bad):
     """Leaving the claim out would also leave out the conflict that it is part of."""
@@ -224,7 +265,10 @@ def test_an_unusable_status_set_stops_the_review(tmp_path, pack, bad):
 def test_dispositions_that_do_not_fit_are_reported(tmp_path, pack):
     given = ["--dispositions", str(O.FIX / "review/dispositions.json")]
     code, out = onkc(tmp_path, pack, "ingest", "--records-out", "records", *given, grants=[])
-    assert (code, out["error"]) == (2, "disposition-mismatch")
+    assert code == 3 and out["refusals"] and not (tmp_path / "records").exists()
+    grants = [g for g in json.loads((O.CON / "evidence-scope.json").read_text())["grants"] if g["anchor"] != "roster-path"]
+    code, out = onkc(tmp_path, pack, "render", "--out", "o.md", *given, grants=grants)
+    assert (code, out["error"]) == (2, "disposition-mismatch") and "roster-path" in {r["entry_id"] for r in out["refusals"]}
     set_status(pack, "roster-path", ["on-leave", "registered"])
     code, out = onkc(tmp_path, pack, "render", "--out", "o.md", *given)
     assert (code, out["error"]) == (2, "disposition-mismatch") and not (tmp_path / "o.md").exists()
@@ -244,10 +288,18 @@ def test_no_admitted_evidence_is_an_error(tmp_path, pack):
     ("# Note\n## Rule {#rule}\nkeep\n### Detail\n```sh\n# a comment\n```\nstill\n## Other\nnot this\n", "keep\n### Detail\n```sh\n# a comment\n```\nstill"),
     ("## Rule {#rule}\nkeep\n   ## Archive\nnot this\n", "keep"),
     ("```x```\n## Rule {#rule}\n```y``` is code\n## Other {#other}\nnot this\n", "```y``` is code"),
-    ("## Rule {#rule}\n```sh\nnever closed\n## Other {#other}\nnot this\n", "```sh\nnever closed"),
+    ("```md\n## Rule {#rule}\nan example\n```\n## Rule {#rule}\nkeep\n", "keep"),
+    ("## Rule {#rule}\n```md\n### Sample {#sample}\n```\nkeep\n## Archive\nnot this\n", None),
+    ("## Rule {#rule}\n```sh\nnever closed\n## Archive\nnot this\n", None),
+    ("## Rule {#rule}\n```sh\nnever closed\n  ## Other {#other}\nnot this\n", None),
 ])
 def test_where_a_section_ends(text, want):
     assert section(text, "rule") == want
+
+
+@pytest.mark.parametrize("body,want", [("| not a table", False), ("text", False), ("| id |\n|---|", True), ("| id |\n|---|\n| 1 |", True)])
+def test_what_counts_as_a_table(body, want):
+    assert has_table(body) is want
 
 
 def test_rows_without_a_table_are_refused(tmp_path, pack):

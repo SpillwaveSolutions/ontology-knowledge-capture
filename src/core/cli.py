@@ -6,12 +6,11 @@ import json
 import sys
 from pathlib import Path
 
-from .ingest import ingest
+from .ingest import check_reviewable, ingest
 from .okf import write_records
-from .pipeline import load_json, seal_revision
+from .pipeline import load_json, records_for, seal_revision
 from .resolve import compare, resolve
 from .review import ReviewSource, decide
-from .snapshot import build_records
 from .sources import EvidenceScope
 from .store import Store, StoreError
 
@@ -69,9 +68,10 @@ def main(argv=None) -> int:
         scope = EvidenceScope.from_json(load_json(Path(a.scope)))
     if a.cmd == "ingest":
         cand = ingest(load_json(Path(a.manifest)), Path(a.fixture_root), scope)
-        if a.records_out:
+        if a.records_out and cand["claims"]:
+            check_reviewable(cand)
             disp = load_json(Path(a.dispositions))["dispositions"] if a.dispositions else []
-            write_records(build_records(cand, disp), Path(a.records_out))
+            write_records(records_for(cand, disp), Path(a.records_out))
         _print({k: v for k, v in cand.items() if k != "rows"})
         return 0 if cand["claims"] else 3
     if a.cmd == "seal":

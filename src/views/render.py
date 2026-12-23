@@ -65,13 +65,15 @@ def _cell(x: str) -> str:
 def _md(x) -> str:
     """Source text in Markdown, as plain text: it must not hide itself, start markup or fake a source mark."""
     x = re.sub(r"([\\`*\[\]~$])", r"\\\1", _flat(x))
-    x = re.sub(r"(?<!\w)_|_(?!\w)", r"\_", x)
+    # An underscore inside a name such as student_id is safe. One at the edge of a word can start italics.
+    x = re.sub(r"(?<![^\W_])_+|_+(?![^\W_])", lambda m: r"\_" * len(m.group()), x)
     return x.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
 def _word(x: str) -> str:
     """A name that Mermaid accepts for a state, a table or a column."""
-    return re.sub(r"\W+", "_", str(x)).strip("_") or "unnamed"
+    w = re.sub(r"\W+", "_", str(x)).strip("_") or "unnamed"
+    return "c_" + w if w[0].isdigit() else w
 
 
 def _quoted(x: str) -> str:
@@ -112,7 +114,7 @@ def _columns(rec) -> list[tuple[str, str]]:
     """(table, column) of each source column. The table keeps its schema name: `sales.orders.id`."""
     out = []
     for v in values(rec, "field"):
-        table, _, column = _flat(v["value"]).rpartition(".")
+        table, _, column = str(v["value"]).strip().rpartition(".")
         out.append((table or "table not stated", column))
     return out
 
@@ -165,30 +167,39 @@ class _Text:
         self.pins = [pins[k] for k in sorted(pins)]
         self.number = {k: i for i, k in enumerate(sorted(pins), 1)}
 
-        # Records that share a name are told apart by ID. A concept normally shares the name of its class.
+        # Records that share a name are told apart by ID. A concept normally shares the name of its class, so
+        # a reference to a concept always says so.
         seen: dict = {}
         for r in records:
-            seen.setdefault((_label(r).casefold(), r["kind"] == "concept"), []).append(r["id"])
+            if r["kind"] != "concept":
+                seen.setdefault(_label(r).casefold(), []).append(r["id"])
         self.shared = {i for ids in seen.values() if len(ids) > 1 for i in ids}
 
     def plain(self, i: str) -> str:
-        if i not in self.by:
-            return i
-        return _label(self.by[i]) + (f" ({i})" if i in self.shared else "")
+        """A record's name in a diagram."""
+        return self.name(i, lambda x: x, "")
 
-    def name(self, i: str) -> str:
-        return _md(self.plain(i))
+    def name(self, i: str, text=_md, tick: str = "`") -> str:
+        """A record's name. Only this code can print an ID between backticks: source text has them escaped."""
+        if i not in self.by:
+            return f"{tick}{i}{tick}"
+        note = ["concept"] * (self.by[i]["kind"] == "concept")
+        if note or i in self.shared:
+            note.append(f"{tick}{i}{tick}")
+        return text(_label(self.by[i])) + (f" ({', '.join(note)})" if note else "")
 
     def obj(self, o: dict) -> str:
         if "id" in o:
             return f"{self.name(o['via'])} {self.name(o['id'])}" if o.get("via") else self.name(o["id"])
         v = o["value"]
-        if isinstance(v, dict) and {"from", "to", "event"} <= set(v):
-            return _md(f"{v['from']} to {v['to']}, when {v['event']}")
+        if isinstance(v, dict):
+            v = dict(v)
+            text = f"{v.pop('from')} to {v.pop('to')}, when {v.pop('event')}" if {"from", "to", "event"} <= set(v) else ""
+            return _md(text + (" " + json.dumps(v, ensure_ascii=False, sort_keys=True) if v else ""))
         if isinstance(v, list):
             # Quotes where a comma or a space in one value would read as two values.
             clear = all(isinstance(x, str) and x == _flat(x) and x and not set(x) & set(',"') for x in v)
-            return ", ".join(_md(x if clear else json.dumps(x, ensure_ascii=False)) for x in v)
+            return ", ".join(_md(x if clear else re.sub("(?<= ) ", r"\\u0020", json.dumps(x, ensure_ascii=False))) for x in v)
         return _md(v)
 
     def cite(self, claims: list[dict]) -> str:

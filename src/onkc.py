@@ -54,10 +54,10 @@ def main(argv=None) -> int:
     except InvalidClaims as e:
         _print({"envelope": "onkc.error/1", "error": "invalid-claims", "refusals": e.refusals,
                 "note": "The manifest has a claim that cannot be used, so nothing was written. An allowedStatus value must be "
-                        "a list of text, and every predicate must be a known one. Correct the claim, or remove it on purpose."})
+                        "a list of text, a transition needs from, to and event, and every predicate must be a known one. Correct the claim, or remove it on purpose."})
         return 2
     except DispositionError as e:
-        _print({"envelope": "onkc.error/1", "error": "disposition-mismatch", "reason": str(e),
+        _print({"envelope": "onkc.error/1", "error": "disposition-mismatch", "reason": str(e), "refusals": getattr(e, "refusals", []),
                 "note": "The dispositions do not match the conflicts in this evidence, so nothing was written. "
                         "The reviewer must look at the conflicts again."})
         return 2
@@ -93,8 +93,7 @@ def _main(argv) -> int:
     a = ap.parse_args(argv)
     if a.cmd == "render":
         from core.ingest import check_reviewable, ingest
-        from core.pipeline import load_json
-        from core.snapshot import build_records
+        from core.pipeline import load_json, records_for
         from core.sources import EvidenceScope
         from views.render import render
         if inside(Path(a.out), Path(a.fixture_root).resolve(strict=True)):
@@ -105,7 +104,7 @@ def _main(argv) -> int:
                       EvidenceScope.from_json(load_json(Path(a.scope))))
         check_reviewable(cand)
         disp = load_json(Path(a.dispositions))["dispositions"] if a.dispositions else []
-        if not write_new(Path(a.out), render(build_records(cand, disp)).encode()):
+        if not write_new(Path(a.out), render(records_for(cand, disp)).encode()):
             _print({"envelope": "onkc.error/1", "error": "output-exists", "out": a.out,
                     "note": "This path already holds something else, and render never replaces it. "
                             "Choose a new path, or ask the user to move the old file."})

@@ -48,7 +48,8 @@ Rules for the agent:
 - Run `ingest` before you open anything in the evidence folder. Its `refusals` list gives
   the `entry_id` and reason of each refused source, but no path. `render` repeats the list: report it with the document,
   because the document does not name what was left out. The reasons `invalid-value` and `unknown-predicate` are about one claim
-  of a granted source, not about a refused source. To read a source yourself, open only files that the
+  of a granted source, not about a refused source. `no-table` and `anchor-missing` mean that the granted section could not be read as
+  the manifest says, not that it is empty. To read a source yourself, open only files that the
   scope file grants, and the reviewer's own ontology.md and dispositions.json.
 - Never open, search or hash a refused source, and never repeat, paraphrase or hint at what it says. The
   manifest's `assertions` hold claims drafted from every source, refused ones too, so don't open the manifest either. Passing its path to a command is fine.
@@ -57,7 +58,7 @@ Rules for the agent:
 - Error `invalid-claims`: the manifest has a claim that ONKC cannot use. Report the predicate and the entry. Do not change or
   remove the claim unless the user agrees.
 - Error `disposition-mismatch`: the reviewer's dispositions do not fit the current conflicts. Do not edit them. The reviewer
-  must decide again.
+  must decide again. If it lists refusals, report them too: a source that is now refused can be the reason.
 - Error `file-error`: the command did not finish. Report the path and the reason, and don't use files it left.
 - Error `missing-python-package`: show the user the `install` command from the output and stop. Do not install packages
   anywhere, including a temporary or workspace folder, unless the user agrees. Don't answer from the state files instead.
