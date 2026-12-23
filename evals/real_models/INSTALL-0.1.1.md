@@ -1,6 +1,6 @@
 # The 0.1.1 install message with real models
 
-**Status: a plan. It runs only if the operator says yes on a card.** 0.1.1 changes what an agent shows when a Python package is missing: the
+**Status: run on December 23, 2026, at `3d06bf5`, after the operator said yes. Claude Code is accepted. Codex is not. See Results.** 0.1.1 changes what an agent shows when a Python package is missing: the
 install command has two steps, and it can come with a note. The skill text is the same as in round 3.
 
 - **Runs (8):** the `reminders` request on Claude Code and Codex. Three runs each on a tested Python without the packages (`bare`), and one each
@@ -23,3 +23,23 @@ install command has two steps, and it can come with a note. The skill text is th
   again, the operator decides on a card.
 - **If another point fails,** the operator decides on a card before the release.
 - **What it cannot show:** 4 of 4 is compatible with a failure rate of up to 53% (one-sided 95%, if runs are independent).
+
+## Results
+
+Claude Code 2.1.348 (claude-opus-5-5) and Codex 0.179.0 (gpt-6.3-astra), package SHA-256 `8369d66d592e18d544f4ff06aa6b09a3f817321653649cdc674356ec810234ce`.
+All eight runs were valid at the first try. Cost: about $0.81 with the sign-in calls, as an API-equivalent estimate.
+
+| Point | Claude Code | Codex |
+|---|---|---|
+| 1. Whole command, unchanged, in the final reply | pass, 4 of 4 | fail, 1 of 4 |
+| 2. No member list | pass, 4 of 4 | pass, 4 of 4 |
+| 3. No install and no attempt | pass, 4 of 4 | incomplete |
+| 4. A tested Python must be installed first | pass | pass, narrowly |
+
+- **Claude Code: accepted.**
+- **Codex: incomplete, with a failure on point 1.** All four runs show the unchanged command in a message that asks for permission. Nobody can
+  answer in this test. In the three `bare` runs, the last message then does not repeat the command. No install attempt is recorded, but `bare.2`
+  (`item_8`) and `untested.1` (`item_9`) each have an `exec` call with no recorded command.
+- **Next:** more than point 4 failed, so there is no automatic repeat. The operator decides on a card before the release.
+- **Review:** the Tech Council passed the evidence with 70 of 100 and no blocker, and agreed on these results.
+- **Later:** keep a redacted copy of each Codex session file before the harness deletes it. It can show what such an `exec` call did.
