@@ -39,33 +39,37 @@
         ]
       ]
     },
-    "lifecycle": {
-      "subject": "01MAAYBR03NSAYFEXTJVJW04A7",
-      "states": [
-        "on-leave",
-        "registered"
-      ],
-      "transitions": [
-        [
-          "registered",
+    "lifecycle": [
+      {
+        "subject": "01MAAYBR03NSAYFEXTJVJW04A7",
+        "states": [
           "on-leave",
-          "leave starts"
+          "registered"
+        ],
+        "transitions": [
+          [
+            "registered",
+            "on-leave",
+            "leave starts"
+          ]
         ]
-      ]
-    },
-    "schema": {
-      "table": "registration",
-      "fields": [
-        "01MAAYBR060MHTW2FMS1MRDKNB",
-        "01MAAYBR071QVVJ0SXFN7DFFX1",
-        "01MAAYBR08GQ9TN6APMAQVDGH2"
-      ],
-      "columns": [
-        "effective_date",
-        "status",
-        "student_id"
-      ]
-    }
+      }
+    ],
+    "schema": [
+      {
+        "table": "registration",
+        "fields": [
+          "01MAAYBR060MHTW2FMS1MRDKNB",
+          "01MAAYBR071QVVJ0SXFN7DFFX1",
+          "01MAAYBR08GQ9TN6APMAQVDGH2"
+        ],
+        "columns": [
+          "effective_date",
+          "status",
+          "student_id"
+        ]
+      }
+    ]
   },
   "variant_without_lifecycle": {
     "lifecycle": null

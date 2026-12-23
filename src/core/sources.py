@@ -13,6 +13,8 @@ from pathlib import Path
 from .canon import digest, jcs, sha256_hex
 
 ANCHOR_RE = re.compile(r"^(#{1,6}) .*\{#([a-z0-9-]+)\}\s*$")
+HEADING_RE = re.compile(r"^(#{1,6})(\s|$)")
+FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 GRANT_KEYS = ("family", "source_id", "root", "relative_path", "revision", "anchor")
 PIN_KEYS = ("family", "source_id", "relative_path", "revision", "anchor")
 
@@ -63,14 +65,22 @@ def pin_of(entry: dict) -> dict:
 
 
 def section(text: str, anchor: str) -> str | None:
-    lines, out, level = text.splitlines(), None, 0
-    for line in lines:
-        m = ANCHOR_RE.match(line)
-        if m:
-            lvl = len(m.group(1))
+    """The text under an anchored heading, up to the next heading of its level or above, anchored or not."""
+    out, level, fence = None, 0, None
+    for line in text.splitlines():
+        f = FENCE_RE.match(line)
+        if fence:
+            # Only a bare fence of the same kind, at least as long, closes a code block.
+            if f and f.group(1).startswith(fence) and not line.strip().strip(fence[0]):
+                fence = None
+        elif f:
+            fence = f.group(1)
+        elif h := HEADING_RE.match(line):
+            lvl = len(h.group(1))
             if out is not None and lvl <= level:
                 break
-            if m.group(2) == anchor:
+            m = ANCHOR_RE.match(line)
+            if m and m.group(2) == anchor:
                 out, level = [], lvl
                 continue
         if out is not None:

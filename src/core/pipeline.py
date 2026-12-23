@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from .ingest import ingest
+from .ingest import NoEvidence, ingest
 from .snapshot import build_records, read_documents, seal
 from .sources import EvidenceScope, SourceReader
 
@@ -21,6 +21,8 @@ def candidates_for(manifest_path: Path, fixture_root: Path, scope: EvidenceScope
 def seal_revision(manifest_path: Path, review_dir: Path, fixture_root: Path, scope: EvidenceScope,
                   reader: SourceReader | None = None, documents: dict[str, bytes] | None = None) -> dict:
     cand = candidates_for(manifest_path, fixture_root, scope, reader)
+    if not cand["claims"]:
+        raise NoEvidence(cand["refusals"])
     disp = load_json(review_dir / "dispositions.json")["dispositions"]
     records = build_records(cand, disp)
     docs = documents if documents is not None else read_documents(review_dir)

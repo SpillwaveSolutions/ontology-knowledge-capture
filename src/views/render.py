@@ -6,11 +6,14 @@ The same records give the same bytes every time.
 """
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from core.snapshot import value, values  # noqa: E402
+from core.canon import jcs  # noqa: E402
+from core.ingest import SINGLE_VALUED  # noqa: E402
+from core.snapshot import effective_claims, values  # noqa: E402
 
 
 # The REL-001 test data says that it is invented. Its IDs share this prefix, which
@@ -26,130 +29,281 @@ def title(records: list[dict]) -> str:
     return f"{name[0].upper()}{name[1:]} ontology" if name else "Ontology"
 
 
+NOT_STATED = "not stated"
+# Every predicate a claim can use, with the name that a reviewer reads. The document shows all of them:
+# a reviewer must not approve a value that the document leaves out.
+NAMES = {
+    "definition": "Definition", "alias": "Other name", "conceptOf": "Concept of", "subClassOf": "Kind of",
+    "purpose": "Purpose", "validFrom": "Valid from", "validTo": "Valid to", "appliesTo": "Applies to",
+    "statusBy": "Status column", "allowedStatus": "Allowed status", "distinctBy": "Counted once by",
+    "domain": "From", "range": "To", "field": "Column", "datatype": "Type", "minCount": "At least",
+    "maxCount": "At most", "subPropertyOf": "Kind of", "transition": "Status change", "instanceOf": "Example of",
+    "relatesTo": "Related to", "deprecated": "Deprecated",
+}
+# Shown as "not stated" when no source gives them, so that a gap is as visible as a value.
+EXPECTED = {
+    "class": ("definition",), "concept": ("definition", "conceptOf"),
+    "rule": ("definition", "purpose", "validFrom", "validTo", "appliesTo", "statusBy", "allowedStatus", "distinctBy"),
+    "object": ("domain", "range"), "datatype": ("domain", "field", "datatype"), "individual": ("instanceOf",),
+}
+
+
+def _flat(x) -> str:
+    """One line of text: a line break in a value must not end its list item or table row."""
+    return " ".join(str(x).split())
+
+
+def _cell(x: str) -> str:
+    return x.replace("|", "\\|")
+
+
+def _word(x: str) -> str:
+    """A name that Mermaid accepts for a state, a table or a column."""
+    return re.sub(r"\W+", "_", str(x)).strip("_") or "unnamed"
+
+
+def _quoted(x: str) -> str:
+    return _flat(x).replace('"', "#quot;")
+
+
 def _label(rec) -> str:
-    v = value(rec, "label")
-    return v["value"] if v else rec["id"]
+    vs = values(rec, "label")
+    return " vs ".join(_flat(v["value"]) for v in vs) if vs else rec["id"]
 
 
 def _n(i: str) -> str:
     return "n_" + i
 
 
+def _ids(rec, pred) -> list[str]:
+    return [v["id"] for v in values(rec, pred)]
+
+
+def _columns(rec) -> list[tuple[str, str]]:
+    """(table, column) of each source column. The table keeps its schema name: `sales.orders.id`."""
+    out = []
+    for v in values(rec, "field"):
+        table, _, column = _flat(v["value"]).rpartition(".")
+        out.append((table or "table not stated", column))
+    return out
+
+
 def views(records: list[dict]) -> dict:
-    """Structured view model: what each diagram shows, by ID."""
+    """Structured view model: what each diagram shows, by ID. An open conflict shows every candidate."""
     by = {r["id"]: r for r in records}
     classes = [r for r in records if r["kind"] == "class"]
     rules = [r for r in records if r["type"] == "BusinessRule"]
-    objprops = [r for r in records if r["kind"] == "object"]
     concept_edges = []
-    for p in objprops:
-        d, rg = value(p, "domain"), value(p, "range")
-        if d and rg:
-            concept_edges.append([d["id"], p["id"], rg["id"]])
+    for p in (r for r in records if r["kind"] == "object"):
+        concept_edges += [[d, p["id"], g] for d in _ids(p, "domain") for g in _ids(p, "range")]
     for r in rules:
-        a = value(r, "appliesTo")
-        if a:
-            concept_edges.append([r["id"], "appliesTo", a["id"]])
+        concept_edges += [[r["id"], "appliesTo", a] for a in _ids(r, "appliesTo")]
     obj_nodes, obj_edges = set(), []
     for r in records:
         if r["kind"] != "individual":
             continue
         for rel in values(r, "relatesTo"):
-            obj_edges.append([r["id"], rel["via"], rel["id"]])
+            obj_edges.append([r["id"], rel.get("via", "relatesTo"), rel["id"]])
             obj_nodes |= {r["id"], rel["id"]}
-    life = None
+    life = []
     for c in classes:
-        ts = values(c, "transition")
-        if ts:
-            tr = sorted([t["value"]["from"], t["value"]["to"], t["value"]["event"]] for t in ts)
-            life = {"subject": c["id"], "states": sorted({x for t in tr for x in t[:2]}), "transitions": tr}
-            break
-    fields = [r for r in records if r["kind"] == "datatype" and value(r, "field")]
-    schema = None
-    if fields:
-        table = value(fields[0], "field")["value"].split(".")[0]
-        schema = {"table": table, "fields": sorted(f["id"] for f in fields),
-                  "columns": sorted(value(f, "field")["value"].split(".")[1] for f in fields)}
+        tr = sorted([t["value"]["from"], t["value"]["to"], t["value"]["event"]] for t in values(c, "transition"))
+        if tr:
+            life.append({"subject": c["id"], "states": sorted({x for t in tr for x in t[:2]}), "transitions": tr})
+    tables: dict = {}
+    for r in records:
+        if r["kind"] == "datatype":
+            for table, column in _columns(r):
+                tables.setdefault(table, []).append((r["id"], column))
+    schema = [{"table": t, "fields": sorted({i for i, _ in cols}), "columns": sorted({c for _, c in cols})}
+              for t, cols in sorted(tables.items())]
     return {
         "concept": {"nodes": sorted([c["id"] for c in classes] + [r["id"] for r in rules]),
                     "edges": sorted(concept_edges)},
         "object": {"nodes": sorted(obj_nodes), "edges": sorted(obj_edges)} if obj_edges else None,
-        "lifecycle": life,
-        "schema": schema,
+        "lifecycle": life or None,
+        "schema": schema or None,
         "_by": by,
     }
 
 
+class _Text:
+    """Values as a reviewer reads them, each with the number of the source that it comes from."""
+
+    def __init__(self, records: list[dict]):
+        self.by = {r["id"]: r for r in records}
+        pins = {jcs(c["pin"]): c["pin"] for r in records for c in r["claims"]}
+        self.pins = [pins[k] for k in sorted(pins)]
+        self.number = {k: i for i, k in enumerate(sorted(pins), 1)}
+
+    def name(self, i: str) -> str:
+        return _label(self.by[i]) if i in self.by else f"`{i}`"
+
+    def obj(self, o: dict) -> str:
+        if "id" in o:
+            return f"{self.name(o['via'])} {self.name(o['id'])}" if o.get("via") else self.name(o["id"])
+        v = o["value"]
+        if isinstance(v, dict) and {"from", "to", "event"} <= set(v):
+            return _flat(f"{v['from']} to {v['to']}, when {v['event']}")
+        return ", ".join(_flat(x) for x in v) if isinstance(v, list) else _flat(v)
+
+    def cite(self, claims: list[dict]) -> str:
+        refs = sorted({(self.number[jcs(c["pin"])], c["basis"]) for c in claims})
+        return "[" + ", ".join(f"S{n}" + (" inferred" if b == "inferred" else "") for n, b in refs) + "]"
+
+    def value(self, rec: dict, pred: str) -> str:
+        """Every value in force with its sources. An open conflict is marked."""
+        groups: dict = {}
+        for c in effective_claims(rec):
+            if c["predicate"] == pred:
+                groups.setdefault(jcs(c["object"]), []).append(c)
+        parts = [f"{self.obj(cs[0]['object'])} {self.cite(cs)}" for cs in groups.values()]
+        if len(parts) > 1 and pred in SINGLE_VALUED:
+            return "CONFLICT: " + " vs ".join(parts)
+        return "; ".join(parts)
+
+    def lines(self, rec: dict, skip: tuple = ()) -> list[str]:
+        out = [f"- ID: `{rec['id']}`"]
+        if values(rec, "label"):
+            out.append(f"- Name: {self.value(rec, 'label')}")
+        for pred, name in NAMES.items():
+            text = self.value(rec, pred)
+            if pred not in skip and (text or pred in EXPECTED[rec["kind"]]):
+                out.append(f"- {name}: {text or NOT_STATED}")
+        return out
+
+
+def _claim_set(rec: dict) -> set:
+    return {jcs([c["predicate"], c["object"], c["basis"], c["pin"]]) for c in effective_claims(rec)
+            if c["predicate"] != "conceptOf"}
+
+
+def _terms(records: list[dict], t: _Text) -> list[str]:
+    """Classes, and concepts. A concept with no claim that its class lacks is one line there."""
+    classes = [r for r in records if r["kind"] == "class"]
+    concepts = [r for r in records if r["kind"] == "concept"]
+    twin = {}
+    for c in concepts:
+        of = _ids(c, "conceptOf")
+        if len(of) == 1 and of[0] in t.by and _claim_set(c) <= _claim_set(t.by[of[0]]):
+            twin.setdefault(of[0], []).append(c)
+    merged = {c["id"] for cs in twin.values() for c in cs}
+    out = []
+    for r in classes + [c for c in concepts if c["id"] not in merged]:
+        out += [f"### {_label(r)}" + (" (concept)" if r["kind"] == "concept" else ""), "", *t.lines(r)]
+        out += [f"- Concept record, which adds nothing to this: `{c['id']}` {t.cite([x for x in effective_claims(c) if x['predicate'] == 'conceptOf'])}"
+                for c in twin.get(r["id"], [])]
+        out.append("")
+    return out
+
+
+def _conflicts(records: list[dict], t: _Text) -> list[str]:
+    out = []
+    for r in records:
+        disposed = {d["conflict_group"]: d for d in r["dispositions"]}
+        groups: dict = {}
+        for c in r["claims"]:
+            if c.get("conflict_group"):
+                groups.setdefault(c["conflict_group"], []).append(c)
+        for g, claims in sorted(groups.items()):
+            d = disposed.get(g)
+            pred = claims[0]["predicate"]
+            head = f"- `{g}` on {_label(r)} (`{r['id']}`), {NAMES.get(pred, 'Name')} ({pred}): "
+            out.append(head + (_flat(d["rationale"]) if d else
+                               "UNRESOLVED. Needs a steward disposition before approval."))
+            for c in sorted(claims, key=lambda c: c["id"]):
+                state = "Candidate" if not d else "Credited" if c["id"] in d["credited"] else "Excluded"
+                out.append(f"  - {state} `{c['id']}`: {t.obj(c['object'])} {t.cite([c])}")
+    return out or ["None."]
+
+
+def _table(head: list[str], rows: list[list[str]]) -> list[str]:
+    return ["| " + " | ".join(head) + " |", "|" + "---|" * len(head),
+            *("| " + " | ".join(_cell(x) for x in row) + " |" for row in rows)]
+
+
 def render(records: list[dict]) -> str:
+    records = sorted(records, key=lambda r: r["id"])
     v = views(records)
-    by = v["_by"]
-    classes = sorted((r for r in records if r["kind"] == "class"), key=lambda r: r["id"])
-    rules = sorted((r for r in records if r["type"] == "BusinessRule"), key=lambda r: r["id"])
+    by, t = v["_by"], _Text(records)
+    kind = lambda k: [r for r in records if r["kind"] == k]  # noqa: E731
+    classes, rules = kind("class"), [r for r in records if r["type"] == "BusinessRule"]
     fixture = bool(records) and all(r["id"].startswith(FIXTURE_IDS) for r in records)
     out = [f"# {title(records)} review", "", *([FIXTURE_NOTE, ""] if fixture else []),
-           "## Scoped rules", "",
-           "| ID | Rule | Purpose | Valid from | Valid to | Allowed status | Distinct by |",
-           "|---|---|---|---|---|---|---|"]
-    def cell(r, pred, fmt=lambda v: v["value"]):
-        # An undisposed conflict shows every candidate value, so a reviewer sees it.
-        vs = values(r, pred)
-        if len(vs) > 1:
-            return "CONFLICT: " + " vs ".join(fmt(v) for v in vs)
-        return fmt(vs[0]) if vs else ""
+           "Each value ends with its source, such as [S1]. The list of sources is at the end. \"inferred\" means that "
+           "the source does not say it in so many words.", ""]
+    terms = _terms(records, t)
+    if terms:
+        out += ["## Terms", "", *terms]
 
-    for r in rules:
-        out.append(f"| `{r['id']}` | {_label(r)} | {cell(r, 'purpose')} | "
-                   f"{cell(r, 'validFrom')} | {cell(r, 'validTo')} | "
-                   f"{cell(r, 'allowedStatus', lambda v: ', '.join(v['value']))} | "
-                   f"{cell(r, 'distinctBy', lambda v: _label(by[v['id']]))} |")
-    out += ["", "## Conflicts and dispositions", ""]
-    disp = []
-    for r in records:
-        for d in r["dispositions"]:
-            disp.append(f"- `{d['conflict_group']}` on `{r['id']}` {d['predicate']}: credited "
-                        f"{', '.join(f'`{x}`' for x in d['credited'])}; excluded "
-                        f"{', '.join(f'`{x}`' for x in d['excluded'])}. {d['rationale']}")
-    disposed = {d["conflict_group"] for r in records for d in r["dispositions"]}
-    open_groups = {}
-    for r in records:
-        for c in r["claims"]:
-            g = c.get("conflict_group")
-            if g and g not in disposed:
-                open_groups.setdefault((g, r["id"], c["predicate"]), []).append(c["id"])
-    for (g, rid, pred), ids in sorted(open_groups.items()):
-        disp.append(f"- `{g}` on `{rid}` {pred}: UNRESOLVED between "
-                    f"{', '.join(f'`{x}`' for x in sorted(ids))}. Needs a steward disposition before approval.")
-    out += disp or ["None."]
-    out += ["", "## Concept view", "", "```mermaid", "classDiagram"]
+    def brief(r, pred):
+        # An undisposed conflict shows every candidate value, so a reviewer sees it.
+        vs = [t.obj(x) for x in values(r, pred)]
+        return ("CONFLICT: " if len(vs) > 1 else "") + " vs ".join(vs) if vs else NOT_STATED
+
+    out += ["## Scoped rules", ""]
+    if rules:
+        preds = ("purpose", "validFrom", "validTo", "allowedStatus", "distinctBy")
+        out += _table(["ID", "Rule", "Purpose", "Valid from", "Valid to", "Allowed status", "Distinct by"],
+                      [[f"`{r['id']}`", _label(r), *(brief(r, p) for p in preds)] for r in rules])
+        for r in rules:
+            out += ["", f"### {_label(r)}", "", *t.lines(r)]
+    else:
+        out.append("None.")
+    out += ["", "## Conflicts and dispositions", "", *_conflicts(records, t), ""]
+    if kind("object"):
+        out += ["## Relations", ""]
+        for r in kind("object"):
+            out += [f"### {_label(r)}", "", *t.lines(r), ""]
+    if kind("datatype"):
+        shown = ("label", "domain", "field", "datatype", "minCount", "maxCount")
+        rows = []
+        for r in kind("datatype"):
+            more = [f"{name}: {t.value(r, p)}" for p, name in NAMES.items() if p not in shown and t.value(r, p)]
+            rows.append([f"`{r['id']}`", *(t.value(r, p) or NOT_STATED for p in shown), "; ".join(more)])
+        out += ["## Columns", "", *_table(["ID", "Name", "Belongs to", "Column", "Type", "At least", "At most", "More"],
+                                          rows), ""]
+    if kind("individual"):
+        out += ["## Examples", ""]
+        for r in kind("individual"):
+            out += [f"### {_label(r)}", "", *t.lines(r), ""]
+    out += ["## Concept view", "", "```mermaid", "classDiagram"]
     for r in classes + rules:
-        out.append(f'    class {_n(r["id"])}["{_label(r)}"]')
+        out.append(f'    class {_n(r["id"])}["{_quoted(_label(r))}"]')
     for s, p, o in v["concept"]["edges"]:
-        if p == "appliesTo":
-            continue
-        out.append(f"    {_n(s)} --> {_n(o)} : {_label(by[p])}")
+        if p != "appliesTo":
+            out.append(f"    {_n(s)} --> {_n(o)} : {_quoted(_label(by[p]))}")
     for s, p, o in v["concept"]["edges"]:
         if p == "appliesTo":
             out.append(f"    {_n(s)} ..> {_n(o)} : applies to")
-    out.append("```")
+    out += ["```", ""]
     if v["object"]:
-        out += ["", "## Object view", "", "```mermaid", "flowchart LR"]
+        node = lambda i: f'{_n(i)}["{_quoted(t.name(i))}"]'  # noqa: E731
+        out += ["## Object view", "", "```mermaid", "flowchart LR"]
         for s, p, o in v["object"]["edges"]:
-            out.append(f'    {_n(s)}["{_label(by[s])}"] -->|{_label(by[p])}| {_n(o)}["{_label(by[o])}"]')
-        out.append("```")
+            out.append(f'    {node(s)} -->|"{_quoted(_label(by[p])) if p in by else "related to"}"| {node(o)}')
+        out += ["```", ""]
     if v["lifecycle"]:
-        out += ["", "## Lifecycle view", "", "```mermaid", "stateDiagram-v2"]
-        starts = sorted({t[0] for t in v["lifecycle"]["transitions"]} - {t[1] for t in v["lifecycle"]["transitions"]})
-        for s in starts:
-            out.append(f"    [*] --> {s.replace('-', '_')}")
-        for a, b, ev in v["lifecycle"]["transitions"]:
-            out.append(f"    {a.replace('-', '_')} --> {b.replace('-', '_')} : {ev}")
-        out.append("```")
+        out += ["## Lifecycle view", ""]
+        for life in v["lifecycle"]:
+            tr = life["transitions"]
+            out += [f"### {_label(by[life['subject']])}", "", "```mermaid", "stateDiagram-v2"]
+            out += [f"    [*] --> {_word(s)}" for s in sorted({x[0] for x in tr} - {x[1] for x in tr})]
+            out += [f"    {_word(a)} --> {_word(b)} : {_quoted(ev)}" for a, b, ev in tr]
+            out += ["```", ""]
     if v["schema"]:
-        out += ["", "## Schema view", "", "```mermaid", "erDiagram", f"    {v['schema']['table'].upper()} {{"]
-        for fid in v["schema"]["fields"]:
-            f = by[fid]
-            out.append(f"        {value(f, 'datatype')['value'].split(':')[1]} {value(f, 'field')['value'].split('.')[1]}")
-        out += ["    }", "```"]
+        out += ["## Schema view", "", "```mermaid", "erDiagram"]
+        for table in v["schema"]:
+            out.append(f"    {_word(table['table']).upper()} {{")
+            for fid in table["fields"]:
+                types = [_word(str(x["value"]).split(":")[-1]) for x in values(by[fid], "datatype")]
+                out += [f"        {'_or_'.join(types) or 'type_not_stated'} {_word(c)}"
+                        for tb, c in _columns(by[fid]) if tb == table["table"]]
+            out.append("    }")
+        out += ["```", ""]
+    out += ["## Sources", ""]
+    out += [f"- S{i}: `{p['source_id']}` ({p['family'].upper()}), file `{p['relative_path']}`, section `{p['anchor']}`, "
+            f"revision `{p['revision'][:12]}`" for i, p in enumerate(t.pins, 1)] or ["None."]
     out.append("")
     return "\n".join(out)
 

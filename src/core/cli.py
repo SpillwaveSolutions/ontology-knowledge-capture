@@ -73,7 +73,7 @@ def main(argv=None) -> int:
             disp = load_json(Path(a.dispositions))["dispositions"] if a.dispositions else []
             write_records(build_records(cand, disp), Path(a.records_out))
         _print({k: v for k, v in cand.items() if k != "rows"})
-        return 0
+        return 0 if cand["claims"] else 3
     if a.cmd == "seal":
         snap = seal_revision(Path(a.manifest), Path(a.review), Path(a.fixture_root), scope)
         Store(Path(a.state)).put({k: snap[k] for k in ("envelope", "digest", "manifest", "blocked", "rows")})

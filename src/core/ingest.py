@@ -22,6 +22,20 @@ def conflict_group_id(subject: str, predicate: str) -> str:
     return "cg_" + digest([subject, predicate])[:16]
 
 
+class NoEvidence(ValueError):
+    """No claim was admitted, so there is nothing to review or seal."""
+
+    def __init__(self, refusals: list[dict]):
+        self.refusals = refusals
+        super().__init__("no claim was admitted")
+
+
+def valid_status_set(obj: dict) -> bool:
+    """A list of text values. Table cells are text, so the number 3 would match no row."""
+    v = obj.get("value")
+    return isinstance(v, list) and bool(v) and all(isinstance(x, str) for x in v)
+
+
 def ingest(manifest: dict, fixture_root: Path, scope: EvidenceScope, reader: SourceReader | None = None,
            drafted_by: str = "extractor") -> dict:
     """Admit every authorized, pinned assertion as a candidate claim.
@@ -52,6 +66,10 @@ def ingest(manifest: dict, fixture_root: Path, scope: EvidenceScope, reader: Sou
             if a["predicate"] not in PREDICATES:
                 refusals.append({"entry_id": entry["entry_id"], "reason": "unknown-predicate",
                                  "ref": "ref_" + digest([a["subject"], a["predicate"]])[:16]})
+                continue
+            if a["predicate"] == "allowedStatus" and not valid_status_set(a["object"]):
+                refusals.append({"entry_id": entry["entry_id"], "reason": "invalid-value", "predicate": a["predicate"],
+                                 "subject": a["subject"], "ref": "ref_" + digest([a["subject"], a["predicate"]])[:16]})
                 continue
             cid = claim_id(a["subject"], a["predicate"], a["object"], pin)
             claims[cid] = {

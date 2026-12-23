@@ -1,6 +1,6 @@
 <https://ns.spillwave.com/onkc/01MAAYBR00Y8MEQB3W2P092EDY> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Ontology> .
 <https://ns.spillwave.com/onkc/01MAAYBR00Y8MEQB3W2P092EDY> <http://www.w3.org/2000/01/rdf-schema#label> "Enrollment ontology"@en .
-<https://ns.spillwave.com/onkc/01MAAYBR00Y8MEQB3W2P092EDY> <http://www.w3.org/2002/07/owl#versionIRI> <https://ns.spillwave.com/onkc/01MAAYBR00Y8MEQB3W2P092EDY/v/4f905ea10cdbd6a126d0291832a150271efb0fe74798c871783b2ff9617b861e> .
+<https://ns.spillwave.com/onkc/01MAAYBR00Y8MEQB3W2P092EDY> <http://www.w3.org/2002/07/owl#versionIRI> <https://ns.spillwave.com/onkc/01MAAYBR00Y8MEQB3W2P092EDY/v/e4f56b0439300de3922e72b0f2ba354e0eba49f2020b06f8c8d8f0222fbcba59> .
 <https://ns.spillwave.com/onkc/01MAAYBR01M1A69Q7NJD6HZAHA> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
 <https://ns.spillwave.com/onkc/01MAAYBR01M1A69Q7NJD6HZAHA> <http://www.w3.org/2000/01/rdf-schema#comment> "A person identified by a stable student ID."@en .
 <https://ns.spillwave.com/onkc/01MAAYBR01M1A69Q7NJD6HZAHA> <http://www.w3.org/2000/01/rdf-schema#isDefinedBy> <https://ns.spillwave.com/onkc/01MAAYBR00Y8MEQB3W2P092EDY> .

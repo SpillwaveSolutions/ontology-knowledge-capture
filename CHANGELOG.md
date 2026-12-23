@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+Fixes from the first trial on a real, private project. In that trial, the 0.1.1 review document answered none of ten prepared questions in full.
+
+- **The review document shows what you approve.** It now has each definition, other name, status column, source column and relation, each with its source and whether it was inferred. A value that no source gives reads "not stated". A conflict shows the candidate values, not only their claim IDs.
+- **`render` no longer stops with a Python error** when sources disagree about a table, column or type, or when a column has no type.
+- **The schema view** draws each table on its own and reads `schema.table.column` names correctly. The lifecycle view shows every class that has status changes, not only the first.
+- **No evidence is an error.** When no claim is admitted, `render` and `seal` stop with `no-evidence` and write nothing, and `ingest` exits with code 3. `render` also lists the refused sources.
+- **A status set must be a list of text values.** Anything else is refused as `invalid-value`.
+- **A section ends at the next heading of its level or above,** also when that heading has no anchor. Before, it ran on into later sections.
+
+The review document's text changed, so the locked test digests changed too. Versions that were sealed before keep their own document and digest. Known limits that the trial also showed and that this does not change: a rule can only list allowed statuses for a fixed period, sources need heading anchors, and `review` accepts only the test replay, so there is no route yet for a real approval.
+
 ## 0.1.1 (2026-12-23)
 
 - **Fixed: the install command for missing Python packages.** In 0.1.0, the command used `pip install` for whichever Python `python3` starts. Homebrew and Debian refuse this, and Homebrew's current Python is newer than the versions tested here. The command now finds Python 3.11 to 3.13 and makes a private environment in `~/.local/share/onkc/venv`. `onkc` uses that environment when a package is missing. It still installs nothing by itself.

@@ -145,9 +145,9 @@ def e10(run, snaps):
     run.check("E10 rendered object diagram carries the example IDs",
               all(f"n_{i}" in svgs[1] for i in ev["object"]["nodes"]))
     run.check("E10 rendered lifecycle diagram carries its states",
-              all(s.replace("-", "_") in svgs[2] for s in ev["lifecycle"]["states"]))
+              all(s.replace("-", "_") in svgs[2] for life in ev["lifecycle"] for s in life["states"]))
     run.check("E10 rendered ER diagram carries every mapped column",
-              all(c in svgs[3] for c in ev["schema"]["columns"]))
+              all(c in svgs[3] for table in ev["schema"] for c in table["columns"]))
 
 
 # ------------------------------------------------------------------ E05b / E11

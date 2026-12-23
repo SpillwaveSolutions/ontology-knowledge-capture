@@ -411,7 +411,7 @@ def render_review(records: list, rev_key: str) -> tuple[str, dict]:
     ]
     obj = [
         "flowchart LR",
-        f'    {node("EX_S001")}["{label("EX_S001")}"] -->|{label("REGISTERS_FOR")}| {node("EX_R001")}["{label("EX_R001")}"]',
+        f'    {node("EX_S001")}["{label("EX_S001")}"] -->|"{label("REGISTERS_FOR")}"| {node("EX_R001")}["{label("EX_R001")}"]',
     ]
     life = ["stateDiagram-v2", "    [*] --> registered", "    registered --> on_leave : leave starts"]
     fields = []
@@ -427,54 +427,114 @@ def render_review(records: list, rev_key: str) -> tuple[str, dict]:
                                      [ID["ADVISING"], "appliesTo", ID["REGISTRATION_CLASS"]]])},
         "object": {"nodes": sorted([ID["EX_S001"], ID["EX_R001"]]),
                    "edges": [[ID["EX_S001"], ID["REGISTERS_FOR"], ID["EX_R001"]]]},
-        "lifecycle": {"subject": ID["REGISTRATION_CLASS"], "states": ["on-leave", "registered"],
-                      "transitions": [["registered", "on-leave", "leave starts"]]},
-        "schema": {"table": "registration",
-                   "fields": sorted([ID["STUDENT_ID"], ID["STATUS"], ID["EFFECTIVE_DATE"]]),
-                   "columns": ["effective_date", "status", "student_id"]},
+        "lifecycle": [{"subject": ID["REGISTRATION_CLASS"], "states": ["on-leave", "registered"],
+                       "transitions": [["registered", "on-leave", "leave starts"]]}],
+        "schema": [{"table": "registration",
+                    "fields": sorted([ID["STUDENT_ID"], ID["STATUS"], ID["EFFECTIVE_DATE"]]),
+                    "columns": ["effective_date", "status", "student_id"]}],
     }
     rules = []
     for sym in ("CENSUS", "ADVISING"):
         rules.append(f"| `{ID[sym]}` | {label(sym)} | {_value(by_id, sym, 'purpose')['value']} | "
                      f"{_value(by_id, sym, 'validFrom')['value']} | {_value(by_id, sym, 'validTo')['value']} | "
                      f"{', '.join(_value(by_id, sym, 'allowedStatus')['value'])} | student id |")
+    # Source numbers: the pins of the claims, in canonical order. [S1] cites one.
+    order = sorted({jcs.canonicalize(c["pin"]) for r in records for c in r["claims"]})
+    pin_at = {jcs.canonicalize(c["pin"]): c["pin"] for r in records for c in r["claims"]}
+
+    def cited(sym, pred, text):
+        """The text, then every source that gives this value and was not excluded."""
+        r = by_id[ID[sym]]
+        dropped = {x for d in r["dispositions"] for x in d["excluded"]}
+        refs = sorted({(order.index(jcs.canonicalize(c["pin"])) + 1, c["basis"]) for c in r["claims"]
+                       if c["predicate"] == pred and c["id"] not in dropped})
+        marks = [f"S{n} inferred" if basis == "inferred" else f"S{n}" for n, basis in refs]
+        return f"{text} [{', '.join(marks)}]"
+
+    def plain(sym, pred):
+        return cited(sym, pred, _value(by_id, sym, pred)["value"])
+
+    def ref(sym, pred):
+        return cited(sym, pred, label(SYM[_value(by_id, sym, pred)["id"]]))
+
+    terms = []
+    for cls, con in (("STUDENT_CLASS", "STUDENT_CONCEPT"), ("REGISTRATION_CLASS", "REGISTRATION_CONCEPT")):
+        terms += [f"### {label(cls)}", "", f"- ID: `{ID[cls]}`", f"- Name: {plain(cls, 'label')}",
+                  f"- Definition: {plain(cls, 'definition')}"]
+        if cls == "REGISTRATION_CLASS":
+            terms.append("- Status change: " + cited(cls, "transition", "registered to on-leave, when leave starts"))
+        terms += ["- " + cited(con, "conceptOf", f"Concept record, which adds nothing to this: `{ID[con]}`"), ""]
+    details = []
+    for sym in ("CENSUS", "ADVISING"):
+        details += ["", f"### {label(sym)}", "", f"- ID: `{ID[sym]}`", f"- Name: {plain(sym, 'label')}",
+                    f"- Definition: {plain(sym, 'definition')}", f"- Other name: {plain(sym, 'alias')}",
+                    f"- Purpose: {plain(sym, 'purpose')}", f"- Valid from: {plain(sym, 'validFrom')}",
+                    f"- Valid to: {plain(sym, 'validTo')}", f"- Applies to: {ref(sym, 'appliesTo')}",
+                    f"- Status column: {ref(sym, 'statusBy')}",
+                    "- Allowed status: " + cited(sym, "allowedStatus",
+                                                 ", ".join(_value(by_id, sym, "allowedStatus")["value"])),
+                    f"- Counted once by: {ref(sym, 'distinctBy')}"]
+    columns = []
+    for sym in ("STUDENT_ID", "STATUS", "EFFECTIVE_DATE"):
+        cells = [f"`{ID[sym]}`", plain(sym, "label"), ref(sym, "domain"), plain(sym, "field"),
+                 plain(sym, "datatype"), plain(sym, "minCount"), plain(sym, "maxCount"), ""]
+        columns.append("| " + " | ".join(cells) + " |")
+    link = f"{label('REGISTERS_FOR')} {label('EX_R001')}"
+    examples = []
+    for sym in ("EX_S001", "EX_R001"):
+        examples += [f"### {label(sym)}", "", f"- ID: `{ID[sym]}`", f"- Name: {plain(sym, 'label')}",
+                     f"- Example of: {ref(sym, 'instanceOf')}"]
+        examples += ["- Related to: " + cited(sym, "relatesTo", link)] if sym == "EX_S001" else []
+        examples.append("")
     disp = []
     for r in records:
         for d in r["dispositions"]:
-            disp.append(f"- `{d['conflict_group']}` on `{r['id']}` {d['predicate']}: credited "
-                        f"{', '.join(f'`{x}`' for x in d['credited'])}; excluded "
-                        f"{', '.join(f'`{x}`' for x in d['excluded'])}. {d['rationale']}")
+            assert d["predicate"] == "allowedStatus"
+            disp.append(f"- `{d['conflict_group']}` on {label(SYM[r['id']])} (`{r['id']}`), Allowed status "
+                        f"(allowedStatus): {d['rationale']}")
+            for c in r["claims"]:
+                if c["id"] in d["credited"] + d["excluded"]:
+                    word = "Credited" if c["id"] in d["credited"] else "Excluded"
+                    n = order.index(jcs.canonicalize(c["pin"])) + 1
+                    disp.append(f"  - {word} `{c['id']}`: {', '.join(c['object']['value'])} [S{n}]")
+    sources = []
+    for n, k in enumerate(order, 1):
+        p = pin_at[k]
+        sources.append(f"- S{n}: `{p['source_id']}` ({p['family'].upper()}), file `{p['relative_path']}`, "
+                       f"section `{p['anchor']}`, revision `{p['revision'][:12]}`")
     doc = "\n".join([
         "# Enrollment ontology review",
         "",
         "Synthetic ONKC REL-001 fixture. Every identity, date and record here is invented test data.",
         "",
+        "Each value ends with its source, such as [S1]. The list of sources is at the end. \"inferred\" means that "
+        "the source does not say it in so many words.",
+        "",
+        "## Terms", "", *terms,
         "## Scoped rules",
         "",
         "| ID | Rule | Purpose | Valid from | Valid to | Allowed status | Distinct by |",
         "|---|---|---|---|---|---|---|",
-        *rules,
+        *rules, *details,
         "",
         "## Conflicts and dispositions",
         "",
         *(disp or ["None."]),
         "",
-        "## Concept view",
+        "## Relations", "", f"### {label('REGISTERS_FOR')}", "", f"- ID: `{ID['REGISTERS_FOR']}`",
+        f"- Name: {plain('REGISTERS_FOR', 'label')}", f"- From: {ref('REGISTERS_FOR', 'domain')}",
+        f"- To: {ref('REGISTERS_FOR', 'range')}",
         "",
-        "```mermaid", *concept, "```",
+        "## Columns", "",
+        "| ID | Name | Belongs to | Column | Type | At least | At most | More |",
+        "|---|---|---|---|---|---|---|---|", *columns,
         "",
-        "## Object view",
-        "",
-        "```mermaid", *obj, "```",
-        "",
-        "## Lifecycle view",
-        "",
-        "```mermaid", *life, "```",
-        "",
-        "## Schema view",
-        "",
-        "```mermaid", *er, "```",
-        "",
+        "## Examples", "", *examples,
+        "## Concept view", "", "```mermaid", *concept, "```", "",
+        "## Object view", "", "```mermaid", *obj, "```", "",
+        "## Lifecycle view", "", f"### {label('REGISTRATION_CLASS')}", "", "```mermaid", *life, "```", "",
+        "## Schema view", "", "```mermaid", *er, "```", "",
+        "## Sources", "", *sources, "",
     ])
     return doc, expected_views
 
