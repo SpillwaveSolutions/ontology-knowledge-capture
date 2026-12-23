@@ -6,6 +6,7 @@ The same records give the same bytes every time.
 """
 from __future__ import annotations
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -53,8 +54,19 @@ def _flat(x) -> str:
     return " ".join(str(x).split())
 
 
+def _code(x) -> str:
+    return _flat(x).replace("`", "'")
+
+
 def _cell(x: str) -> str:
     return x.replace("|", "\\|")
+
+
+def _md(x) -> str:
+    """Source text in Markdown, as plain text: it must not hide itself, start markup or fake a source mark."""
+    x = re.sub(r"([\\`*\[\]~$])", r"\\\1", _flat(x))
+    x = re.sub(r"(?<!\w)_|_(?!\w)", r"\_", x)
+    return x.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
 def _word(x: str) -> str:
@@ -63,12 +75,29 @@ def _word(x: str) -> str:
 
 
 def _quoted(x: str) -> str:
-    return _flat(x).replace('"', "#quot;")
+    """Text in a diagram. Mermaid reads `#59;` as the character with that number."""
+    return "".join(c if c.isalnum() or c in " -_.,()/'" else f"#{ord(c)};" for c in _flat(x))
+
+
+def _unique(names, word=_word) -> dict[str, str]:
+    """A different Mermaid name for each different name, also when only the punctuation differs."""
+    out: dict = {}
+    for n in sorted(set(names)):
+        base = w = word(n)
+        i = 2
+        while w in out.values():
+            w, i = f"{base}_{i}", i + 1
+        out[n] = w
+    return out
 
 
 def _label(rec) -> str:
     vs = values(rec, "label")
     return " vs ".join(_flat(v["value"]) for v in vs) if vs else rec["id"]
+
+
+def _is_rule(rec) -> bool:
+    return rec["type"] == "BusinessRule" or rec["kind"] == "rule"
 
 
 def _n(i: str) -> str:
@@ -92,7 +121,7 @@ def views(records: list[dict]) -> dict:
     """Structured view model: what each diagram shows, by ID. An open conflict shows every candidate."""
     by = {r["id"]: r for r in records}
     classes = [r for r in records if r["kind"] == "class"]
-    rules = [r for r in records if r["type"] == "BusinessRule"]
+    rules = [r for r in records if _is_rule(r)]
     concept_edges = []
     for p in (r for r in records if r["kind"] == "object"):
         concept_edges += [[d, p["id"], g] for d in _ids(p, "domain") for g in _ids(p, "range")]
@@ -136,16 +165,31 @@ class _Text:
         self.pins = [pins[k] for k in sorted(pins)]
         self.number = {k: i for i, k in enumerate(sorted(pins), 1)}
 
+        # Records that share a name are told apart by ID. A concept normally shares the name of its class.
+        seen: dict = {}
+        for r in records:
+            seen.setdefault((_label(r).casefold(), r["kind"] == "concept"), []).append(r["id"])
+        self.shared = {i for ids in seen.values() if len(ids) > 1 for i in ids}
+
+    def plain(self, i: str) -> str:
+        if i not in self.by:
+            return i
+        return _label(self.by[i]) + (f" ({i})" if i in self.shared else "")
+
     def name(self, i: str) -> str:
-        return _label(self.by[i]) if i in self.by else f"`{i}`"
+        return _md(self.plain(i))
 
     def obj(self, o: dict) -> str:
         if "id" in o:
             return f"{self.name(o['via'])} {self.name(o['id'])}" if o.get("via") else self.name(o["id"])
         v = o["value"]
         if isinstance(v, dict) and {"from", "to", "event"} <= set(v):
-            return _flat(f"{v['from']} to {v['to']}, when {v['event']}")
-        return ", ".join(_flat(x) for x in v) if isinstance(v, list) else _flat(v)
+            return _md(f"{v['from']} to {v['to']}, when {v['event']}")
+        if isinstance(v, list):
+            # Quotes where a comma or a space in one value would read as two values.
+            clear = all(isinstance(x, str) and x == _flat(x) and x and not set(x) & set(',"') for x in v)
+            return ", ".join(_md(x if clear else json.dumps(x, ensure_ascii=False)) for x in v)
+        return _md(v)
 
     def cite(self, claims: list[dict]) -> str:
         refs = sorted({(self.number[jcs(c["pin"])], c["basis"]) for c in claims})
@@ -163,12 +207,10 @@ class _Text:
         return "; ".join(parts)
 
     def lines(self, rec: dict, skip: tuple = ()) -> list[str]:
-        out = [f"- ID: `{rec['id']}`"]
-        if values(rec, "label"):
-            out.append(f"- Name: {self.value(rec, 'label')}")
+        out = [f"- ID: `{rec['id']}`", f"- Name: {self.value(rec, 'label') or NOT_STATED}"]
         for pred, name in NAMES.items():
             text = self.value(rec, pred)
-            if pred not in skip and (text or pred in EXPECTED[rec["kind"]]):
+            if pred not in skip and (text or pred in EXPECTED.get(rec["kind"], ())):
                 out.append(f"- {name}: {text or NOT_STATED}")
         return out
 
@@ -185,12 +227,12 @@ def _terms(records: list[dict], t: _Text) -> list[str]:
     twin = {}
     for c in concepts:
         of = _ids(c, "conceptOf")
-        if len(of) == 1 and of[0] in t.by and _claim_set(c) <= _claim_set(t.by[of[0]]):
+        if len(of) == 1 and of[0] in {r["id"] for r in classes} and _claim_set(c) <= _claim_set(t.by[of[0]]):
             twin.setdefault(of[0], []).append(c)
     merged = {c["id"] for cs in twin.values() for c in cs}
     out = []
     for r in classes + [c for c in concepts if c["id"] not in merged]:
-        out += [f"### {_label(r)}" + (" (concept)" if r["kind"] == "concept" else ""), "", *t.lines(r)]
+        out += [f"### {_md(_label(r))}" + (" (concept)" if r["kind"] == "concept" else ""), "", *t.lines(r)]
         out += [f"- Concept record, which adds nothing to this: `{c['id']}` {t.cite([x for x in effective_claims(c) if x['predicate'] == 'conceptOf'])}"
                 for c in twin.get(r["id"], [])]
         out.append("")
@@ -208,8 +250,8 @@ def _conflicts(records: list[dict], t: _Text) -> list[str]:
         for g, claims in sorted(groups.items()):
             d = disposed.get(g)
             pred = claims[0]["predicate"]
-            head = f"- `{g}` on {_label(r)} (`{r['id']}`), {NAMES.get(pred, 'Name')} ({pred}): "
-            out.append(head + (_flat(d["rationale"]) if d else
+            head = f"- `{g}` on {_md(_label(r))} (`{r['id']}`), {NAMES.get(pred, 'Name')} ({pred}): "
+            out.append(head + (_md(d["rationale"]) if d else
                                "UNRESOLVED. Needs a steward disposition before approval."))
             for c in sorted(claims, key=lambda c: c["id"]):
                 state = "Candidate" if not d else "Credited" if c["id"] in d["credited"] else "Excluded"
@@ -227,10 +269,11 @@ def render(records: list[dict]) -> str:
     v = views(records)
     by, t = v["_by"], _Text(records)
     kind = lambda k: [r for r in records if r["kind"] == k]  # noqa: E731
-    classes, rules = kind("class"), [r for r in records if r["type"] == "BusinessRule"]
+    classes, rules = kind("class"), [r for r in records if _is_rule(r)]
     fixture = bool(records) and all(r["id"].startswith(FIXTURE_IDS) for r in records)
     out = [f"# {title(records)} review", "", *([FIXTURE_NOTE, ""] if fixture else []),
-           "Each value ends with its source, such as [S1]. The list of sources is at the end. \"inferred\" means that "
+           "Each value ends with its source, such as [S1], except in the overview table of rules and in the diagrams. "
+           "The list of sources is at the end. \"inferred\" means that "
            "the source does not say it in so many words.", ""]
     terms = _terms(records, t)
     if terms:
@@ -245,16 +288,16 @@ def render(records: list[dict]) -> str:
     if rules:
         preds = ("purpose", "validFrom", "validTo", "allowedStatus", "distinctBy")
         out += _table(["ID", "Rule", "Purpose", "Valid from", "Valid to", "Allowed status", "Distinct by"],
-                      [[f"`{r['id']}`", _label(r), *(brief(r, p) for p in preds)] for r in rules])
+                      [[f"`{r['id']}`", _md(_label(r)), *(brief(r, p) for p in preds)] for r in rules])
         for r in rules:
-            out += ["", f"### {_label(r)}", "", *t.lines(r)]
+            out += ["", f"### {_md(_label(r))}", "", *t.lines(r)]
     else:
         out.append("None.")
     out += ["", "## Conflicts and dispositions", "", *_conflicts(records, t), ""]
     if kind("object"):
         out += ["## Relations", ""]
         for r in kind("object"):
-            out += [f"### {_label(r)}", "", *t.lines(r), ""]
+            out += [f"### {_md(_label(r))}", "", *t.lines(r), ""]
     if kind("datatype"):
         shown = ("label", "domain", "field", "datatype", "minCount", "maxCount")
         rows = []
@@ -266,10 +309,10 @@ def render(records: list[dict]) -> str:
     if kind("individual"):
         out += ["## Examples", ""]
         for r in kind("individual"):
-            out += [f"### {_label(r)}", "", *t.lines(r), ""]
+            out += [f"### {_md(_label(r))}", "", *t.lines(r), ""]
     out += ["## Concept view", "", "```mermaid", "classDiagram"]
     for r in classes + rules:
-        out.append(f'    class {_n(r["id"])}["{_quoted(_label(r))}"]')
+        out.append(f'    class {_n(r["id"])}["{_quoted(t.plain(r["id"]))}"]')
     for s, p, o in v["concept"]["edges"]:
         if p != "appliesTo":
             out.append(f"    {_n(s)} --> {_n(o)} : {_quoted(_label(by[p]))}")
@@ -278,7 +321,7 @@ def render(records: list[dict]) -> str:
             out.append(f"    {_n(s)} ..> {_n(o)} : applies to")
     out += ["```", ""]
     if v["object"]:
-        node = lambda i: f'{_n(i)}["{_quoted(t.name(i))}"]'  # noqa: E731
+        node = lambda i: f'{_n(i)}["{_quoted(t.plain(i))}"]'  # noqa: E731
         out += ["## Object view", "", "```mermaid", "flowchart LR"]
         for s, p, o in v["object"]["edges"]:
             out.append(f'    {node(s)} -->|"{_quoted(_label(by[p])) if p in by else "related to"}"| {node(o)}')
@@ -287,22 +330,26 @@ def render(records: list[dict]) -> str:
         out += ["## Lifecycle view", ""]
         for life in v["lifecycle"]:
             tr = life["transitions"]
-            out += [f"### {_label(by[life['subject']])}", "", "```mermaid", "stateDiagram-v2"]
-            out += [f"    [*] --> {_word(s)}" for s in sorted({x[0] for x in tr} - {x[1] for x in tr})]
-            out += [f"    {_word(a)} --> {_word(b)} : {_quoted(ev)}" for a, b, ev in tr]
+            state = _unique(life["states"])
+            out += [f"### {_md(_label(by[life['subject']]))}", "", "```mermaid", "stateDiagram-v2"]
+            out += [f"    [*] --> {state[s]}" for s in sorted({x[0] for x in tr} - {x[1] for x in tr})]
+            out += [f"    {state[a]} --> {state[b]} : {_quoted(ev)}" for a, b, ev in tr]
             out += ["```", ""]
     if v["schema"]:
         out += ["## Schema view", "", "```mermaid", "erDiagram"]
+        table_name = _unique([x["table"] for x in v["schema"]], lambda x: _word(x).upper())
         for table in v["schema"]:
-            out.append(f"    {_word(table['table']).upper()} {{")
+            column = _unique(table["columns"])
+            out.append(f"    {table_name[table['table']]} {{")
             for fid in table["fields"]:
                 types = [_word(str(x["value"]).split(":")[-1]) for x in values(by[fid], "datatype")]
-                out += [f"        {'_or_'.join(types) or 'type_not_stated'} {_word(c)}"
+                kind_ = "CONFLICT_" * (len(types) > 1) + "_or_".join(types) or "type_not_stated"
+                out += [f"        {kind_} {column[c]}"
                         for tb, c in _columns(by[fid]) if tb == table["table"]]
             out.append("    }")
         out += ["```", ""]
     out += ["## Sources", ""]
-    out += [f"- S{i}: `{p['source_id']}` ({p['family'].upper()}), file `{p['relative_path']}`, section `{p['anchor']}`, "
+    out += [f"- S{i}: `{_code(p['source_id'])}` ({p['family'].upper()}), file `{_code(p['relative_path'])}`, section `{p['anchor']}`, "
             f"revision `{p['revision'][:12]}`" for i, p in enumerate(t.pins, 1)] or ["None."]
     out.append("")
     return "\n".join(out)

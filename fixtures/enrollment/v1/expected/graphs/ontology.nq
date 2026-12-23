@@ -1,7 +1,7 @@
 <https://ns.spillwave.com/onkc/01MAAYBR00Y8MEQB3W2P092EDY> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#ConceptScheme> .
 <https://ns.spillwave.com/onkc/01MAAYBR00Y8MEQB3W2P092EDY> <http://www.w3.org/2004/02/skos/core#prefLabel> "Enrollment ontology"@en .
 <https://ns.spillwave.com/onkc/01MAAYBR00Y8MEQB3W2P092EDY> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/approvalStatus> "approved" .
-<https://ns.spillwave.com/onkc/01MAAYBR00Y8MEQB3W2P092EDY> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/approvedDigest> "e4f56b0439300de3922e72b0f2ba354e0eba49f2020b06f8c8d8f0222fbcba59" .
+<https://ns.spillwave.com/onkc/01MAAYBR00Y8MEQB3W2P092EDY> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/approvedDigest> "cbe941484faca30e90aec2c3e0c2f5de16b66e71496e5f8152d5e0bd8690b3d7" .
 <https://ns.spillwave.com/onkc/01MAAYBR00Y8MEQB3W2P092EDY> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/profile> "rel001-export-v1" .
 <https://ns.spillwave.com/onkc/01MAAYBR01M1A69Q7NJD6HZAHA> <http://purl.org/dc/terms/source> "dekc:dekc:table/enrollment.registration@8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490#registration-grain" .
 <https://ns.spillwave.com/onkc/01MAAYBR02HMNZGN9EW5M083M0> <http://purl.org/dc/terms/source> "dekc:dekc:table/enrollment.registration@8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490#registration-grain" .

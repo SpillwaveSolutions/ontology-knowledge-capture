@@ -2,7 +2,7 @@
 
 Synthetic ONKC REL-001 fixture. Every identity, date and record here is invented test data.
 
-Each value ends with its source, such as [S1]. The list of sources is at the end. "inferred" means that the source does not say it in so many words.
+Each value ends with its source, such as [S1], except in the overview table of rules and in the diagrams. The list of sources is at the end. "inferred" means that the source does not say it in so many words.
 
 ## Terms
 

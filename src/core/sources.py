@@ -13,8 +13,9 @@ from pathlib import Path
 from .canon import digest, jcs, sha256_hex
 
 ANCHOR_RE = re.compile(r"^(#{1,6}) .*\{#([a-z0-9-]+)\}\s*$")
-HEADING_RE = re.compile(r"^(#{1,6})(\s|$)")
-FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+HEADING_RE = re.compile(r"^ {0,3}(#{1,6})(\s|$)")
+# A line such as ```x``` is inline code: the text after an opening fence holds no backtick.
+FENCE_RE = re.compile(r"^ {0,3}(`{3,}(?!.*`)|~{3,})")
 GRANT_KEYS = ("family", "source_id", "root", "relative_path", "revision", "anchor")
 PIN_KEYS = ("family", "source_id", "relative_path", "revision", "anchor")
 
@@ -65,10 +66,15 @@ def pin_of(entry: dict) -> dict:
 
 
 def section(text: str, anchor: str) -> str | None:
-    """The text under an anchored heading, up to the next heading of its level or above, anchored or not."""
+    """The text under an anchored heading, up to the next heading of its level or above, anchored or not.
+
+    A plain `# comment` in a code block is not a heading. An anchored one always is: a code block that is
+    never closed must not carry a section on into the next one, which may have no grant."""
     out, level, fence = None, 0, None
     for line in text.splitlines():
-        f = FENCE_RE.match(line)
+        f, m = FENCE_RE.match(line), ANCHOR_RE.match(line)
+        if m:
+            fence = None
         if fence:
             # Only a bare fence of the same kind, at least as long, closes a code block.
             if f and f.group(1).startswith(fence) and not line.strip().strip(fence[0]):
@@ -79,7 +85,6 @@ def section(text: str, anchor: str) -> str | None:
             lvl = len(h.group(1))
             if out is not None and lvl <= level:
                 break
-            m = ANCHOR_RE.match(line)
             if m and m.group(2) == anchor:
                 out, level = [], lvl
                 continue

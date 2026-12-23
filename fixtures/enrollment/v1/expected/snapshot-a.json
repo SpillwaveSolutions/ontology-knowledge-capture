@@ -1,6 +1,6 @@
 {
   "revision": "a",
-  "digest": "e4f56b0439300de3922e72b0f2ba354e0eba49f2020b06f8c8d8f0222fbcba59",
+  "digest": "cbe941484faca30e90aec2c3e0c2f5de16b66e71496e5f8152d5e0bd8690b3d7",
   "manifest": {
     "schema_version": 1,
     "ontology_id": "01MAAYBR00Y8MEQB3W2P092EDY",
@@ -1359,7 +1359,7 @@
     "documents": [
       {
         "path": "review/ontology.md",
-        "sha256": "7c3fb18afbaeacc8a5c729290e6370dbbf3515ad2203d8184158f374316b6350"
+        "sha256": "add6913ec712c4065af725869feb0f9e3d513b938b63a57f3201eeed2aa44ef4"
       }
     ]
   }

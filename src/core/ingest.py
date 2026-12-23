@@ -22,6 +22,14 @@ def conflict_group_id(subject: str, predicate: str) -> str:
     return "cg_" + digest([subject, predicate])[:16]
 
 
+class InvalidClaims(ValueError):
+    """A granted source has a claim that cannot be used. Leaving it out could hide a conflict from the reviewer."""
+
+    def __init__(self, refusals: list[dict]):
+        self.refusals = refusals
+        super().__init__("a claim is invalid")
+
+
 class NoEvidence(ValueError):
     """No claim was admitted, so there is nothing to review or seal."""
 
@@ -34,6 +42,15 @@ def valid_status_set(obj: dict) -> bool:
     """A list of text values. Table cells are text, so the number 3 would match no row."""
     v = obj.get("value")
     return isinstance(v, list) and bool(v) and all(isinstance(x, str) for x in v)
+
+
+def check_reviewable(candidates: dict) -> None:
+    """Raise if a review document of these candidates would be empty or would leave a claim out."""
+    bad = [r for r in candidates["refusals"] if r["reason"] in ("invalid-value", "unknown-predicate")]
+    if bad:
+        raise InvalidClaims(bad)
+    if not candidates["claims"]:
+        raise NoEvidence(candidates["refusals"])
 
 
 def ingest(manifest: dict, fixture_root: Path, scope: EvidenceScope, reader: SourceReader | None = None,
@@ -52,6 +69,8 @@ def ingest(manifest: dict, fixture_root: Path, scope: EvidenceScope, reader: Sou
     for entry in manifest["entries"]:
         try:
             text, body = open_pinned(entry, fixture_root, scope, reader, with_text=True)
+            if entry["kind"] == "rows" and not any(x.strip().startswith("|") for x in body.splitlines()):
+                raise Refusal("no-table", entry)
         except Refusal as r:
             refusals.append(r.record())
             continue
