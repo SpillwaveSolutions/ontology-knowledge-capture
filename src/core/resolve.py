@@ -9,7 +9,7 @@ from .snapshot import value, values
 def _rules(snapshot: dict) -> list[dict]:
     blocked = set(snapshot.get("blocked", []))
     return [r for r in snapshot["manifest"]["records"]
-            if (r["type"] == "BusinessRule" or r["kind"] == "rule") and r["id"] not in blocked]
+            if r["kind"] == "rule" and r["id"] not in blocked]
 
 
 def _names(rule: dict) -> set[str]:

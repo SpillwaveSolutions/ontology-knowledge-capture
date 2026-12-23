@@ -16,7 +16,7 @@ from conformance import outputs as O  # noqa: E402
 from core.ingest import ingest  # noqa: E402
 from core.okf import record_to_markdown  # noqa: E402
 from core.snapshot import build_records  # noqa: E402
-from core.sources import EvidenceScope, has_table, section  # noqa: E402
+from core.sources import EvidenceScope, section, table  # noqa: E402
 from views.mermaid import RendererMissing, render_svg, renderer  # noqa: E402
 from views.render import mermaid_blocks, render, views  # noqa: E402
 
@@ -216,11 +216,12 @@ def test_a_reference_to_a_concept_says_so(pack):
     assert "Registration [S2]" in text and f"Registration (concept, `{LOCK['REGISTRATION_CONCEPT']}`) [S6]" in text
 
 
-def test_spaces_in_a_status_are_visible(pack):
-    set_status(pack, "roster-path", ["on  leave", "x,y"])
+@pytest.mark.parametrize("other,shown", [("on  leave", "on \\\\u0020leave"), ("on\u00a0leave", "on\\\\u00a0leave"), ("on\u200b leave", "on\\\\u200b leave")])
+def test_characters_that_a_reader_cannot_see_are_written_out(pack, other, shown):
+    set_status(pack, "roster-path", [other, "x,y"])
     set_status(pack, "outreach-rule", ["on leave", "x,y"])
     text = block(render(records(pack)), ADVISING)
-    assert r'"on \\u0020leave", "x,y" [S6]' in text and '"on leave", "x,y" [S2]' in text
+    assert f'"{shown}", "x,y" [S6]' in text and '"on leave", "x,y" [S2]' in text
 
 
 def test_the_overview_marks_a_conflict(pack):
@@ -232,7 +233,12 @@ def test_the_overview_marks_a_conflict(pack):
 def test_every_part_of_a_status_change_is_shown(pack):
     for a in claims(pack, "registration-status-lifecycle"):
         a["object"]["value"]["guard"] = "dean approves"
-    assert '"guard": "dean approves"' in block(render(records(pack)), REGISTRATION)
+    assert 'when leave starts also `{"guard": "dean approves"}` [S5]' in block(render(records(pack)), REGISTRATION)
+
+
+def test_an_invisible_character_in_text_is_written_out(pack):
+    add(pack, "roster-path", ADVISING, "alias", {"value": "on\u200bleave"})
+    assert "on\\\\u200bleave [S6]" in block(render(records(pack)), ADVISING)
 
 
 def test_render_lists_the_refused_sources(tmp_path, pack):
@@ -240,7 +246,9 @@ def test_render_lists_the_refused_sources(tmp_path, pack):
     assert code == 0 and [(r["entry_id"], r["reason"]) for r in out["refusals"]] == [("restricted-policy", "not-granted")]
 
 
-@pytest.mark.parametrize("predicate,obj,reason", [("transition", {"value": "on leave"}, "invalid-value"), ("colour", {"value": "red"}, "unknown-predicate")])
+@pytest.mark.parametrize("predicate,obj,reason", [
+    ("transition", {"value": "on leave"}, "invalid-value"), ("alias", {}, "invalid-value"), ("subClassOf", {"value": "Student"}, "invalid-value"),
+     ("colour", {"value": "red"}, "unknown-predicate")])
 def test_other_unusable_claims_stop_the_review(tmp_path, pack, predicate, obj, reason):
     add(pack, "registration-grain", REGISTRATION, predicate, obj)
     for command in (["render", "--out", "o.md"], ["ingest", "--records-out", "records"]):
@@ -290,6 +298,7 @@ def test_no_admitted_evidence_is_an_error(tmp_path, pack):
     ("```x```\n## Rule {#rule}\n```y``` is code\n## Other {#other}\nnot this\n", "```y``` is code"),
     ("```md\n## Rule {#rule}\nan example\n```\n## Rule {#rule}\nkeep\n", "keep"),
     ("## Rule {#rule}\n```md\n### Sample {#sample}\n```\nkeep\n## Archive\nnot this\n", None),
+    ("## Rule {#rule}\n```md\n   ### Sample {#sample}\n```\nkeep\n", None),
     ("## Rule {#rule}\n```sh\nnever closed\n## Archive\nnot this\n", None),
     ("## Rule {#rule}\n```sh\nnever closed\n  ## Other {#other}\nnot this\n", None),
 ])
@@ -297,9 +306,13 @@ def test_where_a_section_ends(text, want):
     assert section(text, "rule") == want
 
 
-@pytest.mark.parametrize("body,want", [("| not a table", False), ("text", False), ("| id |\n|---|", True), ("| id |\n|---|\n| 1 |", True)])
+@pytest.mark.parametrize("body,want", [
+    ("| not a table", None), ("text", None), ("|---|", None), ("| some text\n| more text", None), ("| a | b |\n|---|\n| 1 |", None),
+    ("| id |\n|---|", []), ("| id |\n|---|\n| 1 |", [{"id": "1"}]),
+    ("```md\n| id |\n|---|\n| example |\n```\n\n| id |\n|:--|\n| real |\ntext\n| id |\n|---|\n| later |", [{"id": "real"}]),
+    ("```md\n| id |\n|---|\n| example |\n```", None)])
 def test_what_counts_as_a_table(body, want):
-    assert has_table(body) is want
+    assert table(body) == want
 
 
 def test_rows_without_a_table_are_refused(tmp_path, pack):

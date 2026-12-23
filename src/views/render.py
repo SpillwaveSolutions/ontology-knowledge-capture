@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+import unicodedata
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -50,8 +51,18 @@ EXPECTED = {
 
 
 def _flat(x) -> str:
-    """One line of text: a line break in a value must not end its list item or table row."""
-    return " ".join(str(x).split())
+    """One line of text: a line break in a value must not end its list item or table row. Invisible characters show."""
+    return "".join(_code_point(c) if unicodedata.category(c) == "Cf" else c for c in " ".join(str(x).split()))
+
+
+def _code_point(c: str) -> str:
+    return f"\\u{ord(c):04x}"
+
+
+def _exact(x) -> str:
+    """A value between quotes, with every space and character that a reader could miss written out."""
+    s = "".join(c if c.isprintable() else _code_point(c) for c in json.dumps(x, ensure_ascii=False))
+    return re.sub("(?<= ) ", _code_point(" ").replace("\\", r"\\"), s)
 
 
 def _code(x) -> str:
@@ -98,10 +109,6 @@ def _label(rec) -> str:
     return " vs ".join(_flat(v["value"]) for v in vs) if vs else rec["id"]
 
 
-def _is_rule(rec) -> bool:
-    return rec["type"] == "BusinessRule" or rec["kind"] == "rule"
-
-
 def _n(i: str) -> str:
     return "n_" + i
 
@@ -123,7 +130,7 @@ def views(records: list[dict]) -> dict:
     """Structured view model: what each diagram shows, by ID. An open conflict shows every candidate."""
     by = {r["id"]: r for r in records}
     classes = [r for r in records if r["kind"] == "class"]
-    rules = [r for r in records if _is_rule(r)]
+    rules = [r for r in records if r["kind"] == "rule"]
     concept_edges = []
     for p in (r for r in records if r["kind"] == "object"):
         concept_edges += [[d, p["id"], g] for d in _ids(p, "domain") for g in _ids(p, "range")]
@@ -195,11 +202,12 @@ class _Text:
         if isinstance(v, dict):
             v = dict(v)
             text = f"{v.pop('from')} to {v.pop('to')}, when {v.pop('event')}" if {"from", "to", "event"} <= set(v) else ""
-            return _md(text + (" " + json.dumps(v, ensure_ascii=False, sort_keys=True) if v else ""))
+            rest = f"also `{_code(json.dumps(v, ensure_ascii=False, sort_keys=True))}`" if v else ""
+            return " ".join(x for x in (_md(text), rest) if x)
         if isinstance(v, list):
             # Quotes where a comma or a space in one value would read as two values.
             clear = all(isinstance(x, str) and x == _flat(x) and x and not set(x) & set(',"') for x in v)
-            return ", ".join(_md(x if clear else re.sub("(?<= ) ", r"\\u0020", json.dumps(x, ensure_ascii=False))) for x in v)
+            return ", ".join(_md(x if clear else _exact(x)) for x in v)
         return _md(v)
 
     def cite(self, claims: list[dict]) -> str:
@@ -280,7 +288,7 @@ def render(records: list[dict]) -> str:
     v = views(records)
     by, t = v["_by"], _Text(records)
     kind = lambda k: [r for r in records if r["kind"] == k]  # noqa: E731
-    classes, rules = kind("class"), [r for r in records if _is_rule(r)]
+    classes, rules = kind("class"), [r for r in records if r["kind"] == "rule"]
     fixture = bool(records) and all(r["id"].startswith(FIXTURE_IDS) for r in records)
     out = [f"# {title(records)} review", "", *([FIXTURE_NOTE, ""] if fixture else []),
            "Each value ends with its source, such as [S1], except in the overview table of rules and in the diagrams. "

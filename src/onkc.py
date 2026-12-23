@@ -54,7 +54,8 @@ def main(argv=None) -> int:
     except InvalidClaims as e:
         _print({"envelope": "onkc.error/1", "error": "invalid-claims", "refusals": e.refusals,
                 "note": "The manifest has a claim that cannot be used, so nothing was written. An allowedStatus value must be "
-                        "a list of text, a transition needs from, to and event, and every predicate must be a known one. Correct the claim, or remove it on purpose."})
+                        "a list of text, a transition needs from, to and event, a link to a record needs its id, "
+                        "and every predicate must be a known one. Correct the claim, or remove it on purpose."})
         return 2
     except DispositionError as e:
         _print({"envelope": "onkc.error/1", "error": "disposition-mismatch", "reason": str(e), "refusals": getattr(e, "refusals", []),

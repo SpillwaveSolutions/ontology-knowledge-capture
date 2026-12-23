@@ -65,6 +65,15 @@ def pin_of(entry: dict) -> dict:
     return {k: entry[k] for k in PIN_KEYS}
 
 
+def _fence(line: str, fence: str | None) -> str | None:
+    """The code block that is open after this line, by its opening fence."""
+    f = FENCE_RE.match(line)
+    if not fence:
+        return f.group(1) if f else None
+    # Only a bare fence of the same kind, at least as long, closes a code block.
+    return None if f and f.group(1).startswith(fence) and not line.strip().strip(fence[0]) else fence
+
+
 def section(text: str, anchor: str) -> str | None:
     """The text under an anchored heading, up to the next heading of its level or above, anchored or not.
 
@@ -73,15 +82,11 @@ def section(text: str, anchor: str) -> str | None:
     belong to a section that has no grant."""
     out, level, fence = None, 0, None
     for line in text.splitlines():
-        f, h, m = FENCE_RE.match(line), HEADING_RE.match(line), ANCHOR_RE.match(line)
-        if fence:
-            if m and out is not None:
+        h, m = HEADING_RE.match(line), ANCHOR_RE.match(line)
+        was, fence = fence, _fence(line, fence)
+        if was:
+            if out is not None and h and ANCHOR_RE.match(line.strip()):
                 return None
-            # Only a bare fence of the same kind, at least as long, closes a code block.
-            if f and f.group(1).startswith(fence) and not line.strip().strip(fence[0]):
-                fence = None
-        elif f:
-            fence = f.group(1)
         elif h and out is not None and len(h.group(1)) <= level:
             return "\n".join(out)
         elif m and out is None and m.group(2) == anchor:
@@ -127,26 +132,26 @@ def open_pinned(entry: dict, fixture_root: Path, scope: EvidenceScope, reader: S
     return (text, body) if with_text else body
 
 
-def has_table(section_text: str) -> bool:
-    """Is there a table, with rows or only a header?"""
-    return bool(parse_rows(section_text)) or any(
-        re.fullmatch(r"\|[-:| ]*-[-:| ]*", x.strip()) for x in section_text.splitlines())
+def table(section_text: str) -> list[dict] | None:
+    """The rows of the first Markdown table: a header line, a line of dashes, then the rows. None if there is
+    no table. A table in a code block is an example, not data."""
+    lines, fence = [], None
+    for line in section_text.splitlines():
+        was, fence = fence, _fence(line, fence)
+        lines.append("" if was or fence else line.strip())
+    cells = lambda x: [c.strip() for c in x.strip("|").split("|")]  # noqa: E731
+    dashes = lambda x: x.startswith("|") and "-" in x and set(x) <= set("|-: ")  # noqa: E731
+    for i, line in enumerate(lines[:-1]):
+        if line.startswith("|") and not dashes(line) and dashes(lines[i + 1]) and len(cells(line)) == len(cells(lines[i + 1])):
+            rows = []
+            for row in lines[i + 2:]:
+                if not row.startswith("|"):
+                    break
+                if not dashes(row):
+                    rows.append(dict(zip(cells(line), cells(row))))
+            return rows
+    return None
 
 
 def parse_rows(section_text: str) -> list[dict]:
-    """Parse the first Markdown table in a section into row dicts."""
-    rows, header = [], None
-    for line in section_text.splitlines():
-        line = line.strip()
-        if not line.startswith("|"):
-            if header and rows:
-                break
-            continue
-        cells = [c.strip() for c in line.strip("|").split("|")]
-        if header is None:
-            header = cells
-        elif set("".join(cells)) <= set("-: "):
-            continue
-        else:
-            rows.append(dict(zip(header, cells)))
-    return rows
+    return table(section_text) or []
