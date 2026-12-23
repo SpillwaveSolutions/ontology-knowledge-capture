@@ -197,10 +197,10 @@ def _rule_probe(facet, g: G, x, rec, shape_of, prof: Profile, records: list) -> 
             return _ok("transformed", "rule shape prof:purpose")
         return _lost("purpose missing" if on_rule or on_shape else "rule not in this file")
     if facet == "period":
-        want = {(n, v.value) for n, v in period_facts(rec, records)}
+        want = set(period_facts(rec, records))
         seen = False
         for s, how in ((x, "preserved"), (shape_of, "transformed")):
-            got = {(n, o.value) for n in PERIOD_NAMES for o in g.objs(s, P + n)}
+            got = {(n, o) for n in PERIOD_NAMES for o in g.objs(s, P + n)}
             seen |= bool(got)
             if got == want:
                 return _ok(how, " + ".join(f"prof:{n}" for n in PERIOD_NAMES if n in dict(want)))

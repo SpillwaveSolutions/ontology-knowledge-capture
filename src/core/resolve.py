@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import datetime as _dt
 
-from .period import Period, period
+from .period import Period, later_versions, period
 from .snapshot import value, values
 
 
@@ -55,24 +55,27 @@ def _scope(rule: dict, p: Period) -> dict:
     return out
 
 
-def _unknown(rule: dict, snapshot: dict) -> list[str]:
-    """What the sources do not say and a member list needs."""
-    recs = _by_id(snapshot)
+def members_need(rule: dict, by: dict) -> list[str]:
+    """What a member list needs and the sources do not say. `by` maps an ID to its record."""
     out = [p for p in ("appliesTo", "allowedStatus", "statusBy", "distinctBy") if value(rule, p) is None]
-    return out + [f"{p} column" for p in ("statusBy", "distinctBy") if p not in out
-                  and (value(rule, p)["id"] not in recs or value(recs[value(rule, p)["id"]], "field") is None)]
+    out += [f"{p} column" for p in ("statusBy", "distinctBy") if p not in out
+            and (value(rule, p)["id"] not in by or value(by[value(rule, p)["id"]], "field") is None)]
+    # Without the name of its date column, a list would count members who start later.
+    if "appliesTo" not in out and any(value(r, "field") is None for r in _date_records(rule, by.values())):
+        out.append("date column")
+    return out
+
+
+def _date_records(rule: dict, records) -> list[dict]:
+    """The xsd:date columns of the class that the rule applies to."""
+    target = value(rule, "appliesTo")["id"]
+    return [r for r in records if r["kind"] == "datatype" and (value(r, "domain") or {}).get("id") == target
+            and (value(r, "datatype") or {}).get("value") == "xsd:date"]
 
 
 def _date_column(rule: dict, snapshot: dict) -> str | None:
     """The one xsd:date field on the class the rule applies to, if there is exactly one."""
-    target = value(rule, "appliesTo")["id"]
-    cols = []
-    for r in snapshot["manifest"]["records"]:
-        if r["kind"] != "datatype":
-            continue
-        dom, dt, f = value(r, "domain"), value(r, "datatype"), value(r, "field")
-        if dom and dom["id"] == target and dt and dt["value"] == "xsd:date" and f:
-            cols.append(f["value"].split(".")[-1])
+    cols = [value(r, "field")["value"].split(".")[-1] for r in _date_records(rule, snapshot["manifest"]["records"]) if value(r, "field")]
     return cols[0] if len(cols) == 1 else None
 
 
@@ -109,7 +112,11 @@ def resolve(snapshot: dict | None, term: str, purpose: str | None, as_of: str | 
     named = [r for r in _rules(snapshot) if term.casefold() in _names(r)]
     if not named:
         return res("no_match", "unknown-term")
-    periods = {r["id"]: period(r, snapshot["manifest"]["records"]) for r in named}
+    records = snapshot["manifest"]["records"]
+    periods = {r["id"]: period(r, records) for r in _rules(snapshot)}
+
+    def in_question(rules):
+        return [r for r in rules if periods[r["id"]].on(day) != "out"]
 
     def scopes(rules):
         return [_scope(r, periods[r["id"]]) for r in sorted(rules, key=lambda r: r["id"])]
@@ -124,20 +131,25 @@ def resolve(snapshot: dict | None, term: str, purpose: str | None, as_of: str | 
     except ValueError:
         return res("clarify", "invalid-as-of")
     for_purpose = [r for r in named if _text(r, "purpose") == purpose]
+    # A rule without a purpose can be the one that counts, so never answer as if it did not exist.
+    unscoped = in_question(r for r in named if value(r, "purpose") is None)
+    if unscoped:
+        return res("clarify", "purpose-not-stated", scopes=scopes(in_question(for_purpose) + unscoped),
+                   note="The sources do not say what a listed rule is for. Ask which one applies.")
     if not for_purpose:
         return res("no_match", "unsupported-purpose")
-    live = [r for r in for_purpose if periods[r["id"]].on(day) != "out"]
+    live = in_question(for_purpose)
+    # A newer version can have another name or purpose. It is still in question, or says where the answer moved to.
+    seen = {r["id"] for r in for_purpose}
+    moved = {n["id"]: n for r in (live or for_purpose) for n in in_question(later_versions(r, records)) if n["id"] not in seen}
+    if not live:
+        more = {"replaced_by": [s | {"label": _text(moved[s["rule"]], "label")} for s in scopes(moved.values())]} if moved else {}
+        return res("no_match", "no-rule-in-effect", **more,
+                   note="No approved rule covers this date for this purpose, so the members cannot be determined. This is not a count of zero.")
+    live += moved.values()
     if any(periods[r["id"]].on(day) == "maybe" for r in live):
         return res("clarify", "period-not-stated", scopes=scopes(live),
                    note="The sources do not say which of these rules was in effect on this date. Ask which one applies.")
-    if not live:
-        # The newer version can have another name or purpose, so say where the answer moved to.
-        recs, seen = _by_id(snapshot), {r["id"] for r in for_purpose}
-        moved = sorted({i for r in for_purpose for i in periods[r["id"]].replaced_by} - seen)
-        more = {"replaced_by": [_scope(recs[i], period(recs[i], snapshot["manifest"]["records"]))
-                                | {"label": _text(recs[i], "label")} for i in moved]} if moved else {}
-        return res("no_match", "no-rule-in-effect", **more,
-                   note="No approved rule covers this date for this purpose, so the members cannot be determined. This is not a count of zero.")
     if len(live) > 1:
         return res("clarify", "ambiguous", scopes=scopes(live))
     rule = live[0]
@@ -150,7 +162,7 @@ def resolve(snapshot: dict | None, term: str, purpose: str | None, as_of: str | 
               citations=[{"family": f, "source_id": s, "revision": v, "anchor": a} for f, s, v, a in citations])
     if not periods[rule["id"]].stated:
         out["period"] = periods[rule["id"]].record()
-    if rows is not None and (unknown := _unknown(rule, snapshot)):
+    if rows is not None and (unknown := members_need(rule, _by_id(snapshot))):
         out["members_not_determined"] = unknown
     elif rows is not None:
         out["members"] = _members(rule, snapshot, rows, day)

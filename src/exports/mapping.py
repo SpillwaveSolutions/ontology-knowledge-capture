@@ -63,18 +63,19 @@ def title_of(documents: dict[str, bytes]) -> str:
     return t[: -len(" review")] if t.endswith(" review") else t
 
 
-PERIOD_NAMES = ("validFrom", "validTo", "validToWorkedOut", "openEnded", "notStated")
+PERIOD_NAMES = ("validFrom", "validTo", "validToWorkedOut", "openEnded", "notStated", "inferred")
 
 
 def period_facts(rule: dict, records: list[dict]) -> list[tuple]:
     """(name, literal) of each fact about when a rule is in effect. A date that no source states never uses the
-    name of a stated one, so a reader of the files can tell them apart."""
+    name of a stated one, and `inferred` names each date that no source gives in so many words."""
     p, date = period(rule, records), XSD + "date"
     out = [("validFrom", lit(str(p.start), date)) if p.start else ("notStated", lit("validFrom"))]
-    if p.end_basis == "stated":
-        return out + [("validTo", lit(str(p.end), date))]
-    if p.end_basis == "worked-out":
-        return out + [("validToWorkedOut", lit(str(p.end), date))]
+    if p.start_inferred:
+        out.append(("inferred", lit("validFrom")))
+    if p.end:
+        name = "validTo" if p.end_basis == "stated" else "validToWorkedOut"
+        return out + [(name, lit(str(p.end), date))] + ([("inferred", lit(name))] if p.end_inferred else [])
     return out + ([("openEnded", lit("true", XSD + "boolean"))] if p.end_basis == "open" else [("notStated", lit("validTo"))])
 
 

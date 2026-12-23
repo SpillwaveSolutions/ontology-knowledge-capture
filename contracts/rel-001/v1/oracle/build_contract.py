@@ -484,7 +484,7 @@ def render_review(records: list, rev_key: str) -> tuple[str, dict]:
     for n, k in enumerate(order, 1):
         p = pin_at[k]
         header = (FIX / "sources" / p["relative_path"]).read_text(encoding="utf-8").split("---")[1]
-        assert "date:" not in header, "this renderer expects sources without a date"
+        assert not re.search(r"^(date|decided|decision_date|meeting_date|created|updated|timestamp):", header, re.M), "this renderer expects sources without a date"
         sources.append(f"- S{n}: `{p['source_id']}` ({p['family'].upper()}), file `{p['relative_path']}`, "
                        f"section `{p['anchor']}`, revision `{p['revision'][:12]}`, date not stated")
     doc = "\n".join([

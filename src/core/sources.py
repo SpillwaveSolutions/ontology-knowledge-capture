@@ -72,17 +72,18 @@ def pin_of(entry: dict, text: str = "") -> dict:
 
 def source_date(text: str) -> dict:
     """The date in the file's header (its front matter), and the name of the field that gave it."""
-    m = re.match(r"---\s*\n(.*?)\n---\s*(\n|$)", text, re.S)
+    m = re.match(r"\ufeff?---\s*\n(.*?)\n---\s*(\n|$)", text, re.S)
     if not m:
         return {}
     try:
         head = yaml.safe_load(m.group(1))
-    except (yaml.YAMLError, ValueError):  # ValueError: a date that does not exist
+    except (yaml.YAMLError, ValueError, RecursionError):  # ValueError: a date that does not exist
         return {}
     for k in DATE_FIELDS if isinstance(head, dict) else ():
         try:
-            return {"date": str(_dt.date.fromisoformat(str(head.get(k))[:10])), "date_field": k}
-        except ValueError:
+            day = re.match(r"(\d{4}-\d\d-\d\d)([T ]|$)", str(head.get(k)))
+            return {"date": str(_dt.date.fromisoformat(day.group(1))), "date_field": k}
+        except (AttributeError, ValueError):
             continue
     return {}
 

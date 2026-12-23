@@ -15,6 +15,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from core.resolve import members_need  # noqa: E402
 from core.snapshot import value  # noqa: E402
 from views.render import render  # noqa: E402
 
@@ -37,8 +38,9 @@ def incomplete(records: list[dict]) -> list[dict]:
     for r in sorted(records, key=lambda r: r["id"]):
         missing = [p for p in NEEDED[r["kind"]] if value(r, p) is None]
         if r["kind"] == "rule":
-            missing += [f"{p} column" for p in ("statusBy", "distinctBy") if p not in missing
-                        and (value(r, p)["id"] not in by or value(by[value(r, p)["id"]], "field") is None)]
+            missing += [p for p in members_need(r, by) if p not in missing]
+        if r["kind"] == "object" and value(r, "domain") and value(r, "range") is None:
+            missing.append("range")
         if missing:
             out.append({"record": r["id"], "missing": missing})
     return out

@@ -167,7 +167,7 @@
     "fixtures/enrollment/v1/sources/pkc/decisions/restricted.md": "976d28c1af1302c8e4e7302d9418b898f54491cc86773d2f219fad25e6dbba52",
     "contracts/rel-001/v1/README.md": "599ecf5ed448928f5dba950ad154220dfdd32a012aba0232dc96bbe34f7ea457",
     "contracts/rel-001/v1/evidence-scope.json": "eedf7f8f4d4103a77a849c63c70f066f3234b3eb7ae220fa215ce54cdfde1107",
-    "contracts/rel-001/v1/oracle/build_contract.py": "b9fd811dd678004ee908ea4bb520fa446480ca5b502168993be6cb19a1aed7f6",
+    "contracts/rel-001/v1/oracle/build_contract.py": "d3152867b4563a0aef0827b41da0b36fbeac9a22e219b3938f7fa975da1363c9",
     "contracts/rel-001/v1/oracle/jcs.py": "793ee7821946aa8ef0c275a44210fc941ff108e0ce704ef0f70c30e05238bec4",
     "contracts/rel-001/v1/profiles.json": "7d3fd19d9b850657895ef194ae1aac30337dada89c54a5f6b5062fba1fa2aa12",
     "contracts/rel-001/v1/review-replay.json": "b787242ccc8852fdecfd03d4443beed4350ba30ba2f3f4c92507ac7c19efc671",

@@ -15,7 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from core.canon import jcs  # noqa: E402
 from core.ingest import SINGLE_VALUED  # noqa: E402
-from core.period import period, replaced  # noqa: E402
+from core.period import link_claims, period, replaced  # noqa: E402
 from core.snapshot import effective_claims, values  # noqa: E402
 
 
@@ -236,7 +236,7 @@ class _Text:
         if p.end_basis == "worked-out":
             # The date is only as good as the start it is worked out from, and that start can be inferred.
             basis = [c for i in p.replaced_by for c in effective_claims(self.by[i]) if c["predicate"] == "validFrom"]
-            return f"{p.end} (worked out)" if short else f"{p.end} (worked out: the day before {newer} starts {self.cite(basis)})"
+            return f"{p.end} (worked out{' from an inferred date' if p.end_inferred else ''})" if short else f"{p.end} (worked out: the day before {newer} starts {self.cite(basis)})"
         if short:
             return "open" if p.end_basis == "open" else NOT_STATED
         if p.end_basis == "open":
@@ -250,7 +250,7 @@ class _Text:
             if pred not in skip and (text or pred in EXPECTED.get(rec["kind"], ())):
                 out.append(f"- {name}: {text or NOT_STATED}")
             if pred == "replaces" and rec["kind"] == "rule":
-                out += [f"- Replaced by: {self.name(i)} {self.cite(link(self.by[i], rec['id']))}" for i in period(rec, list(self.by.values())).replaced_by]
+                out += [f"- Replaced by: {self.name(i)} {self.cite(link_claims(self.by[i], rec['id']))}" for i in period(rec, list(self.by.values())).replaced_by]
         return out
 
 
@@ -278,11 +278,6 @@ def _terms(records: list[dict], t: _Text) -> list[str]:
     return out
 
 
-def link(new: dict, old: str) -> list[dict]:
-    """The claims that say that a rule replaced another."""
-    return [c for c in effective_claims(new) if (c["predicate"], c["object"].get("id")) == ("replaces", old)]
-
-
 def _changes(rules: list[dict], t: _Text) -> list[str]:
     """One entry for each rule that replaced another: only what differs, old beside new."""
     out = []
@@ -291,10 +286,10 @@ def _changes(rules: list[dict], t: _Text) -> list[str]:
             old = t.by[i]
             p_old, p_new = period(old, list(t.by.values())), period(new, list(t.by.values()))
             out += [f"### {_md(_label(new))} replaces {_md(_label(old))}", "",
-                    f"- Source of the change: {t.cite(link(new, i))}"]
+                    f"- Source of the change: {t.cite(link_claims(new, i))}"]
             if p_new.start is None:
                 out.append("- When: the sources do not settle when the new version starts. "
-                           "A question about a date after the old version started gets both versions as an answer.")
+                           "`resolve` asks about a date that this leaves open.")
             elif p_old.start and p_new.start <= p_old.start:
                 out.append("- Check the dates: the new version does not start after the old one.")
             elif p_old.end_basis == "stated" and p_old.end >= p_new.start:
@@ -361,7 +356,9 @@ def render(records: list[dict]) -> str:
         vs = [t.obj(x) for x in values(r, pred)]
         if pred == "validTo" and not vs:
             return t.end(r, short=True)
-        return ("CONFLICT: " if len(vs) > 1 else "") + " vs ".join(vs) if vs else NOT_STATED
+        p = period(r, records)
+        mark = " (inferred)" if (pred == "validFrom" and p.start_inferred) or (pred == "validTo" and p.end_inferred) else ""
+        return ("CONFLICT: " if len(vs) > 1 else "") + " vs ".join(vs) + mark if vs else NOT_STATED
 
     out += ["## Scoped rules", ""]
     if rules:
