@@ -83,13 +83,14 @@ def test_export_reads_dates_as_the_core_does(exported):
     assert result["ok"] and _funding(result)["members"] == ["M14"]
 
 
-def test_a_row_without_a_date_is_not_counted(exported):
+def test_a_row_that_counts_without_a_date_gives_no_list(exported):
     manifest, graphs, rows, prof = exported
     col = _date_col(rows)
     for r in rows:
         r[col] = ""
     result = check(manifest, graphs, rows, prof)
-    assert result["ok"] and _funding(result)["members"] == []
+    assert result["ok"] and _funding(result)["members"] is None
+    assert _funding(result)["members_not_determined"] == ["date value in each row that counts"]
 
 
 def test_report_names_the_date_column(exported):

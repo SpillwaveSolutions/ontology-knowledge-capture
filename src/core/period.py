@@ -36,6 +36,11 @@ class Period:
             return "maybe"
         return "in" if self.end_basis != "unknown" or self.surely_until and day <= self.surely_until else "maybe"
 
+    def out_by_a_stated_date(self, day: _dt.date) -> bool:
+        """A source states the date that puts this day outside the period."""
+        return bool(self.start and not self.start_inferred and day < self.start
+                    or self.end and self.end_basis == "stated" and not self.end_inferred and day > self.end)
+
     def record(self) -> dict:
         basis = self.end_basis
         if self.end_inferred:

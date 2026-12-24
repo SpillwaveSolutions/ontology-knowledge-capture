@@ -5,6 +5,7 @@ import re
 import shutil
 import subprocess
 import sys
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -13,11 +14,13 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / "src")]
 
 from conformance import outputs as O  # noqa: E402
+from core import cli  # noqa: E402
 from core.ingest import InvalidClaims, check_reviewable, ingest  # noqa: E402
+from core.members import count  # noqa: E402
 from core.period import period  # noqa: E402
 from core.resolve import resolve  # noqa: E402
 from core.snapshot import DispositionError, build_records, seal  # noqa: E402
-from core.sources import EvidenceScope, source_date  # noqa: E402
+from core.sources import EvidenceScope, MalformedTable, source_date, table  # noqa: E402
 from exports.export import ExportRefused, export, parse_file  # noqa: E402
 from exports.terms import DCT, IRI, Lit  # noqa: E402
 from views.mermaid import RendererMissing, render_svg, renderer  # noqa: E402
@@ -196,6 +199,13 @@ def test_a_conflict_about_the_start_gives_no_worked_out_end(pack):
     assert "worked out" not in doc and "- Valid from: CONFLICT: " in block(doc, "REPORT_NEW")
 
 
+def assert_exports_without_a_list(snap, tmp_path, missing):
+    """The files hold the rules, not the members, so they are still delivered. The report says why it has no list."""
+    summary = export(snap, True, tmp_path / "out", O.prof())
+    rule = next(r for r in summary["fidelity"]["rules"] if r["rule"] == ID["REPORT_OLD"])
+    assert summary["verdict"] == "ok" and rule["members"] is None and rule["members_not_determined"] == missing
+
+
 def set_value(pack, entry_name, predicate, value, basis="observed"):
     for a in entry(pack[0], entry_name):
         if a["predicate"] == predicate:
@@ -290,7 +300,6 @@ def test_a_disposition_credits_one_value(pack):
 
 @pytest.mark.parametrize("change,missing", [
     (lambda m: without(m, "EFFECTIVE", "field"), "date column"),
-    (lambda m: without(m, "EFFECTIVE", "datatype"), "column type"),
     (lambda m: (without(m, "EFFECTIVE", "datatype"), entry(m, "report-rule").append(claim("EFFECTIVE", "datatype", "xsd:dateTime"))), "date column"),
     (lambda m: (without(m, "STATUS", "datatype"), entry(m, "report-rule").append(claim("STATUS", "datatype", "xsd:date"))), "which date column counts"),
 ])
@@ -299,9 +308,280 @@ def test_an_unclear_date_column_gives_no_list(pack, tmp_path, change, missing):
     snap = sealed(pack)
     got = ask(snap, "monthly-report", "2026-07-01")
     assert got["members_not_determined"] == [missing] and "members" not in got
-    with pytest.raises(ExportRefused) as e:
+    assert_exports_without_a_list(snap, tmp_path, [missing])
+
+
+def set_datatype(value):
+    return lambda m: (without(m, "EFFECTIVE", "datatype"), entry(m, "report-rule").append(claim("EFFECTIVE", "datatype", value)))
+
+
+def set_field(name, value):
+    return lambda m: (without(m, name, "field"), entry(m, "report-rule").append(claim(name, "field", value)))
+
+
+@pytest.mark.parametrize("change,missing", [
+    *((set_datatype(t), ["column type"]) for t in ("date", "timestamp", "datetime2", "xsd:gYear")),
+    (set_datatype("xsd:string"), ["date column"]),
+    (lambda m: without(m, "EFFECTIVE", "domain"), ["date column"]),
+    (set_field("STATUS", "membership.state"), ["statusBy column in the table"]),
+    (set_field("MEMBER_ID", "membership.id"), ["distinctBy column in the table"]),
+    (set_field("EFFECTIVE", "membership.start"), ["date column in the table"]),
+])
+def test_claims_that_do_not_fit_the_table_give_no_list(pack, tmp_path, change, missing):
+    change(pack[0])
+    snap = sealed(pack)
+    got = ask(snap, "monthly-report", "2026-07-01")
+    assert got["members_not_determined"] == missing and "members" not in got
+    assert_exports_without_a_list(snap, tmp_path, missing)
+
+
+def test_a_column_without_a_type_gives_no_list_and_no_files(pack, tmp_path):
+    without(pack[0], "EFFECTIVE", "datatype")
+    snap = sealed(pack)
+    assert ask(snap, "monthly-report", "2026-07-01")["members_not_determined"] == ["column type"]
+    with pytest.raises(ExportRefused) as e:  # the files need the type of each column
         export(snap, True, tmp_path / "out", O.prof())
-    assert e.value.code == "refuse:incomplete"
+    assert e.value.detail == {"incomplete": [{"record": ID["EFFECTIVE"], "missing": ["datatype"]}]}
+
+
+def test_only_a_row_that_counts_needs_its_date_and_key(pack):
+    snap = sealed(pack)
+    rows = snap["rows"]["membership-rows"]["rows"]
+    active, closed = (next(r for r in rows if r["status"] == s) for s in ("active", "closed"))
+    closed.update(effective_date="", member_id="")
+    assert ask(snap, "monthly-report", "2026-07-01")["members"] == ["M1"]
+    active.update(effective_date="")
+    assert ask(snap, "monthly-report", "2026-07-01")["members_not_determined"] == ["date value in each row that counts"]
+    active.update(effective_date="2026-01-05", member_id="")
+    assert ask(snap, "monthly-report", "2026-07-01")["members_not_determined"] == ["distinctBy value in each row that counts"]
+
+
+def test_a_later_row_without_a_key_does_not_stop_an_earlier_date(pack):
+    snap = sealed(pack)
+    next(r for r in snap["rows"]["membership-rows"]["rows"] if r["member_id"] == "M3").update(member_id="")
+    assert ask(snap, "monthly-report", "2026-07-01")["members"] == ["M1"]
+    assert ask(snap, "monthly-report", "2026-07-10")["members_not_determined"] == ["distinctBy value in each row that counts"]
+
+
+@pytest.mark.parametrize("status,missing", [
+    ("", "statusBy value in each row"), (None, "statusBy value in each row"),
+    ("**active**", "statusBy value with the spelling of the rule"), ("`Active`", "statusBy value with the spelling of the rule"),
+    ("Active", "statusBy value with the spelling of the rule"), ("active ", "statusBy value with the spelling of the rule"),
+])
+def test_an_unclear_status_gives_no_list(pack, status, missing):
+    snap = sealed(pack)
+    row = snap["rows"]["membership-rows"]["rows"][0]
+    row.update(status=status) if status is not None else row.pop("status")
+    assert ask(snap, "monthly-report", "2026-07-01")["members_not_determined"] == [missing]
+
+
+@pytest.mark.parametrize("name", ["xsd:unsignedByte", "xsd:unsignedShort", "http://www.w3.org/2001/XMLSchema#string"])
+def test_a_valid_type_does_not_stop_the_list(pack, name):
+    entry(pack[0], "report-rule").extend([{**claim("STATUS", p, v), "subject": ID["STATUS"][:-1] + "D"} for p, v in (
+        ("label", "visits"), ("field", "membership.visits"), ("datatype", name), ("domain", "@MEMBERSHIP"))])
+    pack[0]["subjects"].append({**next(s for s in pack[0]["subjects"] if s["id"] == ID["STATUS"]), "id": ID["STATUS"][:-1] + "D"})
+    assert ask(sealed(pack), "monthly-report", "2026-07-01")["members"] == ["M1"]
+
+
+def test_a_full_type_address_for_a_date_is_a_date(pack):
+    set_datatype("http://www.w3.org/2001/XMLSchema#date")(pack[0])
+    got = ask(sealed(pack), "monthly-report", "2026-07-01")
+    assert (got["members"], got["members_dated_by"]) == (["M1"], "effective_date")
+
+
+def test_the_answer_names_its_date_column_and_the_others(pack):
+    snap = sealed(pack)
+    got = ask(snap, "monthly-report", "2026-07-01")
+    assert got["members_dated_by"] == "effective_date" and "other_date_columns" not in got
+    for r in snap["rows"]["membership-rows"]["rows"]:
+        r["end_date"] = "2026-03-01"
+    assert ask(snap, "monthly-report", "2026-07-01")["other_date_columns"] == ["end_date"]
+
+
+def count_for(snap, name, tables):
+    records = snap["manifest"]["records"]
+    return count(next(r for r in records if r["id"] == ID[name]), records, [t if "rows" in t else {"rows": t} for t in tables], date(2026, 7, 1))
+
+
+def test_each_rule_uses_the_table_with_its_columns(pack):
+    snap = sealed(pack)
+    own = snap["rows"]["membership-rows"]["rows"]
+    other = [{"payment_id": "P1", "state": "open"}]
+    assert count_for(snap, "REPORT_NEW", [other, own])["members"] == ["M1"]
+    assert count_for(snap, "REPORT_NEW", [own, own])["needs"] == ["which table counts"]
+    assert count_for(snap, "REPORT_NEW", [other, other])["needs"] == ["table with the claimed columns"]
+    assert count_for(snap, "REPORT_NEW", [])["needs"] == ["table"]
+
+
+def add_class(pack, source, only=None):
+    """A second class with columns of the same names, claimed in the same file. `only` keeps some of its columns."""
+    new = {n: ID[n].replace("C", "D") for n in only or ("MEMBERSHIP", "STATUS", "MEMBER_ID", "EFFECTIVE")}
+    new.setdefault("MEMBERSHIP", ID["MEMBERSHIP"].replace("C", "D"))
+    ids = {ID[n]: i for n, i in new.items()}
+    for s in list(pack[0]["subjects"]):
+        if s["id"] in ids:
+            pack[0]["subjects"].append({**s, "id": ids[s["id"]]})
+    for e in pack[0]["entries"]:
+        for a in list(e["assertions"]):
+            if a["subject"] in ids:
+                obj = {**a["object"]}
+                if "id" in obj:
+                    obj["id"] = ids.get(obj["id"], obj["id"])
+                if a["predicate"] == "field":
+                    obj["value"] = obj["value"].replace("membership.", source)
+                e["assertions"].append({**a, "subject": ids[a["subject"]], "object": obj})
+
+
+@pytest.mark.parametrize("source,only,want", [
+    ("payment.", None, None), ("", None, None), ("payment.", ("STATUS",), None), ("membership.", None, ["M1"])])
+def test_a_table_that_can_be_another_classes_gives_no_list(pack, source, only, want):
+    """The other class has no rule of its own. Its columns are in its own source, in none that is named, or in the same one."""
+    add_class(pack, source, only)
+    snap = sealed(pack)
+    got = count_for(snap, "REPORT_NEW", [snap["rows"]["membership-rows"]])
+    assert got.get("members") == want and got.get("needs") == (None if want else ["which table counts"])
+
+
+def test_the_file_that_names_the_columns_settles_whose_table_it_is(pack):
+    snap = sealed(pack)
+    own = snap["rows"]["membership-rows"]
+    far = {"rows": [{**r, "status": "active"} for r in own["rows"]], "pin": {"relative_path": "payment.md"}}
+    header_only = {"rows": [], "pin": {"relative_path": "payment.md"}}
+    for tables in ([own, far], [far, own], [header_only, own]):
+        assert count_for(snap, "REPORT_NEW", tables)["members"] == ["M1"]
+    assert count_for(snap, "REPORT_NEW", [own, {**far, "pin": own["pin"]}])["needs"] == ["which table counts"]
+    assert count_for(snap, "REPORT_NEW", [{**header_only, "pin": own["pin"]}, far])["needs"] == ["which table counts"]
+    assert count_for(snap, "REPORT_NEW", [header_only])["needs"] == ["rows in the table"]
+
+
+def test_a_pack_with_two_tables_works_from_the_command_line(pack, monkeypatch, tmp_path, capsys):
+    snap = sealed(pack)
+    snap["rows"] = {"a-other": {"rows": [{"payment_id": "P1", "state": "open"}]}, **snap["rows"]}
+    monkeypatch.setattr(cli.Store, "read_approved", lambda self, digest: snap)
+    cli.main(["resolve", "--state", str(tmp_path), "--term", "active member", "--purpose", "monthly-report", "--as-of", "2026-07-01"])
+    assert json.loads(capsys.readouterr().out)["members"] == ["M1"]
+    assert export(snap, True, tmp_path / "out", O.prof())["fidelity"]["rules"][0]["members"] == ["M1", "M2"]
+
+
+def test_a_pipe_inside_a_cell_does_not_move_the_others():
+    text = "| id | name | status | note |\n|---|---|---|---|\n| 1 | Smith \\| Co | active ||\n| 2 | x | closed | y \\| |\n"
+    assert table(text) == [{"id": "1", "name": "Smith | Co", "status": "active", "note": ""}, {"id": "2", "name": "x", "status": "closed", "note": "y |"}]
+
+
+@pytest.mark.parametrize("rows", [
+    "| 1 | active | x |", "| 1 |", "1 | active |", "| 1 | active |\n2 | active", "| 1 | a|ctive |", "| 1 | active |\n\n| 2 | active |",
+    "| 1 | active |\nA note right below the table."])
+def test_a_table_that_needs_a_guess_is_refused(rows):
+    with pytest.raises(MalformedTable):
+        table("| id | status |\n|---|---|\n" + rows)
+
+
+def test_two_columns_with_one_name_are_refused():
+    with pytest.raises(MalformedTable):
+        table("| id | status | status |\n|---|---|---|\n| 1 | active | closed |")
+
+
+@pytest.mark.parametrize("after", ["", "\n---", "\n[1]: x.md", "\n\nA note.", "\n## Next", "\n\n| other |\n|---|\n| x |", "\n```\n| x |\n```"])
+def test_a_good_table_is_read(after):
+    assert table("| id | status |\n|:--|--:|\n| 1 | active |\n| 2 | a\\\\ |" + after) == [{"id": "1", "status": "active"}, {"id": "2", "status": "a\\\\"}]
+
+
+def test_a_malformed_table_is_refused_by_name(pack, tmp_path):
+    root = tmp_path / "pack"
+    shutil.copytree(FIX, root)
+    f = root / "sources" / "membership.md"
+    f.write_text(f.read_text().replace("| M1 |", "| M1 | extra |"))
+    manifest, scope = gym.build(root)
+    cand = candidates((manifest, scope), root)
+    assert [r["reason"] for r in cand["refusals"]] == ["malformed-table"] and cand["rows"] == {}
+
+
+@pytest.mark.parametrize("status", ["active-", "active ✅", "in-active"])
+def test_another_status_is_not_a_spelling_of_the_rules_one(pack, status):
+    snap = sealed(pack)
+    snap["rows"]["membership-rows"]["rows"][-1].update(status=status)
+    assert ask(snap, "monthly-report", "2026-07-01")["members"] == ["M1"]
+
+
+def test_one_member_with_two_spellings_gives_no_list(pack):
+    snap = sealed(pack)
+    rows = snap["rows"]["membership-rows"]["rows"]
+    rows.append({**rows[0], "member_id": "**M1**"})
+    assert ask(snap, "monthly-report", "2026-07-01")["members_not_determined"] == ["distinctBy value with one spelling for each member"]
+
+
+def test_the_answer_names_its_table_and_the_others_that_fit(pack):
+    snap = sealed(pack)
+    own = snap["rows"]["membership-rows"]
+    last_year = {**own, "pin": {**own["pin"], "relative_path": "members-2025.md"}}
+
+    def answer(tables):
+        return resolve(snap, "active member", "monthly-report", "2026-07-01", approved=True, tables=tables)
+    assert answer([own])["members_from"] == "membership.md#membership-rows" and "other_tables_that_fit" not in answer([own])
+    got = answer([last_year, own])
+    assert (got["members_from"], got["other_tables_that_fit"]) == ("membership.md#membership-rows", ["members-2025.md#membership-rows"])
+
+
+def test_without_a_table_the_answer_says_so(pack):
+    snap = sealed(pack)
+    got = resolve(snap, "active member", "monthly-report", "2026-07-01", approved=True, tables=[])
+    assert got["members_not_determined"] == ["table"]
+
+
+def test_the_answer_names_the_statuses_it_does_not_count(pack):
+    assert ask(sealed(pack), "monthly-report", "2026-07-01")["statuses_not_counted"] == ["closed", "paused"]
+
+
+def test_two_properties_for_one_date_column_are_one_date(pack, tmp_path):
+    ident = ID["EFFECTIVE"].replace("C", "D")
+    pack[0]["subjects"].append({**next(s for s in pack[0]["subjects"] if s["id"] == ID["EFFECTIVE"]), "id": ident})
+    for e in pack[0]["entries"]:
+        e["assertions"] += [{**a, "subject": ident} for a in e["assertions"] if a["subject"] == ID["EFFECTIVE"]]
+    snap = sealed(pack)
+    assert ask(snap, "monthly-report", "2026-07-01")["members"] == ["M1"]
+    assert export(snap, True, tmp_path / "out", O.prof())["verdict"] == "ok"
+
+
+def test_a_wrong_status_column_in_the_files_is_refused_without_a_list(pack, tmp_path):
+    snap, prof = sealed(pack), O.prof()
+    snap["rows"] = {}
+    wrong = {"membership.status": "membership.member_id"}
+    with pytest.raises(ExportRefused) as e:
+        export(snap, True, tmp_path / "out", prof, mutate=lambda g: {
+            f: [(s, p, Lit(wrong.get(o.value, o.value)) if p == prof.vocab + "field" else o) for s, p, o in ts] for f, ts in g.items()})
+    assert e.value.code == "fail:status-field"
+
+
+def test_a_question_lists_each_linked_rule(pack):
+    """The second rule replaces the first and the locker rule, and all three overlap. The question uses the first one's name."""
+    entry(pack[0], "report-rule").append(claim("REPORT_OLD", "validTo", "2026-12-31"))
+    entry(pack[0], "report-change").append(claim("REPORT_NEW", "replaces", "@LOCKER"))
+    set_value(pack, "report-change", "alias", "counted member")
+    set_value(pack, "locker-rule", "alias", "locker member")
+    got = ask(sealed(pack), "monthly-report", "2026-08-01")
+    assert got["reason"] == "ambiguous" and rules_of(got) == [ID["REPORT_OLD"], ID["REPORT_NEW"], ID["LOCKER"]]
+
+
+def test_a_table_without_dates_still_gives_a_list(pack):
+    without(pack[0], "EFFECTIVE", "label", "field", "datatype", "domain")
+    snap = sealed(pack)
+    for r in snap["rows"]["membership-rows"]["rows"]:
+        del r["effective_date"]
+    assert ask(snap, "monthly-report", "2026-07-01")["members"] == ["M1", "M3"]
+
+
+def test_the_new_name_before_it_starts_names_the_older_rule(pack):
+    set_value(pack, "report-change", "alias", "counted member")
+    got = ask(sealed(pack), "monthly-report", "2026-05-01", "counted member")
+    assert got["reason"] == "no-rule-in-effect" and [r["rule"] for r in got["replaces"]] == [ID["REPORT_OLD"]]
+    assert "replaced_by" not in got
+
+
+def test_no_rule_in_effect_lists_only_the_dates_that_decide(pack):
+    set_value(pack, "report-change", "alias", "counted member")
+    snap = sealed(pack)
+    assert "scopes" not in ask(snap, "monthly-report", "2025-01-01")  # a source states the start
+    assert "scopes" in ask(snap, "monthly-report", "2026-08-01")  # the end is worked out
 
 
 def test_a_relation_without_a_range_is_named(pack, tmp_path):

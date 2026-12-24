@@ -5,7 +5,7 @@ import datetime as _dt
 from pathlib import Path
 
 from .canon import digest, jcs
-from .sources import EvidenceScope, Refusal, SourceReader, table, open_pinned, parse_rows, pin_of
+from .sources import MalformedTable, EvidenceScope, Refusal, SourceReader, table, open_pinned, pin_of
 
 # Predicates that hold one value per subject. Distinct values on one subject form a conflict group.
 SINGLE_VALUED = frozenset({
@@ -117,8 +117,12 @@ def ingest(manifest: dict, fixture_root: Path, scope: EvidenceScope, reader: Sou
     for entry in manifest["entries"]:
         try:
             text, body = open_pinned(entry, fixture_root, scope, reader, with_text=True)
-            if entry["kind"] == "rows" and table(body) is None:
+            found = table(body) if entry["kind"] == "rows" else []
+            if found is None:
                 raise Refusal("no-table", entry)
+        except MalformedTable:
+            refusals.append(Refusal("malformed-table", entry).record())
+            continue
         except Refusal as r:
             refusals.append(r.record())
             continue
@@ -128,7 +132,7 @@ def ingest(manifest: dict, fixture_root: Path, scope: EvidenceScope, reader: Sou
         if entry["kind"] == "rows":
             # The file text travels with the rows so a store can re-check them against the
             # pinned revision, which the snapshot digest covers.
-            rows[entry["entry_id"]] = {"pin": pin, "rows": parse_rows(body), "source_text": text}
+            rows[entry["entry_id"]] = {"pin": pin, "rows": found, "source_text": text}
         for a in entry["assertions"]:
             if a["predicate"] not in PREDICATES:
                 refusals.append({"entry_id": entry["entry_id"], "reason": "unknown-predicate",

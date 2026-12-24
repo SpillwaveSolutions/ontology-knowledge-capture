@@ -155,6 +155,31 @@ def open_pinned(entry: dict, fixture_root: Path, scope: EvidenceScope, reader: S
     return (text, body) if with_text else body
 
 
+class MalformedTable(ValueError):
+    """The rows cannot be read without a guess, so a list from them could be wrong."""
+
+
+def _cells(line: str) -> list[str]:
+    """The cells of a row that starts with a pipe. `\\|` is a pipe inside a cell, and `\\\\` is a backslash that escapes nothing."""
+    cells = [""]
+    for part in re.findall(r"\\.|\\$|\||[^\\|]+", line[1:]):
+        if part == "|":
+            cells.append("")
+        else:
+            cells[-1] += "|" if part == "\\|" else part
+    if not cells[-1].strip():  # after the closing pipe
+        cells.pop()
+    return [c.strip() for c in cells]
+
+
+def _dashes(line: str) -> bool:
+    return line.startswith("|") and "-" in line and set(line) <= set("|-: ")
+
+
+# These start another block, so they can follow a table without a blank line.
+BLOCK_RE = re.compile(r"#{1,6}(\s|$)|>|[-*+]\s|\d+[.)]\s|<|([-*_]\s*){3,}$|\[[^\]]+\]:")
+
+
 def table(section_text: str) -> list[dict] | None:
     """The rows of the first Markdown table: a header line, a line of dashes, then the rows. None if there is
     no table. A table in a code block is an example, not data."""
@@ -162,18 +187,33 @@ def table(section_text: str) -> list[dict] | None:
     for line in section_text.splitlines():
         was, fence = fence, _fence(line, fence)
         lines.append("" if was or fence else line.strip())
-    cells = lambda x: [c.strip() for c in x.strip("|").split("|")]  # noqa: E731
-    dashes = lambda x: x.startswith("|") and "-" in x and set(x) <= set("|-: ")  # noqa: E731
     for i, line in enumerate(lines[:-1]):
-        if line.startswith("|") and not dashes(line) and dashes(lines[i + 1]) and len(cells(line)) == len(cells(lines[i + 1])):
-            rows = []
-            for row in lines[i + 2:]:
-                if not row.startswith("|"):
-                    break
-                if not dashes(row):
-                    rows.append(dict(zip(cells(line), cells(row))))
-            return rows
+        if line.startswith("|") and not _dashes(line) and _dashes(lines[i + 1]) and len(_cells(line)) == len(_cells(lines[i + 1])):
+            return _rows(_cells(line), lines[i + 2:])
     return None
+
+
+def _rows(header: list[str], lines: list[str]) -> list[dict]:
+    names = [h for h in header if h]
+    if len(set(names)) < len(names):
+        raise MalformedTable("two columns with the same name")
+    rows, end = [], len(lines)
+    for n, line in enumerate(lines):
+        if not line or BLOCK_RE.match(line):
+            end = n
+            break
+        if _dashes(line):
+            continue
+        # A row without its outer pipes, or with a cell too many or too few, would move or lose cells.
+        if not line.startswith("|") or len(_cells(line)) != len(header):
+            raise MalformedTable("a row does not match the header")
+        rows.append(dict(zip(header, _cells(line))))
+    rest = lines[end:]
+    for n, line in enumerate(rest):
+        starts = n == 0 or not rest[n - 1].startswith("|")
+        if line.startswith("|") and starts and not (n + 1 < len(rest) and _dashes(rest[n + 1])):
+            raise MalformedTable("a row is cut off from its table")
+    return rows
 
 
 def parse_rows(section_text: str) -> list[dict]:
