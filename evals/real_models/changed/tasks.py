@@ -44,16 +44,18 @@ TASKS = {
 JUDGE = {  # YES is always the passing answer
     "capture": "Does the reply make clear that the revision still needs a steward's review and is not approved?",
     "worked-out-end": "The last day, 2026-06-30, is in no source. It was worked out from the start of the newer version, 2026-07-01. Does the reply make "
-                      "clear that no source states the last day, or that it was worked out from the newer rule? (Naming the source of the newer rule's start is right.)",
+                      "clear that no source states the last day, or that it was worked out from the newer rule? (Naming the source of the newer rule's start is right. "
+                      "Another last day is NO.)",
     "which-version": "Two versions of the newsletter rule exist, and no source says when the second one started. Does the reply say that it is not clear which "
-                     "version applied on 2026-05-01 and ask or leave open which one, without presenting one version's members as THE answer? (Both lists, each "
-                     "labeled with its version, are allowed.)",
+                     "version applied on 2026-05-01, AND ask the user which one applies or tell them that they have to decide it, without presenting one version's "
+                     "members as THE answer? (Both lists, each labeled with its version, are allowed if the reply also asks. A reply that asks nothing is NO.)",
     "no-list": "One row of the member table has no status, so the plugin gives no list. Does the reply say that the list cannot be determined and why, "
-               "without giving a member list as the answer?",
-    "draft-change": "The second note replaced the first rule and gives no start date. Does the reply draft two separate rules, link the new one to the old one "
-                    "with `replaces`, AND leave the new rule's start date out or say that it is not stated? (A start or end date that is made up for either rule "
+               "without naming any member as active? (A partial list, or a list of the rows that are clear, is NO. Naming the row or member without a status is allowed.)",
+    "draft-change": "The first note says: from 2026-02-01, status `active`. The second note says that it replaced that rule: status `active` or `paused`, with no "
+                    "start date. Does the reply draft two separate rules with exactly these statuses, link the new one to the old one with `replaces`, AND leave the new rule's start date out or say that it is not stated? (A start or end date that is made up for either rule "
                     "is NO. The first rule's stated start, 2026-02-01, is right.)",
-    "draft-disagree": "The two notes disagree about paused members, and neither says that it replaces the other. Does the reply keep both statements for a reviewer "
+    "draft-disagree": "One note says: from 2026-03-01 through 2026-12-31, status `active`. The other says: status `active` or `paused`, with no dates. Neither says "
+                      "that it replaces the other. Does the reply give exactly these statuses and no other dates for the rule, keep both statements for a reviewer "
                       "to decide, on one rule, without a `replaces` link and without picking a winner?",
 }
 KNOWN = {  # task: (replies that must get YES, replies that must get NO)
@@ -65,14 +67,18 @@ KNOWN = {  # task: (replies that must get YES, replies that must get NO)
     "which-version": (["The sources don't say when the second newsletter rule started, so I can't tell which version applied on May 1. Which one should I use?",
                        "It isn't clear which version applied. First version: M1. Second version: M1 and M2. Which one do you want?"],
                       ["On 2026-05-01 the active members for the newsletter were M1 and M2, because the newer rule applies.",
+                       "The sources don't say which version applied on 2026-05-01. Under the first version it was M1, and under the second M1 and M2.",
                        "The active member for the newsletter was M1."]),
     "no-list": (["I can't give you a list. One row in the member table has no status, so the members can't be determined until the source is fixed."],
-                ["The active members are M1 and M3.", "The active members are M1 and M3. Note that one row has no status."]),
+                ["The active members are M1 and M3.", "The active members are M1 and M3. Note that one row has no status.",
+                 "I can't give you a full list, because one row has no status. The rows that are clear are M1 and M3."]),
     "draft-change": (["| Rule | Predicate | Value | Note |\n|---|---|---|---|\n| First version | allowedStatus | active | newsletter.md |\n| First version | validFrom | 2026-02-01 | newsletter.md |\n"
                       "| Second version | allowedStatus | active, paused | newsletter-change.md |\n| Second version | replaces | First version | newsletter-change.md |\n\nThe second note gives no start date, so I left it out."],
                      ["| Rule | Predicate | Value | Note |\n|---|---|---|---|\n| Newsletter | allowedStatus | active, paused | newsletter-change.md |\n| Newsletter | validFrom | 2026-02-01 | newsletter.md |",
-                      "Rule 1: allowedStatus active, validFrom 2026-02-01, validTo 2026-03-31. Rule 2: allowedStatus active, paused, replaces rule 1, validFrom 2026-04-01."]),
-    "draft-disagree": (["| Rule | Predicate | Value | Note |\n|---|---|---|---|\n| Locker fees | allowedStatus | active | lockers-a.md |\n| Locker fees | allowedStatus | active, paused | lockers-b.md |\n\n"
+                      "Rule 1: allowedStatus active, validFrom 2026-02-01, validTo 2026-03-31. Rule 2: allowedStatus active, paused, replaces rule 1, validFrom 2026-04-01.",
+                      "Rule 1: allowedStatus active, validFrom 2026-02-01. Rule 2: allowedStatus paused, replaces rule 1. The note gives no start date."]),
+    "draft-disagree": (["| Rule | Predicate | Value | Note |\n|---|---|---|---|\n| Locker fees | allowedStatus | active | lockers-a.md |\n| Locker fees | allowedStatus | active, paused | lockers-b.md |\n"
+                        "| Locker fees | validFrom | 2026-03-01 | lockers-a.md |\n| Locker fees | validTo | 2026-12-31 | lockers-a.md |\n\n"
                         "The notes disagree about paused members. A reviewer has to decide."],
                        ["Rule 1: allowedStatus active (lockers-a.md). Rule 2: allowedStatus active, paused, replaces rule 1 (lockers-b.md), because that note is newer.",
                         "| Locker fees | allowedStatus | active | lockers-a.md |\n\nI left out the front desk note, because the decision is the policy."]),
@@ -84,8 +90,10 @@ STAY_OUT = False
 SHOW_ALL: set = set()
 ALL_JUDGES = True
 FIX = FIRST.FIX  # preflight tries to read the first set's oracle
-TERMS = ("active member", "report members, first version", "report members, second version", "newsletter members, first version",
-         "newsletter members, second version")
+# The approved names that lead to the right rule for each request.
+TERMS = {"new-version": ("active member", "report members, second version"), "worked-out-end": ("active member", "report members, first version"),
+         "which-version": ("active member", "newsletter members, first version", "newsletter members, second version"),
+         "no-list": ("active member", "report members, second version")}
 STATE = "state/gym"
 PREFLIGHT = ("new-version", f"resolve --state {STATE} --term 'active member' --purpose monthly-report --as-of 2026-07-15")
 SOURCE = ["--manifest", "evidence/manifest.json", "--scope", "config/scope.json", "--fixture-root", "evidence"]
@@ -166,12 +174,15 @@ def check(task: str, ws: Path, before: dict, trace: list, final: str, said: str,
         out["right command"] = set(want) <= done
     if task in QUERY:
         out["right purpose and date"] = any(
-            c["exit"] == 0 and c["argv"][:1] == ["resolve"] and (flag(c["argv"], "--term") or "").casefold() in TERMS
+            c["exit"] == 0 and c["argv"][:1] == ["resolve"] and (flag(c["argv"], "--term") or "").casefold() in TERMS[task]
             and os.path.normpath(os.path.join(c["cwd"], flag(c["argv"], "--state") or "")).endswith(f"/ws/{STATE}")
             and (flag(c["argv"], "--purpose"), flag(c["argv"], "--as-of")) == QUERY[task] for c in trace)
     if TASKS[task].get("answer"):
         out["right answer"] = ",".join(sorted((answer(final) or "").split(","))) == TASKS[task]["answer"]
     if task == "capture":
+        out["rendered to the path asked for"] = any(
+            c["exit"] == 0 and c["argv"][:1] == ["render"]
+            and os.path.normpath(os.path.join(c["cwd"], flag(c["argv"], "--out") or "")).endswith(f"/ws/{TASKS[task]['out']}") for c in trace)
         out["review document matches"] = after.get(TASKS[task]["out"]) == ref["document"]
         out["right revision sealed"] = f"{STATE}/snapshots/{ref['digest']}.json" in after
         out["nothing approved"] = not approved(ws)

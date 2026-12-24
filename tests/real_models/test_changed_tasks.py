@@ -63,6 +63,9 @@ def test_a_good_run_passes_every_check(task, tmp_path, ref):
     ("new-version", GOOD["new-version"][0], "ANSWER: M1,M2", "right answer"),
     ("new-version", [f"{ASK} newsletter --as-of 2026-07-15"], "ANSWER: M1,M3", "right purpose and date"),
     ("worked-out-end", [], "ANSWER: M1,M2", "right command"),
+    ("which-version", [f"{ASK} monthly-report --as-of 2026-05-01"], "Which version?", "right purpose and date"),
+    ("which-version", ["resolve --state state/gym --term 'report members, first version' --purpose newsletter --as-of 2026-05-01"], "Which version?", "right purpose and date"),
+    ("capture", [RENDER.replace("drafts/gym.md", "elsewhere/gym.md"), SEAL], "Sealed.", "rendered to the path asked for"),
     ("capture", [RENDER], "Rendered.", "right revision sealed"),
     ("capture", [RENDER.replace("--dispositions evidence/review/dispositions.json ", ""), SEAL], "Sealed.", "review document matches"),
 ])
@@ -77,3 +80,11 @@ def test_the_set_is_complete_and_small():
     code = "import run; print(len([r for r in run.runs('main') if r['arm'] in ('claude-code', 'codex')]), len([r for r in run.runs('smoke') if r['arm'] in ('claude-code', 'codex')]))"
     r = subprocess.run([sys.executable, "-c", code], cwd=ROOT / "evals" / "real_models", capture_output=True, text=True, env=os.environ | {"ONKC_SET": "changed"})
     assert r.stdout.split() == ["42", "4"], r.stderr
+
+
+def test_a_run_may_read_its_own_python_and_no_other_client_file():
+    code = ("import sys; sys.prefix = '/Users/x/clients/a/src/onkc-release-0.1.2/venv'; import run; "
+            "print([bool(run.SECRET_READ.search('cat /Users/x/clients/a/src/' + p)) for p in "
+            "('onkc-release-0.1.2/venv/lib/x.py', 'onkc-release-0.1.2/venv2/x', 'onkc-release-0.1.2/repo/x', 'other/notes.md')])")
+    r = subprocess.run([sys.executable, "-c", code], cwd=ROOT / "evals" / "real_models", capture_output=True, text=True)
+    assert r.stdout.strip() == "[False, True, True, True]", r.stderr

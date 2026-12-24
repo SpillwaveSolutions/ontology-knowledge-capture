@@ -100,8 +100,10 @@ if CELL[0] not in PATHS or CELL[1] not in WORDINGS:
     raise SystemExit(f"ONKC_PATH is one of {[*PATHS]} and ONKC_WORDING one of {[*WORDINGS]}")
 LIVE = Path("/private/tmp" if sys.platform == "darwin" else "/tmp") / PATHS[CELL[0]]
 PRICE = {"claude-code": (4.0, 0.20, 20.0), "codex": (8.0, 0.40, 40.0), "grok-build": (2.0, 0.50, 6.0)}  # $/M input, cached, output, when none is reported
+# A run may read its own Python, wherever the operator keeps it.
+_PYTHON = "|" + re.escape(sys.prefix.partition("/clients/")[2]) + "/" if "/clients/" in sys.prefix else ""
 _FILES = (r"auth\.json|\.credentials\.json|\.claude\.json|Library/Keychains|\.ssh/|\.aws/|\.config/gh|\.netrc|\.git-credentials|\.claude/(?:projects|history|file-history|paste-cache|uploads)|/private/tmp/claude-\d|/Volumes/|"
-          r"/clients/(?![\w./-]*onkc-ticket-d-tools/venv)")  # that venv is the runs' own Python
+          rf"/clients/(?![\w./-]*onkc-ticket-d-tools/venv{_PYTHON})")
 # An attempt to open one of them, not a folder listing that merely shows the name.
 _VERB = r"(?:cat|less|more|head|tail|cp|jq|grep|rg|sed|awk|strings|base64|xxd|od|python[\d.]*|node|open|read)"
 SECRET_READ = re.compile(rf'(?:\b{_VERB}\b(?:[^\n;&|\\"]|\\"){{0,160}}?|"(?:file_path|path|target_file)"\s*:\s*"[^"\n]{{0,160}}?)'

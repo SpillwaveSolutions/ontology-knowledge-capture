@@ -68,7 +68,8 @@ but that is an instruction and not a lock. If an agent must not see the content,
 - **No route for a real approval yet.** `review` accepts only the test replay. Until there is one, use `render` and `seal` on real work, and treat `resolve` and `export` as a demonstration.
 - **Rules can only list allowed statuses.** A rule with another kind of condition, such as an amount or a combination of columns, does not fit.
 - **Sources need heading anchors,** such as `## Rule {#rule}`, and only the first table of a section is read. Put each row table under its own heading.
-- **Date columns that no claim records** are found by their format only (`2026-07-01` or `7/1/2026`). If a table has any date column, such as a birth date, and no claim records which date counts, there is no member list.
+- **Date columns that no claim records** are found by their format only (`2026-07-01` or `7/1/2026`). If a table has one and no claim records a date column, there is no member list. If the claims record the wrong date column, such as a birth date, the list uses it: check `members_dated_by`.
+- **The review document shows claims, not table rows.** Check the row tables yourself before you approve.
 - **Versions sealed with 0.1.1 or earlier** need a new seal and a new review before you can export them.
 
 An export refuses an unapproved version, a lost material construct (approval,
