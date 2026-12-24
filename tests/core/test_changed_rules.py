@@ -481,7 +481,7 @@ def test_two_columns_with_one_name_are_refused():
         table("| id | status | status |\n|---|---|---|\n| 1 | active | closed |")
 
 
-@pytest.mark.parametrize("after", ["", "\n\nA note.", "\n## Next", "\n\n| other |\n|---|\n| x |", "\n```\n| x |\n```"])
+@pytest.mark.parametrize("after", ["", "\n---", "\n[1]: x.md", "\n\nA note.", "\n## Next", "\n\n| other |\n|---|\n| x |", "\n```\n| x |\n```"])
 def test_a_good_table_is_read(after):
     assert table("| id | status |\n|:--|--:|\n| 1 | active |\n| 2 | a\\\\ |" + after) == [{"id": "1", "status": "active"}, {"id": "2", "status": "a\\\\"}]
 
@@ -494,6 +494,32 @@ def test_a_malformed_table_is_refused_by_name(pack, tmp_path):
     manifest, scope = gym.build(root)
     cand = candidates((manifest, scope), root)
     assert [r["reason"] for r in cand["refusals"]] == ["malformed-table"] and cand["rows"] == {}
+
+
+@pytest.mark.parametrize("status", ["active-", "active ✅", "in-active"])
+def test_another_status_is_not_a_spelling_of_the_rules_one(pack, status):
+    snap = sealed(pack)
+    snap["rows"]["membership-rows"]["rows"][-1].update(status=status)
+    assert ask(snap, "monthly-report", "2026-07-01")["members"] == ["M1"]
+
+
+def test_one_member_with_two_spellings_gives_no_list(pack):
+    snap = sealed(pack)
+    rows = snap["rows"]["membership-rows"]["rows"]
+    rows.append({**rows[0], "member_id": "**M1**"})
+    assert ask(snap, "monthly-report", "2026-07-01")["members_not_determined"] == ["distinctBy value with one spelling for each member"]
+
+
+def test_the_answer_names_its_table_and_the_others_that_fit(pack):
+    snap = sealed(pack)
+    own = snap["rows"]["membership-rows"]
+    last_year = {**own, "pin": {**own["pin"], "relative_path": "members-2025.md"}}
+
+    def answer(tables):
+        return resolve(snap, "active member", "monthly-report", "2026-07-01", approved=True, tables=tables)
+    assert answer([own])["members_from"] == "membership.md#membership-rows" and "other_tables_that_fit" not in answer([own])
+    got = answer([last_year, own])
+    assert (got["members_from"], got["other_tables_that_fit"]) == ("membership.md#membership-rows", ["members-2025.md#membership-rows"])
 
 
 def test_without_a_table_the_answer_says_so(pack):

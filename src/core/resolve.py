@@ -32,6 +32,10 @@ def _text(rule: dict, predicate: str):
     return v["value"] if v else None
 
 
+def _place(table: dict) -> str:
+    return f"{table['pin']['relative_path']}#{table['pin']['anchor']}"
+
+
 def _scope(rule: dict, p: Period) -> dict:
     out = {"rule": rule["id"], "purpose": _text(rule, "purpose")} | p.record()
     if p.stated:
@@ -137,6 +141,10 @@ def resolve(snapshot: dict | None, term: str, purpose: str | None, as_of: str | 
             out["members_not_determined"] = got["needs"]
         else:
             out["members"] = got["members"]
+            if "pin" in got["from"]:
+                out["members_from"] = _place(got["from"])
+            if got["other_tables"]:
+                out["other_tables_that_fit"] = [_place(t) for t in got["other_tables"]]
             if got["dated_by"]:
                 out["members_dated_by"] = got["dated_by"]
             if got["other_date_columns"]:

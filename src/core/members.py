@@ -101,15 +101,15 @@ def _pinned_in(columns: list[dict]) -> set[str]:
     return {c["pin"]["relative_path"] for r in columns for c in effective_claims(r) if c["predicate"] == "field"}
 
 
-def _own_table(rule: dict, records: list[dict], tables: list[dict]) -> tuple[list[dict] | None, list[str]]:
-    """The rows of the one table that is the rule's, or why there is none."""
+def _own_table(rule: dict, records: list[dict], tables: list[dict]) -> tuple[list[dict], list[str]]:
+    """The table that is the rule's and then the others that have its columns, or why there is none."""
     claimed = _claimed(rule, records)
     fits = [t for t in tables if t["rows"] and all(any(c in row for row in t["rows"]) for c in claimed.values())]
     if not fits:
         if len(tables) != 1:
-            return None, ["table with the claimed columns" if tables else "table"]
+            return [], ["table with the claimed columns" if tables else "table"]
         seen = {c for row in tables[0]["rows"] for c in row}
-        return None, [f"{p} column in the table" for p, c in claimed.items() if c not in seen] if seen else ["rows in the table"]
+        return [], [f"{p} column in the table" for p, c in claimed.items() if c not in seen] if seen else ["rows in the table"]
     # Another class can have columns of the same names, so a fit alone does not show whose table it is.
     mine = [r for r in records if r["id"] in (_target(rule, "statusBy"), _target(rule, "distinctBy")) or r in _columns(rule, records, "xsd:date")]
     places = {_place(_text(r, "field")) for r in mine if _text(r, "field")}
@@ -128,28 +128,33 @@ def _own_table(rule: dict, records: list[dict], tables: list[dict]) -> tuple[lis
     # A table without rows does not show its columns here, so it can be the rule's own.
     empty = [t for t in tables if not t["rows"]]
     if len(fits) == 1 and not empty and not rivals(fits[0]):
-        return fits[0]["rows"], []
+        return fits, []
     # The file that names the rule's columns settles it, if it has one table and names no other class's columns.
     home = _pinned_in(mine)
     near = [t for t in fits + empty if t.get("pin", {}).get("relative_path") in home]
     if len(near) == 1 and near[0]["rows"] and not any(home & _pinned_in(cols) for cols in rivals(near[0])):
-        return near[0]["rows"], []
-    return None, ["which table counts"]
+        return near + [t for t in fits if t is not near[0]], []
+    return [], ["which table counts"]
+
+
+def _plain(text: str) -> str:
+    """Text without spaces and Markdown marks: `Active` for `**Active** `. Other signs stay: `A-` is not `A`."""
+    return re.sub(r"[\s*_~`]", "", unicodedata.normalize("NFKC", text))
 
 
 def _letters(status: str) -> str:
-    """A status without its capitals, spaces and Markdown marks: `active` for `**Active** `."""
-    return re.sub(r"[\W_]", "", unicodedata.normalize("NFKC", status)).casefold()
+    return _plain(status).casefold()
 
 
 def count(rule: dict, records: list[dict], tables: list[dict], day: _dt.date) -> dict:
-    """{"members", "rows", "dated_by", "other_date_columns", "other_statuses"} for this day, or {"needs"}: what is missing for a list.
+    """{"members", "rows", "from", "other_tables", "dated_by", "other_date_columns", "other_statuses"} for this day, or {"needs"}: what is missing for a list.
     Each table is an entry of the snapshot's `rows`: its rows, and the pin of its source."""
     if needs := rule_needs(rule, records) or _date_needs(rule, records):
         return {"needs": needs}
-    rows, needs = _own_table(rule, records, tables)
+    own, needs = _own_table(rule, records, tables)
     if needs:
         return {"needs": needs}
+    rows = own[0]["rows"]
     columns = _claimed(rule, records)
     status, key, date = columns["statusBy"], columns["distinctBy"], columns.get("date")
     allowed = set(_text(rule, "allowedStatus"))
@@ -170,5 +175,8 @@ def count(rule: dict, records: list[dict], tables: list[dict], day: _dt.date) ->
     live = [r for r in counted if not date or row_date(r[date]) <= day]
     if any(not r.get(key) for r in live):
         return {"needs": ["distinctBy value in each row that counts"]}
-    return {"members": sorted({r[key] for r in live}), "rows": rows, "dated_by": date, "other_date_columns": others,
+    members = {r[key] for r in live}
+    if len({_plain(m) for m in members}) < len(members):
+        return {"needs": ["distinctBy value with one spelling for each member"]}
+    return {"members": sorted(members), "rows": rows, "from": own[0], "other_tables": own[1:], "dated_by": date, "other_date_columns": others,
             "other_statuses": sorted({r[status] for r in rows} - allowed)}

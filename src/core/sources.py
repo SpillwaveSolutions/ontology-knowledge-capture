@@ -177,7 +177,7 @@ def _dashes(line: str) -> bool:
 
 
 # These start another block, so they can follow a table without a blank line.
-BLOCK_RE = re.compile(r"#{1,6}(\s|$)|>|[-*+]\s|\d+[.)]\s|<")
+BLOCK_RE = re.compile(r"#{1,6}(\s|$)|>|[-*+]\s|\d+[.)]\s|<|([-*_]\s*){3,}$|\[[^\]]+\]:")
 
 
 def table(section_text: str) -> list[dict] | None:

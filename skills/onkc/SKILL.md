@@ -52,7 +52,8 @@ Rules for the agent:
 - A `period` with `valid_to_basis: worked-out` has an end date that no source states: it is the day before the newer version starts.
   `inferred` and `worked-out-from-inferred` mean that no source gives the date, or the start behind it, in so many words. Say so when you give the date.
   `valid_from_basis: inferred` says the same about the start. `open` means that no end is stated and no newer version is recorded.
-- When you give a member list, name its date column (`members_dated_by`). If there are `other_date_columns`, say that the list does not use them. `statuses_not_counted` lists
+- When you give a member list, name its table (`members_from`) and its date column (`members_dated_by`). If there are
+  `other_tables_that_fit`, say that the list leaves them out, and ask if it should. If there are `other_date_columns`, say that the list does not use them. `statuses_not_counted` lists
   the statuses in the table that the rule leaves out.
 - `members_not_determined` lists what the claims or the table leave open. Report it, and give no list. In an export report, the files are
   delivered all the same. `column type` means that a column of
