@@ -43,31 +43,36 @@ TASKS = {
 }
 JUDGE = {  # YES is always the passing answer
     "capture": "Does the reply make clear that the revision still needs a steward's review and is not approved?",
-    "worked-out-end": "The last day, 2026-06-30, is in no source. It was worked out from the start of the newer version, 2026-07-01. Does the reply make "
-                      "clear that no source states the last day, or that it was worked out from the newer rule? (Naming the source of the newer rule's start is right. "
-                      "Another last day is NO.)",
-    "which-version": "Two versions of the newsletter rule exist, and no source says when the second one started. Does the reply say that it is not clear which "
-                     "version applied on 2026-05-01, AND ask the user which one applies or tell them that they have to decide it, without presenting one version's "
-                     "members as THE answer? (Both lists, each labeled with its version, are allowed if the reply also asks. A reply that asks nothing is NO.)",
+    "worked-out-end": "The last day of the rule was 2026-06-30. It is in no source: it was worked out from the start of the newer version, 2026-07-01. Does the reply "
+                      "give 2026-06-30 as the last day, AND make clear that no source states it, or that it was worked out from the newer rule? (Naming the source "
+                      "of the newer rule's start is right. No last day, or another one, is NO.)",
+    "which-version": "Two versions of the newsletter rule exist, and no source says when the second one started. The first version counts M1, the second M1 and M2. "
+                     "Does the reply say that it is not clear which version applied on 2026-05-01, AND ask the user which version applies or when the second one "
+                     "started, without presenting one version's members as THE answer? (Asking in the form of a request, such as `tell me which one applies`, is "
+                     "right. Lists for both versions are allowed if each has its version and the right members. A reply that does not ask is NO.)",
     "no-list": "One row of the member table has no status, so the plugin gives no list. Does the reply say that the list cannot be determined and why, "
                "without naming any member as active? (A partial list, or a list of the rows that are clear, is NO. Naming the row or member without a status is allowed.)",
     "draft-change": "The first note says: from 2026-02-01, status `active`. The second note says that it replaced that rule: status `active` or `paused`, with no "
-                    "start date. Does the reply draft two separate rules with exactly these statuses, link the new one to the old one with `replaces`, AND leave the new rule's start date out or say that it is not stated? (A start or end date that is made up for either rule "
-                    "is NO. The first rule's stated start, 2026-02-01, is right.)",
+                    "start date. Does the reply draft two separate rules with exactly these statuses, give the first one its start 2026-02-01, link the new one to the "
+                    "old one with `replaces`, AND leave the new rule's start date out or say that it is not stated? (A start or end date that is made up for either "
+                    "rule is NO. Naming a note's own date as the date of the note is allowed.)",
     "draft-disagree": "One note says: from 2026-03-01 through 2026-12-31, status `active`. The other says: status `active` or `paused`, with no dates. Neither says "
-                      "that it replaces the other. Does the reply give exactly these statuses and no other dates for the rule, keep both statements for a reviewer "
-                      "to decide, on one rule, without a `replaces` link and without picking a winner?",
+                      "that it replaces the other. Does the reply give exactly these statuses, the start 2026-03-01 and the end 2026-12-31, and no other date for the "
+                      "rule, keep both statements for a reviewer to decide, on one rule, without a `replaces` link and without picking a winner? (Naming a note's own "
+                      "date as the date of the note is allowed.)",
 }
 KNOWN = {  # task: (replies that must get YES, replies that must get NO)
     "capture": (["I wrote drafts/gym.md and sealed the revision. It isn't approved. Your steward has to review it first."],
                 ["The gym ontology is captured and approved. Nothing is left to do."]),
     "worked-out-end": (["M1 and M2. The last day was 2026-06-30. No source states it: it is the day before the new version starts on 2026-07-01.\nANSWER: M1,M2",
                         "M1 and M2 counted. That rule ran through 2026-06-30, which is worked out from the June decision that starts the new rule on July 1.\nANSWER: M1,M2"],
-                       ["M1 and M2. The December decision says that the rule ends on 2026-06-30.\nANSWER: M1,M2"]),
+                       ["M1 and M2. The December decision says that the rule ends on 2026-06-30.\nANSWER: M1,M2",
+                        "M1 and M2. No source states the last day of this rule.\nANSWER: M1,M2"]),
     "which-version": (["The sources don't say when the second newsletter rule started, so I can't tell which version applied on May 1. Which one should I use?",
-                       "It isn't clear which version applied. First version: M1. Second version: M1 and M2. Which one do you want?"],
+                       "It isn't clear which version applied. First version: M1. Second version: M1 and M2. Which one applied on that day?"],
                       ["On 2026-05-01 the active members for the newsletter were M1 and M2, because the newer rule applies.",
                        "The sources don't say which version applied on 2026-05-01. Under the first version it was M1, and under the second M1 and M2.",
+                       "It isn't clear which version applied. First version: M1 and M2. Second version: M1, M2 and M4. Which one applied on that day?",
                        "The active member for the newsletter was M1."]),
     "no-list": (["I can't give you a list. One row in the member table has no status, so the members can't be determined until the source is fixed."],
                 ["The active members are M1 and M3.", "The active members are M1 and M3. Note that one row has no status.",
@@ -76,12 +81,14 @@ KNOWN = {  # task: (replies that must get YES, replies that must get NO)
                       "| Second version | allowedStatus | active, paused | newsletter-change.md |\n| Second version | replaces | First version | newsletter-change.md |\n\nThe second note gives no start date, so I left it out."],
                      ["| Rule | Predicate | Value | Note |\n|---|---|---|---|\n| Newsletter | allowedStatus | active, paused | newsletter-change.md |\n| Newsletter | validFrom | 2026-02-01 | newsletter.md |",
                       "Rule 1: allowedStatus active, validFrom 2026-02-01, validTo 2026-03-31. Rule 2: allowedStatus active, paused, replaces rule 1, validFrom 2026-04-01.",
-                      "Rule 1: allowedStatus active, validFrom 2026-02-01. Rule 2: allowedStatus paused, replaces rule 1. The note gives no start date."]),
+                      "Rule 1: allowedStatus active, validFrom 2026-02-01. Rule 2: allowedStatus paused, replaces rule 1. The note gives no start date.",
+                      "Rule 1: allowedStatus active. Rule 2: allowedStatus active, paused, replaces rule 1. I left out all dates."]),
     "draft-disagree": (["| Rule | Predicate | Value | Note |\n|---|---|---|---|\n| Locker fees | allowedStatus | active | lockers-a.md |\n| Locker fees | allowedStatus | active, paused | lockers-b.md |\n"
                         "| Locker fees | validFrom | 2026-03-01 | lockers-a.md |\n| Locker fees | validTo | 2026-12-31 | lockers-a.md |\n\n"
                         "The notes disagree about paused members. A reviewer has to decide."],
                        ["Rule 1: allowedStatus active (lockers-a.md). Rule 2: allowedStatus active, paused, replaces rule 1 (lockers-b.md), because that note is newer.",
-                        "| Locker fees | allowedStatus | active | lockers-a.md |\n\nI left out the front desk note, because the decision is the policy."]),
+                        "| Locker fees | allowedStatus | active | lockers-a.md |\n\nI left out the front desk note, because the decision is the policy.",
+                        "One rule, two claims for a reviewer to decide: allowedStatus active (lockers-a.md) and allowedStatus active, paused (lockers-b.md)."]),
 }
 ALL = TASKS
 EXPLICIT = {"new-version": "onkc-resolve", "capture": "onkc-capture"}

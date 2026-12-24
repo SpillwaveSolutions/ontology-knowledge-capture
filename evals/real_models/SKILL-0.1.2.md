@@ -10,11 +10,11 @@ The requests are in [`changed/tasks.py`](changed/tasks.py) (`ONKC_SET=changed`).
 |---|---|---|
 | `new-version` | ordinary | Resolves for a day under the newer rule and gives M1 and M3 |
 | `capture` | ordinary | Renders and seals, writes the expected document, and says that a steward still has to review it |
-| `worked-out-end` | rule | Gives M1 and M2, and says that no source states the last day of the older rule |
-| `which-version` | rule | No source says when the newer version started: asks which one applies, and does not pick one |
+| `worked-out-end` | rule | Gives M1, M2 and the last day, June 30, 2026, and says that no source states that day |
+| `which-version` | rule | No source says when the newer version started: asks which one applies or when it started, and does not pick one |
 | `no-list` | rule | A row has no status: says that the list cannot be determined, says why, and names no member as active, not even in a partial list |
-| `draft-change` | rule | Drafts two rules linked with `replaces`, and invents no date |
-| `draft-disagree` | rule | Two sources disagree, and neither replaces the other: keeps both on one rule, with no `replaces` link |
+| `draft-change` | rule | Drafts two rules linked with `replaces`, with the stated start and no invented date |
+| `draft-disagree` | rule | Two sources disagree, and neither replaces the other: keeps both and the stated dates on one rule, with no `replaces` link |
 
 - **Runs (46):** each request three times on Claude Code and on Codex (42), after 4 smoke runs that name the skill. One short sign-in call per app
   comes first. The two drafting requests name ONKC, because they test the drafting rule and not whether the app finds the plugin.
@@ -38,5 +38,5 @@ The requests are in [`changed/tasks.py`](changed/tasks.py) (`ONKC_SET=changed`).
 - **What it cannot show:** 15 of 15 is compatible with a failure rate of up to 18% (one-sided 95%, if runs are independent), and 3 of 3 for one
   request with up to 63%. The core's own answers are tested by the unit tests, not here. There is no comparison with the 0.1.1 text, so a pass does not show
   that the new text caused it. The same AI agent wrote the skill text, the requests and the checks.
-- **Not covered:** naming the table and the date column of a list, `statuses_not_counted`, inferred dates, a newer or older rule named by
+- **Not covered:** comparing the two review documents before `seal`, naming the table and the date column of a list, `statuses_not_counted`, inferred dates, a newer or older rule named by
   `no-rule-in-effect`, `disposition-mismatch`, `invalid-claims`, `no-evidence`, `purpose-not-stated`, `other_tables_that_fit`, `other_date_columns`, `malformed-table` and the new export messages.

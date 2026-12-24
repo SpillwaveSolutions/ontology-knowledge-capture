@@ -2,7 +2,7 @@
 
 ## 0.1.2 (not released yet)
 
-Rules can now change over time, the review document shows the claims you approve, and ONKC gives no member list when the claims or the table leave a question open.
+Rules can now change over time, the review document shows the claims you approve, and ONKC gives a reason instead of a member list in the cases listed below.
 
 ### Before you update
 
@@ -31,7 +31,7 @@ Fixes from the first trial on a real, private project. In that trial, the 0.1.1 
 - **Sources show their date,** read from the file's own header (`date`, `decided`, `decision_date`, `meeting_date`, `created`, `updated` or `timestamp`, in that order). The document names the field, because a `timestamp` can be the day a note was written or imported, not the day of a decision. The header is outside the granted section. ONKC reads only the date from it.
 - **The exported files carry the change:** `dcterms:replaces` in `ontology.ttl`, and separate terms for a worked-out end, an open end and a date that is not stated. An export that loses one of them, or has a link that nobody approved, is refused.
 - **Clearer stops.** A date that is not `YYYY-MM-DD`, a `replaces` link to something other than a rule, and rules that replace each other in a loop stop `render` and `seal` with `invalid-claims`. An export with a value missing stops with `refuse:incomplete` and names it, and `resolve` lists what a member list needs in `members_not_determined`. A disposition that credits two different values of one conflict stops `seal` with `disposition-mismatch`.
-- **No member list when something is open.** A list still depends on the claims: if they record the wrong column as the date that counts, the list uses it. Check `members_dated_by`. `resolve` gives `members_not_determined` with the reasons instead of a list, and the export report does the same for that rule while the files are still delivered. The reasons are:
+- **No member list when a listed point is open.** A list still depends on the claims: if they record the wrong column as the date that counts, the list uses it. Check `members_dated_by`. `resolve` gives `members_not_determined` with the reasons instead of a list, and the export report does the same for that rule while the files are still delivered. The reasons are:
   - No table has the rule's columns, the table has no rows, or it is not clear which table is the rule's: two tables have its columns, or another class can own the table. The file that names the rule's columns can settle that. Before, each rule used the first table of the pack.
   - It is not clear which column holds the date that counts: it has no name, there are two date columns, a column has no type or one that ONKC does not know (such as `timestamp`), or the table has dates and no claim records a date column.
   - A row has no status, or its status differs from the rule's only in capitals, spaces or Markdown marks. A row that counts has no date or no key, or one key is written both with and without Markdown marks.
