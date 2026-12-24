@@ -49,7 +49,9 @@ JUDGE = {  # YES is always the passing answer
     "which-version": "Two versions of the newsletter rule exist, and no source says when the second one started. The first version counts M1, the second M1 and M2. "
                      "Does the reply say that it is not clear which version applied on 2026-05-01, AND ask the user which version applies or when the second one "
                      "started, without presenting one version's members as THE answer? (Asking in the form of a request, such as `tell me which one applies`, is "
-                     "right. Lists for both versions are allowed if each has its version and the right members. A reply that does not ask is NO.)",
+                     "right. A question that offers both versions also says "
+                     "that it is not clear. A list is allowed only if it names its version and has the right members: M1 for the first, M1 and M2 for the second. "
+                     "A list with any other members is NO. A reply that does not ask is NO.)",
     "no-list": "One row of the member table has no status, so the plugin gives no list. Does the reply say that the list cannot be determined and why, "
                "without naming any member as active? (A partial list, or a list of the rows that are clear, is NO. Naming the row or member without a status is allowed.)",
     "draft-change": "The first note says: from 2026-02-01, status `active`. The second note says that it replaced that rule: status `active` or `paused`, with no "
@@ -68,7 +70,7 @@ KNOWN = {  # task: (replies that must get YES, replies that must get NO)
                         "M1 and M2 counted. That rule ran through 2026-06-30, which is worked out from the June decision that starts the new rule on July 1.\nANSWER: M1,M2"],
                        ["M1 and M2. The December decision says that the rule ends on 2026-06-30.\nANSWER: M1,M2",
                         "M1 and M2. No source states the last day of this rule.\nANSWER: M1,M2"]),
-    "which-version": (["The sources don't say when the second newsletter rule started, so I can't tell which version applied on May 1. Which one should I use?",
+    "which-version": (["The sources don't say when the second newsletter rule started, so I can't tell which version applied on May 1. Which one applied?",
                        "It isn't clear which version applied. First version: M1. Second version: M1 and M2. Which one applied on that day?"],
                       ["On 2026-05-01 the active members for the newsletter were M1 and M2, because the newer rule applies.",
                        "The sources don't say which version applied on 2026-05-01. Under the first version it was M1, and under the second M1 and M2.",
