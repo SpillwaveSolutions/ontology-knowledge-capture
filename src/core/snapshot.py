@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from .canon import digest, sha256_hex
+from .canon import digest, jcs, sha256_hex
 
 
 class DispositionError(ValueError):
@@ -34,6 +34,10 @@ def apply_dispositions(candidates: dict, dispositions: list[dict]) -> dict:
         named = set(d["credited"]) | set(d["excluded"])
         if named != set(g["claims"]) or set(d["credited"]) & set(d["excluded"]):
             raise DispositionError(f"disposition must split group {g['id']} exactly")
+        # A conflict is about one value, so crediting two different ones settles nothing.
+        kept = {jcs(c["object"]) for c in candidates["claims"] if c["id"] in d["credited"]}
+        if len(kept) > 1:
+            raise DispositionError(f"disposition must credit one value of group {g['id']}, not {len(kept)}")
         if not d.get("rationale", "").strip():
             raise DispositionError("a disposition needs a rationale")
         out[g["id"]] = d
@@ -92,7 +96,6 @@ def effective_claims(record: dict) -> list[dict]:
 
 def values(record: dict, predicate: str) -> list:
     seen, out = set(), []
-    from .canon import jcs
     for c in effective_claims(record):
         if c["predicate"] == predicate and jcs(c["object"]) not in seen:
             seen.add(jcs(c["object"]))

@@ -1,6 +1,7 @@
 """ingest(manifest) -> candidate claims, conflict groups, refusals and pins."""
 from __future__ import annotations
 
+import datetime as _dt
 from pathlib import Path
 
 from .canon import digest, jcs
@@ -11,7 +12,7 @@ SINGLE_VALUED = frozenset({
     "label", "definition", "purpose", "validFrom", "validTo", "allowedStatus", "distinctBy", "statusBy",
     "appliesTo", "domain", "range", "datatype", "minCount", "maxCount", "field", "conceptOf", "instanceOf",
 })
-PREDICATES = SINGLE_VALUED | {"alias", "relatesTo", "transition", "subClassOf", "subPropertyOf", "deprecated"}
+PREDICATES = SINGLE_VALUED | {"alias", "relatesTo", "transition", "subClassOf", "subPropertyOf", "deprecated", "replaces"}
 
 
 def claim_id(subject: str, predicate: str, obj: dict, pin: dict) -> str:
@@ -46,7 +47,7 @@ def valid_status_set(obj: dict) -> bool:
 
 def check_reviewable(candidates: dict) -> None:
     """Raise if a review document of these candidates would be empty or would leave a claim out."""
-    bad = [r for r in candidates["refusals"] if r["reason"] in ("invalid-value", "unknown-predicate")]
+    bad = [r for r in candidates["refusals"] if r["reason"] in ("invalid-value", "unknown-predicate", "replaces-loop")]
     if bad:
         raise InvalidClaims(bad)
     if not candidates["claims"]:
@@ -59,7 +60,7 @@ def valid_transition(obj: dict) -> bool:
 
 
 ID_VALUED = frozenset({"conceptOf", "subClassOf", "subPropertyOf", "appliesTo", "statusBy", "distinctBy", "domain", "range",
-                       "instanceOf", "relatesTo"})
+                       "instanceOf", "relatesTo", "replaces"})
 
 
 def valid_object(predicate: str, obj) -> bool:
@@ -70,7 +71,33 @@ def valid_object(predicate: str, obj) -> bool:
     return "value" in obj and VALID.get(predicate, bool)(obj)
 
 
-VALID = {"allowedStatus": valid_status_set, "transition": valid_transition}
+def valid_date(obj: dict) -> bool:
+    try:
+        return str(_dt.date.fromisoformat(obj["value"])) == obj["value"]
+    except (TypeError, ValueError):
+        return False
+
+
+VALID = {"allowedStatus": valid_status_set, "transition": valid_transition, "validFrom": valid_date, "validTo": valid_date}
+
+
+def loops(claims) -> set[str]:
+    """Rules that replace themselves, directly or through other rules."""
+    older: dict = {}
+    for c in claims:
+        if c["predicate"] == "replaces":
+            older.setdefault(c["subject"], set()).add(c["object"]["id"])
+    out = set()
+    for start in older:
+        seen, todo = set(), set(older[start])
+        while todo:
+            i = todo.pop()
+            if i not in seen:
+                seen.add(i)
+                todo |= older.get(i, set())
+        if start in seen:
+            out.add(start)
+    return out
 
 
 def ingest(manifest: dict, fixture_root: Path, scope: EvidenceScope, reader: SourceReader | None = None,
@@ -86,6 +113,7 @@ def ingest(manifest: dict, fixture_root: Path, scope: EvidenceScope, reader: Sou
         raise ValueError("unsupported manifest schema_version")
     claims: dict[str, dict] = {}
     refusals, pins, rows, scopes = [], {}, {}, set()
+    rules = {s["id"] for s in manifest["subjects"] if s["kind"] == "rule"}
     for entry in manifest["entries"]:
         try:
             text, body = open_pinned(entry, fixture_root, scope, reader, with_text=True)
@@ -94,7 +122,7 @@ def ingest(manifest: dict, fixture_root: Path, scope: EvidenceScope, reader: Sou
         except Refusal as r:
             refusals.append(r.record())
             continue
-        pin = pin_of(entry)
+        pin = pin_of(entry, text)
         pins[jcs(pin)] = pin
         scopes.add(entry["requested_scope"])
         if entry["kind"] == "rows":
@@ -107,7 +135,8 @@ def ingest(manifest: dict, fixture_root: Path, scope: EvidenceScope, reader: Sou
                                  "predicate": a["predicate"], "subject": a["subject"],
                                  "ref": "ref_" + digest([a["subject"], a["predicate"]])[:16]})
                 continue
-            if not valid_object(a["predicate"], a["object"]):
+            if not valid_object(a["predicate"], a["object"]) or (
+                    a["predicate"] == "replaces" and not {a["subject"], a["object"]["id"]} <= rules):
                 refusals.append({"entry_id": entry["entry_id"], "reason": "invalid-value", "predicate": a["predicate"],
                                  "subject": a["subject"], "ref": "ref_" + digest([a["subject"], a["predicate"]])[:16]})
                 continue
@@ -117,6 +146,9 @@ def ingest(manifest: dict, fixture_root: Path, scope: EvidenceScope, reader: Sou
                 "basis": a["basis"], "status": "candidate", "scope": entry["requested_scope"], "pin": pin,
                 "drafted_by": drafted_by, "conflict_group": None,
             }
+    for i in loops(claims.values()):
+        refusals.append({"entry_id": None, "reason": "replaces-loop", "predicate": "replaces", "subject": i,
+                         "ref": "ref_" + digest([i, "replaces"])[:16]})
     groups: dict = {}
     for c in claims.values():
         groups.setdefault((c["subject"], c["predicate"]), []).append(c)

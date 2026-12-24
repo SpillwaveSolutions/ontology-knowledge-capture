@@ -1,0 +1,412 @@
+"""Rules that change over time. The expected answers in fixtures/changed-rules were written by hand before the code."""
+import importlib.util
+import json
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT), str(ROOT / "src")]
+
+from conformance import outputs as O  # noqa: E402
+from core.ingest import InvalidClaims, check_reviewable, ingest  # noqa: E402
+from core.period import period  # noqa: E402
+from core.resolve import resolve  # noqa: E402
+from core.snapshot import DispositionError, build_records, seal  # noqa: E402
+from core.sources import EvidenceScope, source_date  # noqa: E402
+from exports.export import ExportRefused, export, parse_file  # noqa: E402
+from exports.terms import DCT, IRI, Lit  # noqa: E402
+from views.mermaid import RendererMissing, render_svg, renderer  # noqa: E402
+from views.render import mermaid_blocks, render  # noqa: E402
+
+FIX = ROOT / "fixtures" / "changed-rules" / "v1"
+EXPECTED = json.loads((FIX / "expected.json").read_text())
+spec = importlib.util.spec_from_file_location("gym_pack", FIX / "pack.py")
+gym = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(gym)
+ID = gym.ID
+
+
+@pytest.fixture
+def pack():
+    return gym.build()
+
+
+def entry(manifest, name):
+    return next(e for e in manifest["entries"] if e["entry_id"] == name)["assertions"]
+
+
+def claim(name, predicate, value):
+    return {"subject": ID[name], "predicate": predicate, "basis": "observed",
+            "object": {"id": ID[value[1:]]} if str(value).startswith("@") else {"value": value}}
+
+
+def without(manifest, name, *predicates):
+    for e in manifest["entries"]:
+        e["assertions"] = [a for a in e["assertions"] if a["subject"] != ID[name] or a["predicate"] not in predicates]
+
+
+def candidates(pack, root=FIX):
+    return ingest(pack[0], root, EvidenceScope.from_json(pack[1]))
+
+
+def sealed(pack, settle=True):
+    cand = candidates(pack)
+    check_reviewable(cand)
+    disp = []
+    for g in cand["conflicts"] if settle else []:
+        keep = [c["id"] for c in cand["claims"] if c["id"] in g["claims"] and c["pin"]["relative_path"] == "lockers-a.md"]
+        disp.append({"subject": g["subject"], "conflict_group": g["id"], "predicate": g["predicate"], "credited": keep,
+                     "excluded": sorted(set(g["claims"]) - set(keep)), "rationale": "The decision is the policy."})
+    recs = build_records(cand, disp)
+    return seal(cand, recs, EvidenceScope.from_json(pack[1]), {"review/ontology.md": render(recs).encode()})
+
+
+def ask(snap, purpose, as_of, term="active member"):
+    return resolve(snap, term, purpose, as_of, approved=True, rows=snap["rows"]["membership-rows"]["rows"])
+
+
+def block(doc, name):
+    return doc.split(f"- ID: `{ID[name]}`")[1].split("\n#")[0]
+
+
+@pytest.mark.parametrize("case", EXPECTED["resolve"], ids=lambda c: f"{c['purpose']}-{c['as_of']}")
+def test_answers_match_the_expected_ones(pack, case):
+    got = ask(sealed(pack), case["purpose"], case["as_of"])
+    assert (got["result"], got.get("reason")) == (case["result"], case.get("reason"))
+    assert got.get("rule") == (ID[case["rule"]] if "rule" in case else None)
+    assert got.get("members") == case.get("members")
+    assert got.get("period") == case.get("period")
+    if "scopes" in case:
+        assert [s["rule"] for s in got["scopes"]] == [ID[n] for n in case["scopes"]]
+
+
+def test_the_document_shows_a_change_as_one_entry(pack):
+    doc = render(sealed(pack, settle=False)["manifest"]["records"])
+    changed = doc.split("## Changed rules")[1].split("## Conflicts")[0]
+    assert re.findall(r"\| ID \| `(\w+)` \| `(\w+)` \|", changed) == [(ID[old], ID[new]) for new, old in EXPECTED["changes"]]
+    assert re.findall(r"^- `cg_\w+` on .*\(`(\w+)`\), .* \((\w+)\)", doc, re.M) == [(ID[n], p) for n, p in EXPECTED["conflicts"]]
+    first = changed.split("### ")[1]
+    assert "| Allowed status | active, paused [S" in first and "| 2026-01-01 [S" in first and "| 2026-07-01 [S" in first
+    assert "The same in both: Other name, Purpose, Applies to, Status column, Counted once by." in first
+    assert "the sources do not settle when the new version starts" in changed.split("### ")[2] and "do not settle" not in first.split("| Valid to")[0]
+    for name, text in EXPECTED["ends"].items():
+        assert f"- Valid to: {text}" in block(doc, name), name
+    for name, text in EXPECTED["source_dates"].items():
+        line = next(x for x in doc.split("## Sources")[1].splitlines() if f"file `{name}`" in x)
+        assert line.endswith(f"dated {text}" if text != "not stated" else "date not stated")
+
+
+def test_no_end_date_appears_that_is_not_stated_or_marked(pack):
+    doc = render(sealed(pack)["manifest"]["records"])
+    lines = [x for x in doc.splitlines() if "2026-06-30" in x]
+    assert lines and all("2026-06-30 (worked out" in x for x in lines)
+
+
+def test_a_worked_out_end_shows_that_its_start_is_inferred(pack):
+    for a in entry(pack[0], "report-change"):
+        if a["predicate"] == "validFrom":
+            a["basis"] = "inferred"
+    doc = render(sealed(pack)["manifest"]["records"])
+    assert "2026-06-30 (worked out: the day before Report members, second version starts [S6 inferred])" in block(doc, "REPORT_OLD")
+    assert "- Replaced by: Report members, second version [S6]\n" in block(doc, "REPORT_OLD")
+
+
+def test_the_diagram_shows_the_change_and_renders(pack):
+    doc = render(sealed(pack)["manifest"]["records"])
+    assert f"n_{ID['REPORT_NEW']} ..> n_{ID['REPORT_OLD']} : replaces" in doc
+    try:
+        renderer()
+    except RendererMissing:
+        pytest.skip("no Mermaid renderer")
+    assert len(render_svg(mermaid_blocks(doc))) == 2
+
+
+def test_the_files_carry_the_change_and_never_state_a_worked_out_date(pack, tmp_path):
+    snap, prof = sealed(pack), O.prof()
+    summary = export(snap, True, tmp_path / "out", prof)
+    assert summary["verdict"] == "ok"
+    members = {r["rule"]: (r["as_of"], r["members"]) for r in summary["fidelity"]["rules"]}
+    assert members[ID["REPORT_OLD"]] == ("2026-06-30", ["M1", "M2"]) and members[ID["NEWS_NEW"]] == (None, None)
+    onto = parse_file(tmp_path / "out/ontology.ttl")
+    assert {(s, o) for s, p, o in onto if p == IRI(DCT + "replaces")} == {(prof.iri(ID[a]), prof.iri(ID[b])) for a, b in EXPECTED["changes"]}
+    facts = {}
+    for s, p, o in onto:
+        if p.startswith(prof.vocab) and p.removeprefix(prof.vocab) in ("validFrom", "validTo", "validToWorkedOut", "openEnded", "notStated"):
+            facts.setdefault(s.removeprefix(prof.ns), set()).add((p.removeprefix(prof.vocab), o.value))
+    assert facts == {
+        ID["REPORT_OLD"]: {("validFrom", "2026-01-01"), ("validToWorkedOut", "2026-06-30")},
+        ID["REPORT_NEW"]: {("validFrom", "2026-07-01"), ("openEnded", "true")},
+        ID["NEWS_OLD"]: {("validFrom", "2026-02-01"), ("notStated", "validTo")},
+        ID["NEWS_NEW"]: {("notStated", "validFrom"), ("openEnded", "true")},
+        ID["LOCKER"]: {("validFrom", "2026-03-01"), ("validTo", "2026-12-31")}}
+
+
+@pytest.mark.parametrize("name,predicate,change,want", [
+    ("link lost", DCT + "replaces", None, "refuse:replaces"),
+    ("worked-out date changed", "validToWorkedOut", "2026-07-31", "refuse:period"),
+    ("worked-out date lost", "validToWorkedOut", None, "refuse:period"),
+])
+def test_an_export_that_loses_the_change_is_refused(pack, tmp_path, name, predicate, change, want):
+    prof = O.prof()
+    pred = IRI(predicate if predicate.startswith("http") else prof.vocab + predicate)
+
+    def mutate(graphs):
+        return {f: [(s, p, Lit(change, o.datatype) if p == pred else o) for s, p, o in ts if p != pred or change] for f, ts in graphs.items()}
+    with pytest.raises(ExportRefused) as e:
+        export(sealed(pack), True, tmp_path / "out", prof, mutate=mutate)
+    assert e.value.code == want
+
+
+def test_a_newer_source_alone_does_not_replace_anything(pack):
+    without(pack[0], "REPORT_NEW", "replaces")
+    snap = sealed(pack)
+    doc = render(snap["manifest"]["records"])
+    assert len(re.findall(r"^### .* replaces ", doc, re.M)) == 1 and "worked out" not in doc
+    got = ask(snap, "monthly-report", "2026-08-01")
+    assert (got["result"], got["reason"]) == ("clarify", "ambiguous")
+
+
+def test_two_versions_that_overlap_are_not_settled_by_the_plugin(pack):
+    entry(pack[0], "report-rule").append(claim("REPORT_OLD", "validTo", "2026-08-31"))
+    snap = sealed(pack)
+    assert "both apply for a time" in render(snap["manifest"]["records"])
+    assert ask(snap, "monthly-report", "2026-08-01")["reason"] == "ambiguous"
+    assert ask(snap, "monthly-report", "2026-09-01")["rule"] == ID["REPORT_NEW"]
+
+
+def test_a_new_version_that_starts_first_gives_no_end(pack):
+    for a in entry(pack[0], "report-change"):
+        if a["predicate"] == "validFrom":
+            a["object"]["value"] = "2026-01-01"
+    snap = sealed(pack)
+    old = next(r for r in snap["manifest"]["records"] if r["id"] == ID["REPORT_OLD"])
+    assert period(old, snap["manifest"]["records"]).end_basis == "unknown"
+    assert "the new version does not start after the old one" in render(snap["manifest"]["records"])
+    assert ask(snap, "monthly-report", "2026-08-01")["reason"] == "period-not-stated"
+
+
+def test_a_conflict_about_the_start_gives_no_worked_out_end(pack):
+    entry(pack[0], "locker-desk").append(claim("REPORT_NEW", "validFrom", "2026-08-01"))
+    doc = render(sealed(pack, settle=False)["manifest"]["records"])
+    assert "worked out" not in doc and "- Valid from: CONFLICT: " in block(doc, "REPORT_NEW")
+
+
+def set_value(pack, entry_name, predicate, value, basis="observed"):
+    for a in entry(pack[0], entry_name):
+        if a["predicate"] == predicate:
+            a["object"], a["basis"] = {"value": value}, basis
+
+
+def rules_of(got):
+    return [got["rule"]] if "rule" in got else [s["rule"] for s in got["scopes"]]
+
+
+THIRD = ID["REPORT_NEW"][:-1] + "C"
+
+
+@pytest.mark.parametrize("variant", EXPECTED["variants"], ids=lambda v: v["name"])
+def test_variants_match_the_expected_answers(pack, variant, monkeypatch):
+    monkeypatch.setitem(ID, "THIRD", THIRD)
+    claims = entry(pack[0], "report-change")
+    if any(name == "THIRD" for name, *_ in variant["add"]):
+        pack[0]["subjects"].append({**next(s for s in pack[0]["subjects"] if s["id"] == ID["REPORT_NEW"]), "id": THIRD})
+        claims += [{**a, "subject": THIRD} for a in claims if a["subject"] == ID["REPORT_NEW"] and a["predicate"] not in ("replaces", "validFrom")]
+    for name, predicate in variant.get("remove", []):
+        without(pack[0], name, predicate)
+    entry(pack[0], "report-change").extend(claim(*c) for c in variant["add"])
+    snap = sealed(pack)
+    for case in variant["resolve"]:
+        got = ask(snap, case["purpose"], case["as_of"], case.get("term", "active member"))
+        assert (got["result"], got.get("reason")) == (case["result"], case.get("reason")), case
+        assert got.get("rule") == ID.get(case.get("rule")), case
+        if "scopes" in case:
+            assert rules_of(got) == [ID[n] for n in case["scopes"]], case
+
+
+def test_no_rule_in_effect_shows_a_date_that_is_not_stated(pack):
+    set_value(pack, "report-change", "alias", "counted member")
+    set_value(pack, "report-change", "validFrom", "2026-07-01", "inferred")
+    got = ask(sealed(pack), "monthly-report", "2026-08-01")
+    assert got["reason"] == "no-rule-in-effect"
+    assert [(r["valid_to"], r["valid_to_basis"]) for r in got["scopes"]] == [("2026-06-30", "worked-out-from-inferred")]
+
+
+@pytest.mark.parametrize("predicate,value", [("alias", "counted member"), ("purpose", "yearly-report")])
+def test_a_replaced_rule_does_not_answer_in_silence(pack, predicate, value):
+    entry(pack[0], "report-rule").append(claim("REPORT_OLD", "validTo", "2026-08-31"))
+    set_value(pack, "report-change", predicate, value)
+    snap = sealed(pack)
+    assert rules_of(ask(snap, "monthly-report", "2026-06-30")) == [ID["REPORT_OLD"]]
+    got = ask(snap, "monthly-report", "2026-08-01")
+    assert got["reason"] == "ambiguous" and rules_of(got) == [ID["REPORT_OLD"], ID["REPORT_NEW"]]
+    got = ask(snap, "monthly-report", "2026-09-01")
+    assert got["reason"] == "no-rule-in-effect" and [r["rule"] for r in got["replaced_by"]] == [ID["REPORT_NEW"]]
+    assert "replaced_by" not in ask(snap, "monthly-report", "2025-01-01")
+
+
+def test_a_rule_without_a_purpose_is_a_question(pack):
+    without(pack[0], "REPORT_NEW", "purpose", "replaces")
+    snap = sealed(pack)
+    got = ask(snap, "monthly-report", "2026-08-01")
+    assert got["reason"] == "purpose-not-stated" and rules_of(got) == [ID["REPORT_OLD"], ID["REPORT_NEW"]]
+    assert rules_of(ask(snap, "monthly-report", "2026-06-30")) == [ID["REPORT_OLD"]]
+
+
+def test_an_inferred_date_is_marked_everywhere(pack, tmp_path):
+    entry(pack[0], "report-rule").append({**claim("REPORT_OLD", "validTo", "2026-06-15"), "basis": "inferred"})
+    entry(pack[0], "newsletter-change").append({**claim("NEWS_NEW", "validFrom", "2026-04-01"), "basis": "inferred"})
+    snap = sealed(pack)
+    doc = render(snap["manifest"]["records"])
+    assert "| 2026-01-01 | 2026-06-15 (inferred) |" in doc and "| 2026-02-01 | 2026-03-31 (worked out from an inferred claim) |" in doc
+    assert "| 2026-04-01 (inferred) | open |" in doc
+    assert ask(snap, "monthly-report", "2026-06-01")["period"] == {"valid_from": "2026-01-01", "valid_to": "2026-06-15", "valid_to_basis": "inferred"}
+    assert ask(snap, "newsletter", "2026-03-01")["period"]["valid_to_basis"] == "worked-out-from-inferred"
+    assert ask(snap, "newsletter", "2026-05-01")["period"]["valid_from_basis"] == "inferred"
+    prof = O.prof()
+    export(snap, True, tmp_path / "out", prof)
+    for f, end in (("ontology.ttl", ""), ("shapes.ttl", "/shape")):
+        got = {(s, o.value) for s, p, o in parse_file(tmp_path / "out" / f) if p == prof.vocab + "inferred"}
+        assert got == {(prof.iri(ID["REPORT_OLD"]) + end, "validTo"), (prof.iri(ID["NEWS_OLD"]) + end, "validToWorkedOut"), (prof.iri(ID["NEWS_NEW"]) + end, "validFrom")}
+
+
+def test_a_date_that_one_source_states_is_not_inferred(pack):
+    entry(pack[0], "report-change").append({**claim("REPORT_OLD", "validFrom", "2026-01-01"), "basis": "inferred"})
+    assert "| 2026-01-01 | 2026-06-30 (worked out) |" in render(sealed(pack)["manifest"]["records"])
+
+
+def test_a_disposition_credits_one_value(pack):
+    entry(pack[0], "locker-desk").append(claim("REPORT_NEW", "validFrom", "2026-08-01"))
+    cand = candidates(pack)
+    disp = [{"subject": g["subject"], "conflict_group": g["id"], "predicate": g["predicate"], "credited": g["claims"], "excluded": [],
+             "rationale": "Both."} for g in cand["conflicts"]]
+    with pytest.raises(DispositionError, match="credit one value"):
+        build_records(cand, disp)
+
+
+@pytest.mark.parametrize("change,missing", [
+    (lambda m: without(m, "EFFECTIVE", "field"), "date column"),
+    (lambda m: without(m, "EFFECTIVE", "datatype"), "column type"),
+    (lambda m: (without(m, "EFFECTIVE", "datatype"), entry(m, "report-rule").append(claim("EFFECTIVE", "datatype", "xsd:dateTime"))), "date column"),
+    (lambda m: (without(m, "STATUS", "datatype"), entry(m, "report-rule").append(claim("STATUS", "datatype", "xsd:date"))), "which date column counts"),
+])
+def test_an_unclear_date_column_gives_no_list(pack, tmp_path, change, missing):
+    change(pack[0])
+    snap = sealed(pack)
+    got = ask(snap, "monthly-report", "2026-07-01")
+    assert got["members_not_determined"] == [missing] and "members" not in got
+    with pytest.raises(ExportRefused) as e:
+        export(snap, True, tmp_path / "out", O.prof())
+    assert e.value.code == "refuse:incomplete"
+
+
+def test_a_relation_without_a_range_is_named(pack, tmp_path):
+    ident = ID["STATUS"][:-1] + "D"
+    pack[0]["subjects"].append({**next(s for s in pack[0]["subjects"] if s["id"] == ID["STATUS"]), "id": ident, "kind": "object"})
+    entry(pack[0], "report-rule").extend({"subject": ident, "predicate": p, "basis": "observed", "object": o}
+                                         for p, o in (("label", {"value": "belongs to"}), ("domain", {"id": ID["MEMBERSHIP"]})))
+    with pytest.raises(ExportRefused) as e:
+        export(sealed(pack), True, tmp_path / "out", O.prof())
+    assert (e.value.code, e.value.detail) == ("refuse:incomplete", {"incomplete": [{"record": ident, "missing": ["range"]}]})
+
+
+def test_wrong_links_and_dates_in_the_files_are_refused(pack, tmp_path):
+    prof = O.prof()
+    link = (prof.iri(ID["LOCKER"]), IRI(DCT + "replaces"), prof.iri(ID["REPORT_OLD"]))
+    start = IRI(prof.vocab + "validFrom")
+
+    def verdict(mutate):
+        with pytest.raises(ExportRefused) as e:
+            export(sealed(pack), True, tmp_path / "out", prof, mutate=mutate)
+        return e.value.code
+    assert verdict(lambda g: {**g, "ontology.ttl": [*g["ontology.ttl"], link]}) == "fail:replaces"
+    assert verdict(lambda g: {**g, "shapes.ttl": [*g["shapes.ttl"], *(t for t in g["ontology.ttl"] if t[1] == DCT + "replaces")]}) == "fail:replaces"
+    assert verdict(lambda g: {f: [(s, p, Lit(o.value) if p == start else o) for s, p, o in ts] for f, ts in g.items()}) == "refuse:period"
+    assert verdict(lambda g: {**g, "shapes.ttl": [t for t in g["shapes.ttl"] if t[1] != start]}) == "fail:period"
+
+
+def test_the_first_day_of_the_calendar_is_not_an_error(pack):
+    set_value(pack, "report-change", "validFrom", "0001-01-01")
+    without(pack[0], "REPORT_OLD", "validFrom")
+    assert ask(sealed(pack), "monthly-report", "2026-08-01")["reason"] == "period-not-stated"
+
+
+def test_a_rule_under_a_new_name_says_where_it_went(pack):
+    for a in entry(pack[0], "report-change"):
+        if a["predicate"] == "alias":
+            a["object"]["value"] = "counted member"
+    got = ask(sealed(pack), "monthly-report", "2026-08-01")
+    assert got["reason"] == "no-rule-in-effect" and [(r["rule"], r["valid_from"]) for r in got["replaced_by"]] == [(ID["REPORT_NEW"], "2026-07-01")]
+
+
+def test_missing_parts_are_named_and_not_a_python_error(pack, tmp_path):
+    without(pack[0], "REPORT_NEW", "distinctBy", "definition")
+    without(pack[0], "STATUS", "field")
+    snap = sealed(pack)
+    got = ask(snap, "monthly-report", "2026-08-01")
+    assert (got["result"], got["definition"], got["members_not_determined"]) == ("resolved", None, ["distinctBy", "statusBy column"]) and "members" not in got
+    with pytest.raises(ExportRefused) as e:
+        export(snap, True, tmp_path / "out", O.prof())
+    assert e.value.code == "refuse:incomplete"
+    assert {"record": ID["REPORT_NEW"], "missing": ["definition", "distinctBy", "statusBy column"]} in e.value.detail["incomplete"]
+
+
+@pytest.mark.parametrize("bad,reason", [
+    (claim("REPORT_OLD", "replaces", "@REPORT_NEW"), "replaces-loop"),
+    (claim("REPORT_OLD", "replaces", "@REPORT_OLD"), "replaces-loop"),
+    (claim("REPORT_OLD", "replaces", "@MEMBERSHIP"), "invalid-value"),
+    (claim("MEMBERSHIP", "replaces", "@REPORT_OLD"), "invalid-value"),
+    (claim("REPORT_OLD", "replaces", "the first one"), "invalid-value"),
+    (claim("REPORT_OLD", "validTo", "June 2026"), "invalid-value"),
+    (claim("REPORT_OLD", "validTo", "2026-06-31"), "invalid-value"),
+    (claim("REPORT_OLD", "validTo", "20260630"), "invalid-value"),
+])
+def test_a_wrong_link_or_date_stops_the_review(pack, bad, reason):
+    entry(pack[0], "report-rule").append(bad)
+    with pytest.raises(InvalidClaims) as e:
+        check_reviewable(candidates(pack))
+    assert {r["reason"] for r in e.value.refusals} == {reason}
+
+
+@pytest.mark.parametrize("head,want", [
+    ("date: 2026-03-01", {"date": "2026-03-01", "date_field": "date"}),
+    ("date: 2026-03-01T09:30:00Z\ndecided: 2026-02-01", {"date": "2026-03-01", "date_field": "date"}),
+    ("date: next week\ndecided: '2026-02-01'", {"date": "2026-02-01", "date_field": "decided"}),
+    ("timestamp: 2026-02-03T08:00:00Z", {"date": "2026-02-03", "date_field": "timestamp"}),
+    ("timestamp: 2026-02-03\ncreated: 2026-01-09", {"date": "2026-01-09", "date_field": "created"}),
+    ("date: 2026-01-01oops", {}), ("date: 2026-01-01Toops", {}),
+    ("date: '2026-01-01t09:30'", {"date": "2026-01-01", "date_field": "date"}), ("a: " + "[" * 5000, {}),
+    ("date: 2026-02-30", {}), ("title: [", {}), ("- a list", {}), ("title: x", {}),
+])
+def test_source_dates(head, want):
+    assert source_date(f"---\n{head}\n---\n\n# Note\n") == want
+
+
+def test_no_header_no_date():
+    assert source_date("\ufeff---\ndate: 2026-03-01\n---\n")["date"] == "2026-03-01"
+    assert source_date("# Note\ndate: 2026-03-01\n") == {}
+
+
+def test_the_commands_accept_the_pack(tmp_path):
+    shutil.copytree(FIX, tmp_path / "pack")
+    subprocess.run([sys.executable, "pack/pack.py", "."], cwd=tmp_path, check=True)
+    src = ["--manifest", "manifest.json", "--scope", "scope.json", "--fixture-root", "pack"]
+    for args in (["render", *src, "--out", "review/ontology.md"], ["seal", *src, "--review", "review", "--state", "state"]):
+        if args[0] == "seal":
+            (tmp_path / "review/dispositions.json").write_text('{"dispositions": []}')
+        r = subprocess.run([sys.executable, str(ROOT / "scripts/onkc"), *args], cwd=tmp_path, capture_output=True, text=True)
+        assert r.returncode == 0, r.stdout + r.stderr
+    assert json.loads(r.stdout)["blocked"] == [ID["LOCKER"]]
+
+
+def test_the_pack_fits_the_schema(pack):
+    jsonschema = pytest.importorskip("jsonschema")
+    schema = json.loads((O.CON / "schema.json").read_text())
+    for c in candidates(pack)["claims"]:
+        jsonschema.validate(c, {"$ref": "#/$defs/claim", **schema})
+
+

@@ -11,14 +11,15 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from core.snapshot import value  # noqa: E402
+from core.period import replaced  # noqa: E402
 
-from .mapping import FILES, Profile, _status_set, credited_pins, pin_text  # noqa: E402
+from .mapping import FILES, PERIOD_NAMES, Profile, period_facts, _status_set, credited_pins, pin_text  # noqa: E402
 from .terms import DCT, IRI, OWL, RDF, RDFS, SH, SKOS, Lit  # noqa: E402
 
 RECEIPT_SCHEMA = "onkc.receipt/1"
-MAPPING_REVISION = "rel001-export-v1/mapping-1"
+MAPPING_REVISION = "rel001-export-v1/mapping-2"
 # Losing any of these across all three files refuses the transfer, in this order.
-REFUSE_ORDER = ("approval", "identity", "purpose", "period", "provenance")
+REFUSE_ORDER = ("approval", "identity", "purpose", "period", "provenance", "replaces")
 
 
 def inventory(manifest: dict) -> list[dict]:
@@ -53,6 +54,8 @@ def inventory(manifest: dict) -> list[dict]:
         if k == "rule":
             add(r, "purpose", "purpose scope", True)
             add(r, "period", "inclusive validity dates", True)
+            if replaced(r):
+                add(r, "replaces", "rules that this one replaced", True)
             add(r, "allowedStatus", "inclusion status set", True)
             add(r, "distinctBy", "distinct grain", True)
             add(r, "alias", "alias with source", False)
@@ -169,7 +172,11 @@ def probe(fname: str, g: G, c: dict, by: dict, digest: str, prof: Profile) -> di
             return _ok("preserved", "prof:field")
         return _lost("field mapping is carried only by ontology.ttl")
     if facet in ("purpose", "period", "allowedStatus", "distinctBy"):
-        return _rule_probe(facet, g, x, rec, shape_of, prof)
+        return _rule_probe(facet, g, x, rec, shape_of, prof, list(by.values()))
+    if facet == "replaces":
+        if g.objs(x, DCT + "replaces") == {prof.iri(i) for i in replaced(rec)}:
+            return _ok("preserved", "dcterms:replaces")
+        return _lost("rule replacements are carried only by ontology.ttl")
     if facet == "alias":
         if g.objs(x, SKOS + "altLabel"):
             return _ok("preserved", "skos:altLabel")
@@ -179,7 +186,7 @@ def probe(fname: str, g: G, c: dict, by: dict, digest: str, prof: Profile) -> di
     return _lost("no probe for this construct")
 
 
-def _rule_probe(facet, g: G, x, rec, shape_of, prof: Profile) -> dict:
+def _rule_probe(facet, g: G, x, rec, shape_of, prof: Profile, records: list) -> dict:
     P = prof.vocab
     on_rule, on_shape = x in g.subjects, shape_of in g.subjects
     if facet == "purpose":
@@ -190,13 +197,13 @@ def _rule_probe(facet, g: G, x, rec, shape_of, prof: Profile) -> dict:
             return _ok("transformed", "rule shape prof:purpose")
         return _lost("purpose missing" if on_rule or on_shape else "rule not in this file")
     if facet == "period":
-        want = ({value(rec, "validFrom")["value"]}, {value(rec, "validTo")["value"]})
+        want = set(period_facts(rec, records))
         seen = False
         for s, how in ((x, "preserved"), (shape_of, "transformed")):
-            got = ({o.value for o in g.objs(s, P + "validFrom")}, {o.value for o in g.objs(s, P + "validTo")})
-            seen |= bool(got[0] or got[1])
+            got = {(n, o) for n in PERIOD_NAMES for o in g.objs(s, P + n)}
+            seen |= bool(got)
             if got == want:
-                return _ok(how, "prof:validFrom + prof:validTo")
+                return _ok(how, " + ".join(f"prof:{n}" for n in PERIOD_NAMES if n in dict(want)))
         if seen:
             return _lost("validity dates differ from the approved rule")
         return _lost("validity dates missing" if on_rule or on_shape else "rule not in this file")

@@ -137,9 +137,9 @@ erDiagram
 
 ## Sources
 
-- S1: `pkc:decision/adr-annual-census-enrollment` (PKC), file `pkc/decisions/census.md`, section `census-rule`, revision `e90d3ed85e58`
-- S2: `pkc:decision/adr-advising-outreach-enrollment` (PKC), file `pkc/decisions/advising.md`, section `outreach-rule`, revision `3b8907d145ca`
-- S3: `dekc:table/enrollment.registration` (DEKC), file `dekc/tables/registration.md`, section `registration-grain`, revision `8b47c2093f88`
-- S4: `dekc:table/enrollment.registration` (DEKC), file `dekc/tables/registration.md`, section `registration-rows`, revision `8b47c2093f88`
-- S5: `dekc:table/enrollment.registration` (DEKC), file `dekc/tables/registration.md`, section `registration-status-lifecycle`, revision `8b47c2093f88`
-- S6: `dekc:lineage/registration-to-enrollment-roster` (DEKC), file `dekc/lineage/roster.md`, section `roster-path`, revision `66544818b5ea`
+- S1: `pkc:decision/adr-annual-census-enrollment` (PKC), file `pkc/decisions/census.md`, section `census-rule`, revision `e90d3ed85e58`, date not stated
+- S2: `pkc:decision/adr-advising-outreach-enrollment` (PKC), file `pkc/decisions/advising.md`, section `outreach-rule`, revision `3b8907d145ca`, date not stated
+- S3: `dekc:table/enrollment.registration` (DEKC), file `dekc/tables/registration.md`, section `registration-grain`, revision `8b47c2093f88`, date not stated
+- S4: `dekc:table/enrollment.registration` (DEKC), file `dekc/tables/registration.md`, section `registration-rows`, revision `8b47c2093f88`, date not stated
+- S5: `dekc:table/enrollment.registration` (DEKC), file `dekc/tables/registration.md`, section `registration-status-lifecycle`, revision `8b47c2093f88`, date not stated
+- S6: `dekc:lineage/registration-to-enrollment-roster` (DEKC), file `dekc/lineage/roster.md`, section `roster-path`, revision `66544818b5ea`, date not stated

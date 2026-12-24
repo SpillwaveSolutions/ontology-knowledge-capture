@@ -52,6 +52,9 @@ F=fixtures/enrollment/v1; C=contracts/rel-001/v1
 
 `render` never writes inside the evidence folder (`--fixture-root`) and never replaces a file that holds something else.
 
+**Rules that change over time.** Draft one rule for each version, and link the new one to the old one with a sourced `replaces` claim. The end date is optional: the older rule ends the day before the
+newer one starts, marked as worked out. When no source says which version was in effect, `resolve` asks. `fixtures/changed-rules/v1` has a small invented example.
+
 **Known limit: refused sources.** ONKC never takes evidence from a source that the scope does not grant, and never prints a refused source's claims. The evidence folder can still hold
 both: the source file, and the claims drafted from it in the manifest's `assertions`. The skill tells an agent to leave them alone,
 but that is an instruction and not a lock. If an agent must not see the content, take it out of the folder first.

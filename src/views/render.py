@@ -15,6 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from core.canon import jcs  # noqa: E402
 from core.ingest import SINGLE_VALUED  # noqa: E402
+from core.period import link_claims, period, replaced  # noqa: E402
 from core.snapshot import effective_claims, values  # noqa: E402
 
 
@@ -36,7 +37,7 @@ NOT_STATED = "not stated"
 # a reviewer must not approve a value that the document leaves out.
 NAMES = {
     "definition": "Definition", "alias": "Other name", "conceptOf": "Concept of", "subClassOf": "Kind of",
-    "purpose": "Purpose", "validFrom": "Valid from", "validTo": "Valid to", "appliesTo": "Applies to",
+    "purpose": "Purpose", "replaces": "Replaces", "validFrom": "Valid from", "validTo": "Valid to", "appliesTo": "Applies to",
     "statusBy": "Status column", "allowedStatus": "Allowed status", "distinctBy": "Counted once by",
     "domain": "From", "range": "To", "field": "Column", "datatype": "Type", "minCount": "At least",
     "maxCount": "At most", "subPropertyOf": "Kind of", "transition": "Status change", "instanceOf": "Example of",
@@ -136,6 +137,7 @@ def views(records: list[dict]) -> dict:
         concept_edges += [[d, p["id"], g] for d in _ids(p, "domain") for g in _ids(p, "range")]
     for r in rules:
         concept_edges += [[r["id"], "appliesTo", a] for a in _ids(r, "appliesTo")]
+        concept_edges += [[r["id"], "replaces", old] for old in replaced(r)]
     obj_nodes, obj_edges = set(), []
     for r in records:
         if r["kind"] != "individual":
@@ -225,12 +227,30 @@ class _Text:
             return "CONFLICT: " + " vs ".join(parts)
         return "; ".join(parts)
 
+    def end(self, rule: dict, short: bool = False) -> str:
+        """The last day of a rule, with where it comes from. A worked-out date never looks like a stated one."""
+        p = period(rule, list(self.by.values()))
+        if values(rule, "validTo"):
+            return self.value(rule, "validTo")
+        newer = " and ".join(self.name(i) for i in p.replaced_by)
+        if p.end_basis == "worked-out":
+            # The date is only as good as the start it is worked out from, and that start can be inferred.
+            basis = [c for i in p.replaced_by for c in effective_claims(self.by[i]) if c["predicate"] == "validFrom"]
+            return f"{p.end} (worked out{' from an inferred claim' if p.end_inferred else ''})" if short else f"{p.end} (worked out: the day before {newer} starts {self.cite(basis)})"
+        if short:
+            return "open" if p.end_basis == "open" else NOT_STATED
+        if p.end_basis == "open":
+            return f"{NOT_STATED}, so in effect until a newer version replaces it"
+        return f"{NOT_STATED}: replaced by {newer}, and the sources do not settle when"
+
     def lines(self, rec: dict, skip: tuple = ()) -> list[str]:
         out = [f"- ID: `{rec['id']}`", f"- Name: {self.value(rec, 'label') or NOT_STATED}"]
         for pred, name in NAMES.items():
-            text = self.value(rec, pred)
+            text = self.end(rec) if (rec["kind"], pred) == ("rule", "validTo") else self.value(rec, pred)
             if pred not in skip and (text or pred in EXPECTED.get(rec["kind"], ())):
                 out.append(f"- {name}: {text or NOT_STATED}")
+            if pred == "replaces" and rec["kind"] == "rule":
+                out += [f"- Replaced by: {self.name(i)} {self.cite(link_claims(self.by[i], rec['id']))}" for i in period(rec, list(self.by.values())).replaced_by]
         return out
 
 
@@ -255,6 +275,39 @@ def _terms(records: list[dict], t: _Text) -> list[str]:
         out += [f"- Concept record, which adds nothing to this: `{c['id']}` {t.cite([x for x in effective_claims(c) if x['predicate'] == 'conceptOf'])}"
                 for c in twin.get(r["id"], [])]
         out.append("")
+    return out
+
+
+def _changes(rules: list[dict], t: _Text) -> list[str]:
+    """One entry for each rule that replaced another: only what differs, old beside new."""
+    out = []
+    for new in rules:
+        for i in replaced(new):
+            old = t.by[i]
+            p_old, p_new = period(old, list(t.by.values())), period(new, list(t.by.values()))
+            out += [f"### {_md(_label(new))} replaces {_md(_label(old))}", "",
+                    f"- Source of the change: {t.cite(link_claims(new, i))}"]
+            if p_new.start is None:
+                out.append("- When: the sources do not settle when the new version starts. "
+                           "`resolve` asks about a date that this leaves open.")
+            elif p_old.start and p_new.start <= p_old.start:
+                out.append("- Check the dates: the new version does not start after the old one.")
+            elif p_old.end and p_old.end >= p_new.start:
+                out.append("- Check the dates: the old version does not end before the new one starts, so both apply for a time.")
+            rows, same = [["ID", f"`{old['id']}`", f"`{new['id']}`"]], []
+            for pred, name in {"label": "Name", **NAMES}.items():
+                if pred == "replaces":
+                    continue
+                a, b = ({jcs(x) for x in values(r, pred)} for r in (old, new))
+                if pred == "validTo":
+                    rows.append([name, t.end(old), t.end(new)])
+                elif a != b:
+                    rows.append([name, t.value(old, pred) or NOT_STATED, t.value(new, pred) or NOT_STATED])
+                elif a:
+                    same.append(name)
+            out += ["", *_table(["", "Old version", "New version"], rows), ""]
+            if same:
+                out += [f"The same in both: {', '.join(same)}.", ""]
     return out
 
 
@@ -301,7 +354,11 @@ def render(records: list[dict]) -> str:
     def brief(r, pred):
         # An undisposed conflict shows every candidate value, so a reviewer sees it.
         vs = [t.obj(x) for x in values(r, pred)]
-        return ("CONFLICT: " if len(vs) > 1 else "") + " vs ".join(vs) if vs else NOT_STATED
+        if pred == "validTo" and not vs:
+            return t.end(r, short=True)
+        p = period(r, records)
+        mark = " (inferred)" if (pred == "validFrom" and p.start_inferred) or (pred == "validTo" and p.end_inferred) else ""
+        return ("CONFLICT: " if len(vs) > 1 else "") + " vs ".join(vs) + mark if vs else NOT_STATED
 
     out += ["## Scoped rules", ""]
     if rules:
@@ -312,6 +369,9 @@ def render(records: list[dict]) -> str:
             out += ["", f"### {_md(_label(r))}", "", *t.lines(r)]
     else:
         out.append("None.")
+    if changes := _changes(rules, t):
+        out += ["", "## Changed rules", "", "Each entry is one decision: did the new version replace the old one, and is the new version right?", "",
+                *changes[:-1]]
     out += ["", "## Conflicts and dispositions", "", *_conflicts(records, t), ""]
     if kind("object"):
         out += ["## Relations", ""]
@@ -333,11 +393,13 @@ def render(records: list[dict]) -> str:
     for r in classes + rules:
         out.append(f'    class {_n(r["id"])}["{_quoted(t.plain(r["id"]))}"]')
     for s, p, o in v["concept"]["edges"]:
-        if p != "appliesTo":
+        if p not in ("appliesTo", "replaces"):
             out.append(f"    {_n(s)} --> {_n(o)} : {_quoted(_label(by[p]))}")
     for s, p, o in v["concept"]["edges"]:
         if p == "appliesTo":
             out.append(f"    {_n(s)} ..> {_n(o)} : applies to")
+        elif p == "replaces":
+            out.append(f"    {_n(s)} ..> {_n(o)} : replaces")
     out += ["```", ""]
     if v["object"]:
         node = lambda i: f'{_n(i)}["{_quoted(t.plain(i))}"]'  # noqa: E731
@@ -369,7 +431,7 @@ def render(records: list[dict]) -> str:
         out += ["```", ""]
     out += ["## Sources", ""]
     out += [f"- S{i}: `{_code(p['source_id'])}` ({p['family'].upper()}), file `{_code(p['relative_path'])}`, section `{p['anchor']}`, "
-            f"revision `{p['revision'][:12]}`" for i, p in enumerate(t.pins, 1)] or ["None."]
+            f"revision `{p['revision'][:12]}`, " + (f"dated {p['date']} (`{p['date_field']}`)" if "date" in p else "date not stated") for i, p in enumerate(t.pins, 1)] or ["None."]
     out.append("")
     return "\n".join(out)
 
