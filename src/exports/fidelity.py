@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from core.resolve import _date_column, _members as core_members, row_date  # noqa: E402
+from core.members import count, date_column, row_date  # noqa: E402
 from core.period import period, replaced  # noqa: E402
 from core.snapshot import value  # noqa: E402
 
@@ -82,13 +82,13 @@ def representations(onto: G, shapes: G, rule_iri: IRI, prof: Profile) -> dict:
     return out
 
 
-def check(manifest: dict, graphs: dict, rows: list[dict], prof: Profile) -> dict:
+def check(manifest: dict, graphs: dict, rows: list[dict] | None, prof: Profile, tables: list[list[dict]] | None = None) -> dict:
     """Return {"ok", "failure", "rules": [...]} for every approved rule.
 
     Every representation that a file carries must equal the approved value:
     an extra, changed or widened value fails even when another file is right."""
     by = {r["id"]: r for r in manifest["records"]}
-    snapshot = {"manifest": manifest}
+    tables = [rows] if rows is not None else tables or []
     onto, shapes = G(graphs["ontology.ttl"]), G(graphs["shapes.ttl"])
     out, failure = [], None
     # Only ontology.ttl carries links between versions, and only the approved ones. A lost link is a material loss.
@@ -105,13 +105,14 @@ def check(manifest: dict, graphs: dict, rows: list[dict], prof: Profile) -> dict
         # The last day of the rule. A rule without one is compared on its first day, or not by its members.
         day = when.end or when.start
         as_of = str(day) if day else None
-        approved_date = _date_column(rule, snapshot)
-        expect = core_members(rule, snapshot, rows, day) if day else None
+        approved_date = date_column(rule, manifest["records"])
+        own = count(rule, manifest["records"], tables, day) if day else {"needs": ["start or end date of the rule"]}
+        expect = own.get("members")
         got = exported_rule(onto, shapes, x, prof)
         # Compared on its own, and first: the member lists can agree by luck when no row
         # starts late, and a wrong column may hold no dates at all.
         date_ok = _col(got["date_field"]) == approved_date
-        members = None if not date_ok or not day else _members(rows, _col(got["status_field"]), _col(got["distinct_field"]), got["allowed"],
+        members = None if not date_ok or "needs" in own else _members(own["rows"], _col(got["status_field"]), _col(got["distinct_field"]), got["allowed"],
                            _col(got["date_field"]), day)
         reps = representations(onto, shapes, x, prof)
         want = {"purpose": {value(rule, "purpose")["value"]}, "period": set(period_facts(rule, manifest["records"])), "distinctBy": {prof.iri(d_id)}}
@@ -130,6 +131,8 @@ def check(manifest: dict, graphs: dict, rows: list[dict], prof: Profile) -> dict
                "purpose_check": "changed" if bad["purpose"] else "ok",
                "period": "changed" if bad["period"] else "ok",
                "date_field": "ok" if date_ok else "changed"}
+        if "needs" in own:  # The files are still checked fact by fact, but there is no list to compare.
+            res["members_not_determined"] = own["needs"]
         out.append(res)
         if failure is None:
             if not status_ok:

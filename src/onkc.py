@@ -47,7 +47,7 @@ def write_new(path: Path, data: bytes) -> bool:
 
 def main(argv=None) -> int:
     from core.ingest import InvalidClaims, NoEvidence
-    from core.resolve import InvalidRowDate
+    from core.members import InvalidRowDate
     from core.snapshot import DispositionError
     try:
         return _main(sys.argv[1:] if argv is None else argv)

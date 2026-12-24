@@ -2,8 +2,8 @@
 from __future__ import annotations
 
 import datetime as _dt
-import re
 
+from .members import count
 from .period import Period, earlier_versions, later_versions, period
 from .snapshot import value, values
 
@@ -26,21 +26,6 @@ def _date(s: str) -> _dt.date:
     return _dt.date.fromisoformat(s)
 
 
-class InvalidRowDate(ValueError):
-    """A row that counts has a value that is not a date, so no member list is safe."""
-
-
-def row_date(s: str) -> _dt.date:
-    try:
-        return _date(s)
-    except ValueError:
-        raise InvalidRowDate(s) from None
-
-
-def _by_id(snapshot: dict) -> dict:
-    return {r["id"]: r for r in snapshot["manifest"]["records"]}
-
-
 def _text(rule: dict, predicate: str):
     """A value, or None if no source gives it."""
     v = value(rule, predicate)
@@ -56,85 +41,11 @@ def _scope(rule: dict, p: Period) -> dict:
     return out
 
 
-def members_need(rule: dict, by: dict) -> list[str]:
-    """What a member list needs and the sources do not say. `by` maps an ID to its record."""
-    out = [p for p in ("appliesTo", "allowedStatus", "statusBy", "distinctBy") if value(rule, p) is None]
-    out += [f"{p} column" for p in ("statusBy", "distinctBy") if p not in out
-            and (value(rule, p)["id"] not in by or value(by[value(rule, p)["id"]], "field") is None)]
-    if "appliesTo" in out:
-        return out
-    # A list counts a row from its date on. If it is not clear which column holds that date, the list would silently
-    # count members who start later.
-    dates = _columns(rule, by.values(), "xsd:date")
-    if len(dates) > 1:
-        out.append("which date column counts")
-    elif any(value(r, "field") is None for r in dates) or not dates and _columns(rule, by.values(), "xsd:dateTime"):
-        out.append("date column")
-    used = {(value(rule, p) or {}).get("id") for p in ("statusBy", "distinctBy")}
-    # A column with another type, such as `timestamp`, can hold the date that counts.
-    if any(r["id"] not in used and _text(r, "datatype") not in KNOWN_TYPES for r in _columns(rule, by.values())):
-        out.append("column type")
-    return out
-
-
-KNOWN_TYPES = frozenset("xsd:" + t for t in (
-    "date", "dateTime", "string", "normalizedString", "token", "language", "anyURI", "boolean", "decimal", "integer", "int", "long",
-    "short", "byte", "nonNegativeInteger", "positiveInteger", "unsignedInt", "unsignedLong", "float", "double", "time", "duration"))
-
-
-LOOKS_LIKE_A_DATE = re.compile(r"\d{4}-\d\d-\d\d([T ]\d\d:\S*)?|\d{1,2}/\d{1,2}/\d{4}")
-
-
-def rows_need(rule: dict, by: dict, rows: list[dict]) -> list[str]:
-    """What a member list needs and the table does not have. The rule must have all that `members_need` asks for."""
-    if not rows:
-        return []
-    column = {p: _text(by[value(rule, p)["id"]], "field").split(".")[-1] for p in ("statusBy", "distinctBy")}
-    dates = _columns(rule, by.values(), "xsd:date")
-    if dates:
-        column["date"] = _text(dates[0], "field").split(".")[-1]
-    out = [f"{p} column in the table" for p, c in column.items() if any(c not in r for r in rows)]
-    if out:
-        return out
-    counted = [r for r in rows if r[column["statusBy"]] in value(rule, "allowedStatus")["value"]]
-    out = [f"{p} value in a row that counts" for p in ("distinctBy", "date") if p in column and any(not r[column[p]] for r in counted)]
-    # No column is recorded as the date, but one looks like it.
-    if not dates and any(LOOKS_LIKE_A_DATE.fullmatch(str(v)) for r in rows for c, v in r.items() if c not in column.values()):
-        out.append("date column")
-    return out
-
-
-def _columns(rule: dict, records, datatype: str | None = None) -> list[dict]:
-    """The columns of the class that the rule applies to: those with this type, or all of them."""
-    target = value(rule, "appliesTo")["id"]
-    return [r for r in records if r["kind"] == "datatype" and (value(r, "domain") or {}).get("id") == target
-            and datatype in (None, _text(r, "datatype"))]
-
-
-def _date_column(rule: dict, snapshot: dict) -> str | None:
-    """The one xsd:date field on the class the rule applies to, if there is exactly one."""
-    cols = [value(r, "field")["value"].split(".")[-1] for r in _columns(rule, snapshot["manifest"]["records"], "xsd:date") if value(r, "field")]
-    return cols[0] if len(cols) == 1 else None
-
-
-def _members(rule: dict, snapshot: dict, rows: list[dict], as_of: _dt.date | None = None) -> list[str]:
-    """Distinct members whose status is in the rule's set. When the target class has
-    one date field, a row counts only once it is effective on the as-of date: a
-    registration that starts later does not exist yet."""
-    recs = _by_id(snapshot)
-    status_col = value(recs[value(rule, "statusBy")["id"]], "field")["value"].split(".")[-1]
-    key_col = value(recs[value(rule, "distinctBy")["id"]], "field")["value"].split(".")[-1]
-    allowed = set(value(rule, "allowedStatus")["value"])
-    date_col = _date_column(rule, snapshot) if as_of else None
-
-    def live(r):
-        return date_col is None or (r.get(date_col) and row_date(r[date_col]) <= as_of)
-
-    return sorted({r[key_col] for r in rows if r.get(status_col) in allowed and live(r)})
-
-
 def resolve(snapshot: dict | None, term: str, purpose: str | None, as_of: str | None,
-            approved: bool, rows: list[dict] | None = None) -> dict:
+            approved: bool, rows: list[dict] | None = None, tables: list[list[dict]] | None = None) -> dict:
+    """`tables` holds the rows of each table in the snapshot. `rows` is the same for a snapshot with one table."""
+    if rows is not None:
+        tables = [rows]
     base = {"envelope": "onkc.resolution/1", "query": {"term": term, "purpose": purpose, "as_of": as_of}}
 
     def res(result, reason=None, **kw):
@@ -220,10 +131,16 @@ def resolve(snapshot: dict | None, term: str, purpose: str | None, as_of: str | 
               citations=[{"family": f, "source_id": s, "revision": v, "anchor": a} for f, s, v, a in citations])
     if not periods[rule["id"]].stated:
         out["period"] = periods[rule["id"]].record()
-    if rows is not None and (unknown := members_need(rule, _by_id(snapshot)) or rows_need(rule, _by_id(snapshot), rows)):
-        out["members_not_determined"] = unknown
-    elif rows is not None:
-        out["members"] = _members(rule, snapshot, rows, day)
+    if tables:
+        got = count(rule, records, tables, day)
+        if "needs" in got:
+            out["members_not_determined"] = got["needs"]
+        else:
+            out["members"] = got["members"]
+            if got["dated_by"]:
+                out["members_dated_by"] = got["dated_by"]
+            if got["other_date_columns"]:
+                out["other_date_columns"] = got["other_date_columns"]
     return out
 
 

@@ -162,7 +162,8 @@ def table(section_text: str) -> list[dict] | None:
     for line in section_text.splitlines():
         was, fence = fence, _fence(line, fence)
         lines.append("" if was or fence else line.strip())
-    cells = lambda x: [c.strip() for c in x.strip("|").split("|")]  # noqa: E731
+    # `\\|` is a pipe inside a cell. Only the outer pipes go, so an empty last cell stays.
+    cells = lambda x: [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", re.sub(r"(?<!\\)\|$", "", x[1:]))]  # noqa: E731
     dashes = lambda x: x.startswith("|") and "-" in x and set(x) <= set("|-: ")  # noqa: E731
     for i, line in enumerate(lines[:-1]):
         if line.startswith("|") and not dashes(line) and dashes(lines[i + 1]) and len(cells(line)) == len(cells(lines[i + 1])):

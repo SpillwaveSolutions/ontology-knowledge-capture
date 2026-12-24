@@ -15,7 +15,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from core.resolve import members_need, rows_need  # noqa: E402
+from core.members import rule_needs  # noqa: E402
 from core.snapshot import value  # noqa: E402
 from views.render import render  # noqa: E402
 
@@ -31,15 +31,13 @@ NEEDED = {
 }
 
 
-def incomplete(records: list[dict], rows: list[dict]) -> list[dict]:
-    """Records without a value that the files or their member check need. A start or end date is not one: the files can say that it is not stated."""
-    by = {r["id"]: r for r in records}
+def incomplete(records: list[dict]) -> list[dict]:
+    """Records without a value that the files need. A start or end date is not one: the files can say that it is not stated."""
     out = []
     for r in sorted(records, key=lambda r: r["id"]):
         missing = [p for p in NEEDED[r["kind"]] if value(r, p) is None]
         if r["kind"] == "rule":
-            missing += [p for p in members_need(r, by) if p not in missing]
-            missing += [] if missing else rows_need(r, by, rows)
+            missing += [p for p in rule_needs(r, records) if p not in missing]
         if r["kind"] == "object" and value(r, "domain") and value(r, "range") is None:
             missing.append("range")
         if missing:
@@ -73,10 +71,10 @@ def parse_file(path: Path) -> set:
     return out
 
 
-def assess(manifest: dict, digest: str, graphs: dict, sha: dict, rows, prof: Profile) -> dict:
+def assess(manifest: dict, digest: str, graphs: dict, sha: dict, tables: list, prof: Profile) -> dict:
     recs = rc.receipts(manifest, digest, graphs, sha, prof)
     losses = rc.material_losses(recs)
-    fid = fidelity.check(manifest, graphs, rows, prof)
+    fid = fidelity.check(manifest, graphs, None, prof, tables=tables)
     verdict = rc.refusal(losses) or fid["failure"] or "ok"
     return {"verdict": verdict, "losses": losses, "fidelity": fid, "receipts": recs}
 
@@ -96,8 +94,8 @@ def export(snap: dict, approved: bool, out: Path, prof: Profile, mutate=None) ->
     want = next(d["sha256"] for d in m["documents"] if d["path"] == "review/ontology.md")
     if hashlib.sha256(doc).hexdigest() != want:
         raise ExportRefused("refuse:review-text-mismatch")
-    rows = next(iter(snap.get("rows", {}).values()), {}).get("rows", [])
-    if gaps := incomplete(m["records"], rows):
+    tables = [t["rows"] for t in snap.get("rows", {}).values()]
+    if gaps := incomplete(m["records"]):
         raise ExportRefused("refuse:incomplete", {"incomplete": gaps})
     graphs = build_graphs(m, digest, title_of({"review/ontology.md": doc}), prof)
     if mutate:
@@ -111,7 +109,7 @@ def export(snap: dict, approved: bool, out: Path, prof: Profile, mutate=None) ->
             (stage / f).write_bytes(b)
         parsed = {f: parse_file(stage / f) for f in FILES}
         sha = {f: hashlib.sha256(files[f]).hexdigest() for f in FILES}
-        result = assess(m, digest, parsed, sha, rows, prof)
+        result = assess(m, digest, parsed, sha, tables, prof)
         if result["verdict"] != "ok":
             raise ExportRefused(result["verdict"], result)
         (stage / "receipts").mkdir()
