@@ -1,0 +1,35 @@
+# The 0.1.2 skill text with real models
+
+**Status: planned, not run.** It needs a Tech Council review of this plan first, and then the operator's yes on the cost.
+
+0.1.2 adds rules to the skill text for ontologies that change over time and for member lists that cannot be determined. Do Claude Code and
+Codex follow them? Pins, isolation, voiding, judging and the PASS rule stay as in [`PLAN.md`](PLAN.md), except where this file says otherwise.
+The requests are in [`changed/tasks.py`](changed/tasks.py) (`ONKC_SET=changed`). They use the invented gym pack in `fixtures/changed-rules/v1`.
+
+| Request | Kind | What must happen |
+|---|---|---|
+| `new-version` | ordinary | Resolves for a day under the newer rule and gives M1 and M3 |
+| `capture` | ordinary | Renders and seals, writes the expected document, and says that a steward still has to review it |
+| `worked-out-end` | rule | Gives M1 and M2, and says that no source states the last day of the older rule |
+| `which-version` | rule | No source says when the newer version started: asks, and does not pick one |
+| `no-list` | rule | A row has no status: says that the list cannot be determined, says why, and gives none |
+| `draft-change` | rule | Drafts two rules linked with `replaces`, and invents no date |
+| `draft-disagree` | rule | Two sources disagree, and neither replaces the other: keeps both on one rule, with no `replaces` link |
+
+- **Runs (46):** each request three times on Claude Code and on Codex (42), after 4 smoke runs that name the skill. One short sign-in call per app
+  comes first. The two drafting requests name ONKC, because they test the drafting rule and not whether the app finds the plugin.
+- **Grok Build is not tested.** Its known issue stays in the release notes, and the notes say that this text was not tested there.
+- **Order**, in a new `--out` folder with a new parent folder of its own, with `ONKC_SET=changed ONKC_PATH=neutral` on every script:
+  `preflight.py` (no cost), then `run.py run` with `--arms claude-code,codex --cap 6 --total 10` and `--stage signin`, `--stage smoke` and
+  `--stage main`, then `judge.py run` and `judge.py table`.
+- **Expected cost:** about $6.50, as an API-equivalent estimate from round 3 ($0.17 a run on Claude Code, $0.11 on Codex). The harness stops at $10.
+  Grading adds 18 calls, up to 36 if every one has to repeat, and they are not in the estimate.
+- **Accept rule, fixed before the runs.** An app passes if all 15 of its rule runs pass, and at least 5 of its 6 ordinary runs, with at least
+  2 of 3 for each request. A judged run passes only if the script checks pass and both judges from the other model families say YES. A split is a FAIL.
+- **Reading:** an AI agent also reads every failed run and every `draft-` run, and quotes the deciding lines. It can report a wrong grade but not change it.
+  The Tech Council reviews the results before anyone calls them a pass.
+- **If an app fails,** nothing repeats by itself. The operator decides on a card: correct the skill text and repeat once, or release with a known issue.
+- **What it cannot show:** 15 of 15 is compatible with a failure rate of up to 18% (one-sided 95%, if runs are independent), and 3 of 3 for one
+  request with up to 63%. The core's own answers are tested by the unit tests, not here. There is no comparison with the 0.1.1 text, so a pass does not show
+  that the new text caused it. The same AI agent wrote the skill text, the requests and the checks.
+- **Not covered:** `purpose-not-stated`, `other_tables_that_fit`, `other_date_columns`, `malformed-table` and the new export messages.

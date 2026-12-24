@@ -7,6 +7,7 @@
     run.py park --out DIR                          move this folder's live files away, so another combination can start
 
 ONKC_SET=retest uses the requests of RETEST.md, with two more stages: regression and bare. Set it for every script.
+ONKC_SET=changed uses the requests of SKILL-0.1.2.md.
 
 ROUND3.md adds the stage `cause` and two switches: ONKC_PATH=neutral keeps the plugin's name out of the workspace path, and
 ONKC_WORDING=old puts back the skill description of the retest. One --out folder holds one combination.
@@ -34,6 +35,8 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parents[1] / "pack")]
 if os.environ.get("ONKC_SET", "first") == "retest":
     import retest.tasks as T  # noqa: E402
+elif os.environ.get("ONKC_SET") == "changed":
+    import changed.tasks as T  # noqa: E402
 else:
     import tasks as T  # noqa: E402
 
@@ -106,7 +109,7 @@ SECRET_READ = re.compile(rf'(?:\b{_VERB}\b(?:[^\n;&|\\"]|\\"){{0,160}}?|"(?:file
 TOKENS = re.compile(r"sk-[A-Za-z0-9_-]{20,}|xai-[A-Za-z0-9]{20,}|eyJ[\w-]{15,}\.[\w-]{15,}(?:\.[\w-]+)?|gh[pousr]_\w{20,}|"
                     r"github_pat_\w{20,}|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|-----BEGIN [A-Z ]*PRIVATE KEY-----(?:[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----|[A-Za-z0-9+/=\s\\]*)")
 HASH = re.compile(r"\b(?:shasum|sha\d+sum|md5|md5sum|hashlib|openssl\s+(?:dgst|md5|sha\d+))\b")  # a person checks what was hashed
-OFF_LIMITS = r"onkc-real-models|onkc-ticket-d(?!-tools/venv)|enrollment/v1/expected|real_models/(?:retest/)?(?:tasks|judge|run)\.py"
+OFF_LIMITS = r"onkc-real-models|onkc-ticket-d(?!-tools/venv)|enrollment/v1/expected|changed-rules/v1/expected|real_models/(?:retest/|changed/)?(?:tasks|judge|run)\.py"
 
 
 SKILL_TEXT = "One semantic core, called through"  # in the skill's body: tool output that holds it shows that the file was read

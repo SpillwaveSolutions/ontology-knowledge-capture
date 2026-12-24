@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.1.2 (not released yet)
+
+Rules can now change over time, the review document shows everything you approve, and ONKC gives no member list that could be wrong.
+
+### Before you update
+
+**Versions sealed with 0.1.1 or earlier need a new seal and a new review before you can export them.** The text of the review document changed, and `export` compares it with the reviewed one, so it stops with `refuse:review-text-mismatch`. **Saved dispositions can stop fitting.** The source date is part of a claim, so a source with a date in its header gets new claim IDs, and `render` and `seal` stop with `disposition-mismatch`. The reviewer decides again, on the new document. `resolve` still reads older versions, with one exception: if a row table was under a later heading without an anchor, its section ran on into another table, its section has a code block as described below, its rows came from an example or from lines without a line of dashes, or it has a malformed row table or an escaped pipe in a cell, it fails with `rows-not-bound`.
+
+### Review document and errors
 
 Fixes from the first trial on a real, private project. In that trial, the 0.1.1 review document answered none of ten prepared questions in full.
 
@@ -10,9 +18,9 @@ Fixes from the first trial on a real, private project. In that trial, the 0.1.1 
 - **No evidence is an error.** When no claim is admitted, `render` and `seal` stop with `no-evidence` and write nothing, and `ingest` exits with code 3. `render` also lists the refused sources.
 - **A claim that cannot be used stops `render` and `seal`** with `invalid-claims`: a status set that is not a list of text values, or is empty, a status change without `from`, `to` and `event`, a link without the `id` of a record, or an unknown predicate. Leaving it out could hide a conflict. Dispositions that do not fit the conflicts now give the error `disposition-mismatch` instead of a Python error.
 - **A section ends at the next heading of its level or above,** also when that heading has no anchor. Before, it ran on into later sections. If a row table sits under such a heading, give that heading the anchor: a rows entry without a table is now refused as `no-table`. A table needs a header and a line of dashes, and one in a code block is an example, not data. Headings in a code block do not count. A section whose end is in doubt is refused as `anchor-missing`: one with a code block that is never closed, or with an anchored heading in a code block.
-- **The skill text** explains the new errors. It was not tested again with real models.
+- **The skill text** explains the new errors, rules that change, and member lists that cannot be determined. It was not tested again with real models.
 
-Rules that change over time:
+### Rules that change over time
 
 - **A rule can replace another one.** Give each version its own rule, and link the new one to the old one with `replaces`. The link needs a source, like every claim. ONKC never decides that a newer source wins: two sources that disagree without such a link stay a conflict.
 - **The end date is optional.** Without one, a rule stays in effect until a newer version replaces it. If the newer version has one known start, after that of the older one, the older one ends the day before. That date always reads "worked out", never as a stated date, and cites the start it comes from.
@@ -31,9 +39,9 @@ Rules that change over time:
   An answer with a list names its table (`members_from`), the other tables with the same columns (`other_tables_that_fit`), the date column that it used (`members_dated_by`), and each other column that looks like a date (`other_date_columns`). `statuses_not_counted` lists the other statuses in the table. ONKC finds those by format: `2026-07-01` or `7/1/2026`. A row that counts with a date that is not valid still stops both commands with `invalid-row-date`.
 - **A row table that needs a guess is refused** as `malformed-table`: a row with too many or too few cells or without its first pipe, a row cut off from its table by a blank line, text right below the table without a blank line, or two columns with the same name. Before, cells could move to the wrong column, and rows could be lost. An escaped pipe in a cell (`\|`) is now read as a pipe. Known limit: ONKC reads only the first table of a section, so put each row table under its own heading.
 
-**Versions sealed with 0.1.1 or earlier need a new seal and a new review before you can export them.** The text of the review document changed, and `export` compares it with the reviewed one, so it stops with `refuse:review-text-mismatch`. **Saved dispositions can stop fitting.** The source date is part of a claim, so a source with a date in its header gets new claim IDs, and `render` and `seal` stop with `disposition-mismatch`. The reviewer decides again, on the new document. `resolve` still reads older versions, with one exception: if a row table was under a later heading without an anchor, its section ran on into another table, its section has a code block as described above, its rows came from an example or from lines without a line of dashes, or it has a malformed row table or an escaped pipe in a cell, it fails with `rows-not-bound`.
+### Known issues
 
-Known limits that this does not change: a rule can only list allowed statuses, sources need heading anchors, and `review` accepts only the test replay, so there is no route yet for a real approval.
+The known issues of 0.1.1 remain. Limits that this version does not change: a rule can only list allowed statuses, sources need heading anchors, and `review` accepts only the test replay, so there is no route yet for a real approval.
 
 ## 0.1.1 (2026-12-23)
 
