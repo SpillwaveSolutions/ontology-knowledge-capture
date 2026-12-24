@@ -16,7 +16,7 @@ from pathlib import Path
 
 from .canon import digest as canon_digest
 from .canon import jcs, sha256_hex
-from .sources import parse_rows, section
+from .sources import MalformedTable, parse_rows, section
 
 DIGEST_RE = re.compile(r"^[0-9a-f]{64}$")
 
@@ -117,5 +117,9 @@ def check_rows(snap: dict) -> None:
         ok = (pin is not None and jcs(pin) in pins and isinstance(text, str)
               and sha256_hex(text.encode("utf-8")) == pin["revision"])
         body = section(text, pin["anchor"]) if ok else None
-        if body is None or parse_rows(body) != entry.get("rows"):
+        try:
+            same = body is not None and parse_rows(body) == entry.get("rows")
+        except MalformedTable:
+            same = False
+        if not same:
             raise StoreError("rows-not-bound")

@@ -20,7 +20,7 @@ from core.members import count  # noqa: E402
 from core.period import period  # noqa: E402
 from core.resolve import resolve  # noqa: E402
 from core.snapshot import DispositionError, build_records, seal  # noqa: E402
-from core.sources import EvidenceScope, source_date, table  # noqa: E402
+from core.sources import EvidenceScope, MalformedTable, source_date, table  # noqa: E402
 from exports.export import ExportRefused, export, parse_file  # noqa: E402
 from exports.terms import DCT, IRI, Lit  # noqa: E402
 from views.mermaid import RendererMissing, render_svg, renderer  # noqa: E402
@@ -365,6 +365,7 @@ def test_a_later_row_without_a_key_does_not_stop_an_earlier_date(pack):
 
 @pytest.mark.parametrize("status,missing", [
     ("", "statusBy value in each row"), (None, "statusBy value in each row"),
+    ("**active**", "statusBy value with the spelling of the rule"), ("`Active`", "statusBy value with the spelling of the rule"),
     ("Active", "statusBy value with the spelling of the rule"), ("active ", "statusBy value with the spelling of the rule"),
 ])
 def test_an_unclear_status_gives_no_list(pack, status, missing):
@@ -399,7 +400,7 @@ def test_the_answer_names_its_date_column_and_the_others(pack):
 
 def count_for(snap, name, tables):
     records = snap["manifest"]["records"]
-    return count(next(r for r in records if r["id"] == ID[name]), records, tables, date(2026, 7, 1))
+    return count(next(r for r in records if r["id"] == ID[name]), records, [t if "rows" in t else {"rows": t} for t in tables], date(2026, 7, 1))
 
 
 def test_each_rule_uses_the_table_with_its_columns(pack):
@@ -412,11 +413,10 @@ def test_each_rule_uses_the_table_with_its_columns(pack):
     assert count_for(snap, "REPORT_NEW", [])["needs"] == ["table"]
 
 
-@pytest.mark.parametrize("source,want", [("payment", {"needs": ["which table counts"]}), ("membership", {"members": ["M1"]})])
-def test_two_classes_cannot_both_own_one_table(pack, source, want):
-    """A second class with columns of the same names: in its own source, or in the same one."""
-    new = {n: ID[n].replace("C", "D") for n in ("MEMBERSHIP", "STATUS", "MEMBER_ID", "EFFECTIVE", "LOCKER")}
-    assert len(set(new.values()) | set(ID.values())) == len(new) + len(ID)
+def add_class(pack, source, only=None):
+    """A second class with columns of the same names, claimed in the same file. `only` keeps some of its columns."""
+    new = {n: ID[n].replace("C", "D") for n in only or ("MEMBERSHIP", "STATUS", "MEMBER_ID", "EFFECTIVE")}
+    new.setdefault("MEMBERSHIP", ID["MEMBERSHIP"].replace("C", "D"))
     ids = {ID[n]: i for n, i in new.items()}
     for s in list(pack[0]["subjects"]):
         if s["id"] in ids:
@@ -428,11 +428,30 @@ def test_two_classes_cannot_both_own_one_table(pack, source, want):
                 if "id" in obj:
                     obj["id"] = ids.get(obj["id"], obj["id"])
                 if a["predicate"] == "field":
-                    obj["value"] = obj["value"].replace("membership.", source + ".")
+                    obj["value"] = obj["value"].replace("membership.", source)
                 e["assertions"].append({**a, "subject": ids[a["subject"]], "object": obj})
+
+
+@pytest.mark.parametrize("source,only,want", [
+    ("payment.", None, None), ("", None, None), ("payment.", ("STATUS",), None), ("membership.", None, ["M1"])])
+def test_a_table_that_can_be_another_classes_gives_no_list(pack, source, only, want):
+    """The other class has no rule of its own. Its columns are in its own source, in none that is named, or in the same one."""
+    add_class(pack, source, only)
     snap = sealed(pack)
-    got = count_for(snap, "REPORT_NEW", [snap["rows"]["membership-rows"]["rows"]])
-    assert {k: got[k] for k in want if k in got} == want
+    got = count_for(snap, "REPORT_NEW", [snap["rows"]["membership-rows"]])
+    assert got.get("members") == want and got.get("needs") == (None if want else ["which table counts"])
+
+
+def test_the_file_that_names_the_columns_settles_whose_table_it_is(pack):
+    snap = sealed(pack)
+    own = snap["rows"]["membership-rows"]
+    far = {"rows": [{**r, "status": "active"} for r in own["rows"]], "pin": {"relative_path": "payment.md"}}
+    header_only = {"rows": [], "pin": {"relative_path": "payment.md"}}
+    for tables in ([own, far], [far, own], [header_only, own]):
+        assert count_for(snap, "REPORT_NEW", tables)["members"] == ["M1"]
+    assert count_for(snap, "REPORT_NEW", [own, {**far, "pin": own["pin"]}])["needs"] == ["which table counts"]
+    assert count_for(snap, "REPORT_NEW", [{**header_only, "pin": own["pin"]}, far])["needs"] == ["which table counts"]
+    assert count_for(snap, "REPORT_NEW", [header_only])["needs"] == ["rows in the table"]
 
 
 def test_a_pack_with_two_tables_works_from_the_command_line(pack, monkeypatch, tmp_path, capsys):
@@ -447,6 +466,64 @@ def test_a_pack_with_two_tables_works_from_the_command_line(pack, monkeypatch, t
 def test_a_pipe_inside_a_cell_does_not_move_the_others():
     text = "| id | name | status | note |\n|---|---|---|---|\n| 1 | Smith \\| Co | active ||\n| 2 | x | closed | y \\| |\n"
     assert table(text) == [{"id": "1", "name": "Smith | Co", "status": "active", "note": ""}, {"id": "2", "name": "x", "status": "closed", "note": "y |"}]
+
+
+@pytest.mark.parametrize("rows", [
+    "| 1 | active | x |", "| 1 |", "1 | active |", "| 1 | active |\n2 | active", "| 1 | a|ctive |", "| 1 | active |\n\n| 2 | active |",
+    "| 1 | active |\nA note right below the table."])
+def test_a_table_that_needs_a_guess_is_refused(rows):
+    with pytest.raises(MalformedTable):
+        table("| id | status |\n|---|---|\n" + rows)
+
+
+def test_two_columns_with_one_name_are_refused():
+    with pytest.raises(MalformedTable):
+        table("| id | status | status |\n|---|---|---|\n| 1 | active | closed |")
+
+
+@pytest.mark.parametrize("after", ["", "\n\nA note.", "\n## Next", "\n\n| other |\n|---|\n| x |", "\n```\n| x |\n```"])
+def test_a_good_table_is_read(after):
+    assert table("| id | status |\n|:--|--:|\n| 1 | active |\n| 2 | a\\\\ |" + after) == [{"id": "1", "status": "active"}, {"id": "2", "status": "a\\\\"}]
+
+
+def test_a_malformed_table_is_refused_by_name(pack, tmp_path):
+    root = tmp_path / "pack"
+    shutil.copytree(FIX, root)
+    f = root / "sources" / "membership.md"
+    f.write_text(f.read_text().replace("| M1 |", "| M1 | extra |"))
+    manifest, scope = gym.build(root)
+    cand = candidates((manifest, scope), root)
+    assert [r["reason"] for r in cand["refusals"]] == ["malformed-table"] and cand["rows"] == {}
+
+
+def test_without_a_table_the_answer_says_so(pack):
+    snap = sealed(pack)
+    got = resolve(snap, "active member", "monthly-report", "2026-07-01", approved=True, tables=[])
+    assert got["members_not_determined"] == ["table"]
+
+
+def test_the_answer_names_the_statuses_it_does_not_count(pack):
+    assert ask(sealed(pack), "monthly-report", "2026-07-01")["statuses_not_counted"] == ["closed", "paused"]
+
+
+def test_two_properties_for_one_date_column_are_one_date(pack, tmp_path):
+    ident = ID["EFFECTIVE"].replace("C", "D")
+    pack[0]["subjects"].append({**next(s for s in pack[0]["subjects"] if s["id"] == ID["EFFECTIVE"]), "id": ident})
+    for e in pack[0]["entries"]:
+        e["assertions"] += [{**a, "subject": ident} for a in e["assertions"] if a["subject"] == ID["EFFECTIVE"]]
+    snap = sealed(pack)
+    assert ask(snap, "monthly-report", "2026-07-01")["members"] == ["M1"]
+    assert export(snap, True, tmp_path / "out", O.prof())["verdict"] == "ok"
+
+
+def test_a_wrong_status_column_in_the_files_is_refused_without_a_list(pack, tmp_path):
+    snap, prof = sealed(pack), O.prof()
+    snap["rows"] = {}
+    wrong = {"membership.status": "membership.member_id"}
+    with pytest.raises(ExportRefused) as e:
+        export(snap, True, tmp_path / "out", prof, mutate=lambda g: {
+            f: [(s, p, Lit(wrong.get(o.value, o.value)) if p == prof.vocab + "field" else o) for s, p, o in ts] for f, ts in g.items()})
+    assert e.value.code == "fail:status-field"
 
 
 def test_a_question_lists_each_linked_rule(pack):

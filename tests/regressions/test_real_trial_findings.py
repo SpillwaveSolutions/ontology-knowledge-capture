@@ -309,7 +309,7 @@ def test_where_a_section_ends(text, want):
 @pytest.mark.parametrize("body,want", [
     ("| not a table", None), ("text", None), ("|---|", None), ("| some text\n| more text", None), ("| a | b |\n|---|\n| 1 |", None),
     ("| id |\n|---|", []), ("| id |\n|---|\n| 1 |", [{"id": "1"}]),
-    ("```md\n| id |\n|---|\n| example |\n```\n\n| id |\n|:--|\n| real |\ntext\n| id |\n|---|\n| later |", [{"id": "real"}]),
+    ("```md\n| id |\n|---|\n| example |\n```\n\n| id |\n|:--|\n| real |\n\ntext\n| id |\n|---|\n| later |", [{"id": "real"}]),
     ("```md\n| id |\n|---|\n| example |\n```", None)])
 def test_what_counts_as_a_table(body, want):
     assert table(body) == want

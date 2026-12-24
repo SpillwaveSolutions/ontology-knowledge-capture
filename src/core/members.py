@@ -7,8 +7,9 @@ from __future__ import annotations
 
 import datetime as _dt
 import re
+import unicodedata
 
-from .snapshot import value
+from .snapshot import effective_claims, value
 
 XSD = "http://www.w3.org/2001/XMLSchema#"
 # Types that say whether a column holds a date. Any other type, such as `timestamp`, could hide the date that counts.
@@ -16,7 +17,7 @@ KNOWN_TYPES = frozenset("xsd:" + t for t in (
     "date", "dateTime", "dateTimeStamp", "time", "duration", "dayTimeDuration", "yearMonthDuration", "string", "normalizedString", "token",
     "language", "Name", "NCName", "NMTOKEN", "anyURI", "boolean", "decimal", "integer", "int", "long", "short", "byte", "nonNegativeInteger",
     "positiveInteger", "nonPositiveInteger", "negativeInteger", "unsignedInt", "unsignedLong", "unsignedShort", "unsignedByte", "float",
-    "double", "hexBinary", "base64Binary"))
+    "double", "hexBinary", "base64Binary", "ID", "IDREF", "ENTITY", "QName", "NOTATION"))
 LOOKS_LIKE_A_DATE = re.compile(r"\d{4}-\d\d-\d\d([T ]\d\d:\S*)?|\d{1,2}/\d{1,2}/\d{4}")
 
 
@@ -57,8 +58,8 @@ def _last(field: str) -> str:
 
 def date_column(rule: dict, records: list[dict]) -> str | None:
     """The one xsd:date column of the class that the rule applies to, if there is exactly one."""
-    cols = [_last(_text(r, "field")) for r in _columns(rule, records, "xsd:date") if _text(r, "field")]
-    return cols[0] if len(cols) == 1 else None
+    cols = {_last(_text(r, "field")) for r in _columns(rule, records, "xsd:date") if _text(r, "field")}
+    return cols.pop() if len(cols) == 1 else None
 
 
 def rule_needs(rule: dict, records: list[dict]) -> list[str]:
@@ -73,7 +74,7 @@ def _date_needs(rule: dict, records: list[dict]) -> list[str]:
     """A list counts a row from its date on. If it is not clear which column holds that date, a list would silently
     count members who start later."""
     out, dates = [], _columns(rule, records, "xsd:date")
-    if len(dates) > 1:
+    if len({_last(_text(r, "field") or "") for r in dates}) > 1:
         out.append("which date column counts")
     elif any(_text(r, "field") is None for r in dates) or not dates and _columns(rule, records, "xsd:dateTime", "xsd:dateTimeStamp"):
         out.append("date column")
@@ -90,36 +91,60 @@ def _claimed(rule: dict, records: list[dict]) -> dict[str, str]:
     return out | ({"date": d} if (d := date_column(rule, records)) else {})
 
 
-def _source(rule: dict, records: list[dict]) -> str:
-    """Where the claims say that the status column is: `membership` for `membership.status`."""
-    return _text(next(r for r in records if r["id"] == _target(rule, "statusBy")), "field").rpartition(".")[0]
+def _place(field: str) -> str:
+    """Where the claims say that a column is: `membership` for `membership.status`."""
+    return field.rpartition(".")[0]
 
 
-def _missing(columns: dict[str, str], table: list[dict]) -> list[str]:
-    # A table without rows does not show its columns, so it can be any rule's table.
-    return [p for p, c in columns.items() if table and all(c not in row for row in table)]
+def _pinned_in(columns: list[dict]) -> set[str]:
+    """The files that name these columns."""
+    return {c["pin"]["relative_path"] for r in columns for c in effective_claims(r) if c["predicate"] == "field"}
 
 
-def _own_table(rule: dict, records: list[dict], tables: list[list[dict]]) -> tuple[list[dict] | None, list[str]]:
-    """The one table that has the rule's columns, or why there is none."""
-    def fits(r):
-        return [i for i, t in enumerate(tables) if not _missing(_claimed(r, records), t)]
+def _own_table(rule: dict, records: list[dict], tables: list[dict]) -> tuple[list[dict] | None, list[str]]:
+    """The rows of the one table that is the rule's, or why there is none."""
+    claimed = _claimed(rule, records)
+    fits = [t for t in tables if t["rows"] and all(any(c in row for row in t["rows"]) for c in claimed.values())]
+    if not fits:
+        if len(tables) != 1:
+            return None, ["table with the claimed columns" if tables else "table"]
+        seen = {c for row in tables[0]["rows"] for c in row}
+        return None, [f"{p} column in the table" for p, c in claimed.items() if c not in seen] if seen else ["rows in the table"]
+    # Another class can have columns of the same names, so a fit alone does not show whose table it is.
+    mine = [r for r in records if r["id"] in (_target(rule, "statusBy"), _target(rule, "distinctBy")) or r in _columns(rule, records, "xsd:date")]
+    places = {_place(_text(r, "field")) for r in mine if _text(r, "field")}
+    others: dict = {}
+    for r in records:
+        if r["kind"] == "datatype" and _text(r, "field") and _target(r, "domain") != _target(rule, "appliesTo") and r not in mine:
+            place = _place(_text(r, "field"))
+            if not place or place not in places:
+                others.setdefault(_target(r, "domain"), []).append(r)
 
-    mine = fits(rule)
-    if not mine:
-        if len(tables) == 1:
-            return None, [f"{p} column in the table" for p in _missing(_claimed(rule, records), tables[0])]
-        return None, ["table with the claimed columns" if tables else "table"]
-    # Two rules about different sources cannot both own the only table that fits.
-    rival = any(r["kind"] == "rule" and not rule_needs(r, records) and _target(r, "appliesTo") != _target(rule, "appliesTo")
-                and _source(r, records) != _source(rule, records) and fits(r) == mine for r in records)
-    if len(mine) > 1 or rival:
-        return None, ["which table counts"]
-    return tables[mine[0]], []
+    def rivals(t):
+        have = {c for row in t["rows"] for c in row}
+        names = {k: {_last(_text(r, "field")) for r in cols} for k, cols in others.items()}
+        return [others[k] for k, n in names.items() if n <= have or set(claimed.values()) <= n]
+
+    # A table without rows does not show its columns here, so it can be the rule's own.
+    empty = [t for t in tables if not t["rows"]]
+    if len(fits) == 1 and not empty and not rivals(fits[0]):
+        return fits[0]["rows"], []
+    # The file that names the rule's columns settles it, if it has one table and names no other class's columns.
+    home = _pinned_in(mine)
+    near = [t for t in fits + empty if t.get("pin", {}).get("relative_path") in home]
+    if len(near) == 1 and near[0]["rows"] and not any(home & _pinned_in(cols) for cols in rivals(near[0])):
+        return near[0]["rows"], []
+    return None, ["which table counts"]
 
 
-def count(rule: dict, records: list[dict], tables: list[list[dict]], day: _dt.date) -> dict:
-    """{"members", "rows", "dated_by", "other_date_columns"} for this day, or {"needs"}: what is missing for a list."""
+def _letters(status: str) -> str:
+    """A status without its capitals, spaces and Markdown marks: `active` for `**Active** `."""
+    return re.sub(r"[\W_]", "", unicodedata.normalize("NFKC", status)).casefold()
+
+
+def count(rule: dict, records: list[dict], tables: list[dict], day: _dt.date) -> dict:
+    """{"members", "rows", "dated_by", "other_date_columns", "other_statuses"} for this day, or {"needs"}: what is missing for a list.
+    Each table is an entry of the snapshot's `rows`: its rows, and the pin of its source."""
     if needs := rule_needs(rule, records) or _date_needs(rule, records):
         return {"needs": needs}
     rows, needs = _own_table(rule, records, tables)
@@ -128,10 +153,10 @@ def count(rule: dict, records: list[dict], tables: list[list[dict]], day: _dt.da
     columns = _claimed(rule, records)
     status, key, date = columns["statusBy"], columns["distinctBy"], columns.get("date")
     allowed = set(_text(rule, "allowedStatus"))
-    alike = {a.strip().casefold() for a in allowed}
+    alike = {_letters(a) for a in allowed}
     if any(not r.get(status) for r in rows):
         needs.append("statusBy value in each row")
-    if any(r.get(status) and r[status] not in allowed and r[status].strip().casefold() in alike for r in rows):
+    if any(r.get(status) and r[status] not in allowed and _letters(r[status]) in alike for r in rows):
         needs.append("statusBy value with the spelling of the rule")
     counted = [r for r in rows if r.get(status) in allowed]
     if date and any(not r.get(date) for r in counted):
@@ -145,4 +170,5 @@ def count(rule: dict, records: list[dict], tables: list[list[dict]], day: _dt.da
     live = [r for r in counted if not date or row_date(r[date]) <= day]
     if any(not r.get(key) for r in live):
         return {"needs": ["distinctBy value in each row that counts"]}
-    return {"members": sorted({r[key] for r in live}), "rows": rows, "dated_by": date, "other_date_columns": others}
+    return {"members": sorted({r[key] for r in live}), "rows": rows, "dated_by": date, "other_date_columns": others,
+            "other_statuses": sorted({r[status] for r in rows} - allowed)}

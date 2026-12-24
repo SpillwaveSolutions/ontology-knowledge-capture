@@ -52,7 +52,8 @@ Rules for the agent:
 - A `period` with `valid_to_basis: worked-out` has an end date that no source states: it is the day before the newer version starts.
   `inferred` and `worked-out-from-inferred` mean that no source gives the date, or the start behind it, in so many words. Say so when you give the date.
   `valid_from_basis: inferred` says the same about the start. `open` means that no end is stated and no newer version is recorded.
-- When you give a member list, name its date column (`members_dated_by`). If there are `other_date_columns`, say that the list does not use them.
+- When you give a member list, name its date column (`members_dated_by`). If there are `other_date_columns`, say that the list does not use them. `statuses_not_counted` lists
+  the statuses in the table that the rule leaves out.
 - `members_not_determined` lists what the claims or the table leave open. Report it, and give no list. In an export report, the files are
   delivered all the same. `column type` means that a column of
   that table has no type or an unknown one. Types are XML Schema names, such as `xsd:date` or `xsd:string`.
@@ -64,7 +65,7 @@ Rules for the agent:
 - Run `ingest` before you open anything in the evidence folder. Its `refusals` list gives
   the `entry_id` and reason of each refused source, but no path. `render` repeats the list: report it with the document,
   because the document does not name what was left out. The reasons `invalid-value`, `unknown-predicate` and `replaces-loop` are about one claim
-  of a granted source, not about a refused source. `no-table` and `anchor-missing` mean that the granted section could not be read as
+  of a granted source, not about a refused source. `no-table`, `malformed-table` and `anchor-missing` mean that the granted section could not be read as
   the manifest says, not that it is empty. To read a source yourself, open only files that the
   scope file grants, and the reviewer's own ontology.md and dispositions.json.
 - Never open, search or hash a refused source, and never repeat, paraphrase or hint at what it says. The

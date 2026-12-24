@@ -94,7 +94,7 @@ def export(snap: dict, approved: bool, out: Path, prof: Profile, mutate=None) ->
     want = next(d["sha256"] for d in m["documents"] if d["path"] == "review/ontology.md")
     if hashlib.sha256(doc).hexdigest() != want:
         raise ExportRefused("refuse:review-text-mismatch")
-    tables = [t["rows"] for t in snap.get("rows", {}).values()]
+    tables = list(snap.get("rows", {}).values())
     if gaps := incomplete(m["records"]):
         raise ExportRefused("refuse:incomplete", {"incomplete": gaps})
     graphs = build_graphs(m, digest, title_of({"review/ontology.md": doc}), prof)

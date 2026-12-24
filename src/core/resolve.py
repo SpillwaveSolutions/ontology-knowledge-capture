@@ -42,10 +42,10 @@ def _scope(rule: dict, p: Period) -> dict:
 
 
 def resolve(snapshot: dict | None, term: str, purpose: str | None, as_of: str | None,
-            approved: bool, rows: list[dict] | None = None, tables: list[list[dict]] | None = None) -> dict:
-    """`tables` holds the rows of each table in the snapshot. `rows` is the same for a snapshot with one table."""
+            approved: bool, rows: list[dict] | None = None, tables: list[dict] | None = None) -> dict:
+    """`tables` holds the entries of the snapshot's `rows`. `rows` gives only the rows of a snapshot with one table."""
     if rows is not None:
-        tables = [rows]
+        tables = [{"rows": rows}]
     base = {"envelope": "onkc.resolution/1", "query": {"term": term, "purpose": purpose, "as_of": as_of}}
 
     def res(result, reason=None, **kw):
@@ -131,7 +131,7 @@ def resolve(snapshot: dict | None, term: str, purpose: str | None, as_of: str | 
               citations=[{"family": f, "source_id": s, "revision": v, "anchor": a} for f, s, v, a in citations])
     if not periods[rule["id"]].stated:
         out["period"] = periods[rule["id"]].record()
-    if tables:
+    if tables is not None:
         got = count(rule, records, tables, day)
         if "needs" in got:
             out["members_not_determined"] = got["needs"]
@@ -141,6 +141,8 @@ def resolve(snapshot: dict | None, term: str, purpose: str | None, as_of: str | 
                 out["members_dated_by"] = got["dated_by"]
             if got["other_date_columns"]:
                 out["other_date_columns"] = got["other_date_columns"]
+            if got["other_statuses"]:
+                out["statuses_not_counted"] = got["other_statuses"]
     return out
 
 

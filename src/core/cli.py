@@ -108,7 +108,7 @@ def main(argv=None) -> int:
                 out["reason"] = str(e).replace(" ", "-")
             _print(out)
             return 0
-        tables = [t["rows"] for t in snap.get("rows", {}).values()]
+        tables = list(snap.get("rows", {}).values())
         _print(resolve(snap, a.term, a.purpose, a.as_of, approved=True, tables=tables))
         return 0
     if a.cmd == "compare":

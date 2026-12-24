@@ -82,13 +82,13 @@ def representations(onto: G, shapes: G, rule_iri: IRI, prof: Profile) -> dict:
     return out
 
 
-def check(manifest: dict, graphs: dict, rows: list[dict] | None, prof: Profile, tables: list[list[dict]] | None = None) -> dict:
+def check(manifest: dict, graphs: dict, rows: list[dict] | None, prof: Profile, tables: list[dict] | None = None) -> dict:
     """Return {"ok", "failure", "rules": [...]} for every approved rule.
 
     Every representation that a file carries must equal the approved value:
     an extra, changed or widened value fails even when another file is right."""
     by = {r["id"]: r for r in manifest["records"]}
-    tables = [rows] if rows is not None else tables or []
+    tables = [{"rows": rows}] if rows is not None else tables or []
     onto, shapes = G(graphs["ontology.ttl"]), G(graphs["shapes.ttl"])
     out, failure = [], None
     # Only ontology.ttl carries links between versions, and only the approved ones. A lost link is a material loss.
@@ -101,6 +101,7 @@ def check(manifest: dict, graphs: dict, rows: list[dict] | None, prof: Profile, 
         approved_allowed = sorted(_status_set(rule))
         d_id = value(rule, "distinctBy")["id"]
         approved_d_field = value(by[d_id], "field")["value"]
+        approved_s_field = value(by[value(rule, "statusBy")["id"]], "field")["value"]
         when = period(rule, manifest["records"])
         # The last day of the rule. A rule without one is compared on its first day, or not by its members.
         day = when.end or when.start
@@ -145,6 +146,8 @@ def check(manifest: dict, graphs: dict, rows: list[dict] | None, prof: Profile, 
                 failure = "fail:period"
             elif not date_ok:
                 failure = "fail:date-field"
+            elif got["status_field"] != approved_s_field:
+                failure = "fail:status-field"
             elif members != expect:
                 failure = "fail:members"
     return {"ok": failure is None, "failure": failure, "rules": out}
