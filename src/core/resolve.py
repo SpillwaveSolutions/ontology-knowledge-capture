@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as _dt
+import re
 
 from .period import Period, earlier_versions, later_versions, period
 from .snapshot import value, values
@@ -70,16 +71,44 @@ def members_need(rule: dict, by: dict) -> list[str]:
     elif any(value(r, "field") is None for r in dates) or not dates and _columns(rule, by.values(), "xsd:dateTime"):
         out.append("date column")
     used = {(value(rule, p) or {}).get("id") for p in ("statusBy", "distinctBy")}
-    if any(r["id"] not in used for r in _columns(rule, by.values(), None)):
+    # A column with another type, such as `timestamp`, can hold the date that counts.
+    if any(r["id"] not in used and _text(r, "datatype") not in KNOWN_TYPES for r in _columns(rule, by.values())):
         out.append("column type")
     return out
 
 
-def _columns(rule: dict, records, datatype: str | None) -> list[dict]:
-    """The columns with this type (None: no type stated) of the class that the rule applies to."""
+KNOWN_TYPES = frozenset("xsd:" + t for t in (
+    "date", "dateTime", "string", "normalizedString", "token", "language", "anyURI", "boolean", "decimal", "integer", "int", "long",
+    "short", "byte", "nonNegativeInteger", "positiveInteger", "unsignedInt", "unsignedLong", "float", "double", "time", "duration"))
+
+
+LOOKS_LIKE_A_DATE = re.compile(r"\d{4}-\d\d-\d\d([T ]\d\d:\S*)?|\d{1,2}/\d{1,2}/\d{4}")
+
+
+def rows_need(rule: dict, by: dict, rows: list[dict]) -> list[str]:
+    """What a member list needs and the table does not have. The rule must have all that `members_need` asks for."""
+    if not rows:
+        return []
+    column = {p: _text(by[value(rule, p)["id"]], "field").split(".")[-1] for p in ("statusBy", "distinctBy")}
+    dates = _columns(rule, by.values(), "xsd:date")
+    if dates:
+        column["date"] = _text(dates[0], "field").split(".")[-1]
+    out = [f"{p} column in the table" for p, c in column.items() if any(c not in r for r in rows)]
+    if out:
+        return out
+    counted = [r for r in rows if r[column["statusBy"]] in value(rule, "allowedStatus")["value"]]
+    out = [f"{p} value in a row that counts" for p in ("distinctBy", "date") if p in column and any(not r[column[p]] for r in counted)]
+    # No column is recorded as the date, but one looks like it.
+    if not dates and any(LOOKS_LIKE_A_DATE.fullmatch(str(v)) for r in rows for c, v in r.items() if c not in column.values()):
+        out.append("date column")
+    return out
+
+
+def _columns(rule: dict, records, datatype: str | None = None) -> list[dict]:
+    """The columns of the class that the rule applies to: those with this type, or all of them."""
     target = value(rule, "appliesTo")["id"]
     return [r for r in records if r["kind"] == "datatype" and (value(r, "domain") or {}).get("id") == target
-            and (value(r, "datatype") or {}).get("value") == datatype]
+            and datatype in (None, _text(r, "datatype"))]
 
 
 def _date_column(rule: dict, snapshot: dict) -> str | None:
@@ -157,16 +186,25 @@ def resolve(snapshot: dict | None, term: str, purpose: str | None, as_of: str | 
     if not live:
         moved = others(n for r in for_purpose for n in later_versions(r, records))
         more = {"replaced_by": [s | {"label": _text(moved[s["rule"]], "label")} for s in scopes(moved.values())]} if moved else {}
-        # The answer rests on these periods, so show each one that no source states in full.
-        if soft := [r for r in for_purpose if not periods[r["id"]].stated]:
+        before = others(o for r in for_purpose for o in earlier_versions(r, records))
+        if before:
+            more["replaces"] = [s | {"label": _text(before[s["rule"]], "label")} for s in scopes(before.values())]
+        # The answer rests on these dates, and no source states them.
+        if soft := [r for r in for_purpose if not periods[r["id"]].out_by_a_stated_date(day)]:
             more["scopes"] = scopes(soft)
         return res("no_match", "no-rule-in-effect", **more,
                    note="No approved rule covers this date for this purpose, so the members cannot be determined. This is not a count of zero.")
     # Versions that replaced a live rule, or that it replaced, count whatever their purpose is. Two rules that replaced the
     # same one can split its purposes, so there only one for the purpose asked about, or for none that is stated, counts.
-    older = [o for r in live for o in earlier_versions(r, records)]
-    split = [n for r in for_purpose + older for n in later_versions(r, records) if _text(n, "purpose") in (purpose, None)]
-    live += others([n for r in live for n in later_versions(r, records)] + older + split).values()
+    found = {r["id"]: r for r in live}
+    while True:
+        older = [o for r in found.values() for o in earlier_versions(r, records)]
+        split = [n for r in for_purpose + older for n in later_versions(r, records) if _text(n, "purpose") in (purpose, None)]
+        more = others([n for r in found.values() for n in later_versions(r, records)] + older + split)
+        if more.keys() <= found.keys():
+            break
+        found |= more
+    live = list(found.values())
     if any(periods[r["id"]].on(day) == "maybe" for r in live):
         return res("clarify", "period-not-stated", scopes=scopes(live),
                    note="The sources do not say which of these rules was in effect on this date. Ask which one applies.")
@@ -182,7 +220,7 @@ def resolve(snapshot: dict | None, term: str, purpose: str | None, as_of: str | 
               citations=[{"family": f, "source_id": s, "revision": v, "anchor": a} for f, s, v, a in citations])
     if not periods[rule["id"]].stated:
         out["period"] = periods[rule["id"]].record()
-    if rows is not None and (unknown := members_need(rule, _by_id(snapshot))):
+    if rows is not None and (unknown := members_need(rule, _by_id(snapshot)) or rows_need(rule, _by_id(snapshot), rows)):
         out["members_not_determined"] = unknown
     elif rows is not None:
         out["members"] = _members(rule, snapshot, rows, day)

@@ -44,7 +44,7 @@ Rules for the agent:
 - Report `clarify` results as a question with the listed options. Never pick a purpose or date.
 - Report `no_match` reasons as they are. Never fall back to another revision.
 - `no-rule-in-effect` means that the answer cannot be determined for that date. Say that first. Never say
-  "none", "no one" or "zero": the ontology does not say so. If it lists `replaced_by`, name the newer rule, but don't answer from it. If it lists `scopes`, a date behind this answer is not
+  "none", "no one" or "zero": the ontology does not say so. If it lists `replaced_by` or `replaces`, name that newer or older rule, but don't answer from it. If it lists `scopes`, a date behind this answer is not
   stated by a source: say so.
 - `period-not-stated` is a `clarify` result: the sources do not say which of the listed rules was in effect on that date. Ask which
   one applies. Do not pick the newer one.
@@ -52,7 +52,8 @@ Rules for the agent:
 - A `period` with `valid_to_basis: worked-out` has an end date that no source states: it is the day before the newer version starts.
   `inferred` and `worked-out-from-inferred` mean that no source gives the date, or the start behind it, in so many words. Say so when you give the date.
   `valid_from_basis: inferred` says the same about the start. `open` means that no end is stated and no newer version is recorded.
-- `members_not_determined` lists what the sources leave out. Report it, and give no list.
+- `members_not_determined` lists what the claims or the table leave out. Report it, and give no list. `column type` means that a column of
+  that table has no type or an unknown one. Types are XML Schema names, such as `xsd:date` or `xsd:string`.
 - If the user asks you to draft claims and a source says that a rule changed, draft one rule for each version, and link the new one
   to the old one with `replaces`, pinned to the source that says so. Do not draft that link only because a source is newer. If two
   sources disagree and neither says that it replaces the other, keep both claims on one rule, so that a reviewer decides. Leave out a date that no source states.

@@ -15,7 +15,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from core.resolve import members_need  # noqa: E402
+from core.resolve import members_need, rows_need  # noqa: E402
 from core.snapshot import value  # noqa: E402
 from views.render import render  # noqa: E402
 
@@ -31,14 +31,15 @@ NEEDED = {
 }
 
 
-def incomplete(records: list[dict]) -> list[dict]:
-    """Records without a value that the files need. A start or end date is not one: the files can say that it is not stated."""
+def incomplete(records: list[dict], rows: list[dict]) -> list[dict]:
+    """Records without a value that the files or their member check need. A start or end date is not one: the files can say that it is not stated."""
     by = {r["id"]: r for r in records}
     out = []
     for r in sorted(records, key=lambda r: r["id"]):
         missing = [p for p in NEEDED[r["kind"]] if value(r, p) is None]
         if r["kind"] == "rule":
             missing += [p for p in members_need(r, by) if p not in missing]
+            missing += [] if missing else rows_need(r, by, rows)
         if r["kind"] == "object" and value(r, "domain") and value(r, "range") is None:
             missing.append("range")
         if missing:
@@ -95,12 +96,12 @@ def export(snap: dict, approved: bool, out: Path, prof: Profile, mutate=None) ->
     want = next(d["sha256"] for d in m["documents"] if d["path"] == "review/ontology.md")
     if hashlib.sha256(doc).hexdigest() != want:
         raise ExportRefused("refuse:review-text-mismatch")
-    if gaps := incomplete(m["records"]):
+    rows = next(iter(snap.get("rows", {}).values()), {}).get("rows", [])
+    if gaps := incomplete(m["records"], rows):
         raise ExportRefused("refuse:incomplete", {"incomplete": gaps})
     graphs = build_graphs(m, digest, title_of({"review/ontology.md": doc}), prof)
     if mutate:
         graphs = mutate(graphs)
-    rows = next(iter(snap.get("rows", {}).values()), {}).get("rows", [])
     with tempfile.TemporaryDirectory(prefix="onkc-export-") as tmp:
         stage = Path(tmp)
         files = {"ontology.md": doc}

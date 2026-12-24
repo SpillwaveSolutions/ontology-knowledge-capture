@@ -304,6 +304,66 @@ def test_an_unclear_date_column_gives_no_list(pack, tmp_path, change, missing):
     assert e.value.code == "refuse:incomplete"
 
 
+def set_datatype(value):
+    return lambda m: (without(m, "EFFECTIVE", "datatype"), entry(m, "report-rule").append(claim("EFFECTIVE", "datatype", value)))
+
+
+def set_field(name, value):
+    return lambda m: (without(m, name, "field"), entry(m, "report-rule").append(claim(name, "field", value)))
+
+
+@pytest.mark.parametrize("change,missing", [
+    *((set_datatype(t), ["column type"]) for t in ("date", "timestamp", "datetime2", "xsd:gYear")),
+    (set_datatype("xsd:string"), ["date column"]),
+    (lambda m: without(m, "EFFECTIVE", "domain"), ["date column"]),
+    (set_field("STATUS", "membership.state"), ["statusBy column in the table"]),
+    (set_field("MEMBER_ID", "membership.id"), ["distinctBy column in the table"]),
+    (set_field("EFFECTIVE", "membership.start"), ["date column in the table"]),
+])
+def test_claims_that_do_not_fit_the_table_give_no_list(pack, tmp_path, change, missing):
+    change(pack[0])
+    snap = sealed(pack)
+    got = ask(snap, "monthly-report", "2026-07-01")
+    assert got["members_not_determined"] == missing and "members" not in got
+    with pytest.raises(ExportRefused) as e:
+        export(snap, True, tmp_path / "out", O.prof())
+    assert e.value.code == "refuse:incomplete"
+
+
+def test_only_a_row_that_counts_needs_its_date_and_key(pack):
+    snap = sealed(pack)
+    rows = snap["rows"]["membership-rows"]["rows"]
+    active, closed = (next(r for r in rows if r["status"] == s) for s in ("active", "closed"))
+    closed.update(effective_date="", member_id="")
+    assert ask(snap, "monthly-report", "2026-07-01")["members"] == ["M1"]
+    active.update(effective_date="")
+    assert ask(snap, "monthly-report", "2026-07-01")["members_not_determined"] == ["date value in a row that counts"]
+    active.update(effective_date="2026-01-05", member_id="")
+    assert ask(snap, "monthly-report", "2026-07-01")["members_not_determined"] == ["distinctBy value in a row that counts"]
+
+
+def test_a_table_without_dates_still_gives_a_list(pack):
+    without(pack[0], "EFFECTIVE", "label", "field", "datatype", "domain")
+    snap = sealed(pack)
+    for r in snap["rows"]["membership-rows"]["rows"]:
+        del r["effective_date"]
+    assert ask(snap, "monthly-report", "2026-07-01")["members"] == ["M1", "M3"]
+
+
+def test_the_new_name_before_it_starts_names_the_older_rule(pack):
+    set_value(pack, "report-change", "alias", "counted member")
+    got = ask(sealed(pack), "monthly-report", "2026-05-01", "counted member")
+    assert got["reason"] == "no-rule-in-effect" and [r["rule"] for r in got["replaces"]] == [ID["REPORT_OLD"]]
+    assert "replaced_by" not in got
+
+
+def test_no_rule_in_effect_lists_only_the_dates_that_decide(pack):
+    set_value(pack, "report-change", "alias", "counted member")
+    snap = sealed(pack)
+    assert "scopes" not in ask(snap, "monthly-report", "2025-01-01")  # a source states the start
+    assert "scopes" in ask(snap, "monthly-report", "2026-08-01")  # the end is worked out
+
+
 def test_a_relation_without_a_range_is_named(pack, tmp_path):
     ident = ID["STATUS"][:-1] + "D"
     pack[0]["subjects"].append({**next(s for s in pack[0]["subjects"] if s["id"] == ID["STATUS"]), "id": ident, "kind": "object"})
