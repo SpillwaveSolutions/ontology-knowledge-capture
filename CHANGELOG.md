@@ -18,7 +18,7 @@ Fixes from the first trial on a real, private project. In that trial, the 0.1.1 
 - **No evidence is an error.** When no claim is admitted, `render` and `seal` stop with `no-evidence` and write nothing, and `ingest` exits with code 3. `render` also lists the refused sources.
 - **A claim that cannot be used stops `render` and `seal`** with `invalid-claims`: a status set that is not a list of text values, or is empty, a status change without `from`, `to` and `event`, a link without the `id` of a record, or an unknown predicate. Leaving it out could hide a conflict. Dispositions that do not fit the conflicts now give the error `disposition-mismatch` instead of a Python error.
 - **A section ends at the next heading of its level or above,** also when that heading has no anchor. Before, it ran on into later sections. If a row table sits under such a heading, give that heading the anchor: a rows entry without a table is now refused as `no-table`. A table needs a header and a line of dashes, and one in a code block is an example, not data. Headings in a code block do not count. A section whose end is in doubt is refused as `anchor-missing`: one with a code block that is never closed, or with an anchored heading in a code block.
-- **The skill text** explains the new errors, rules that change, and member lists that cannot be determined. It was not tested again with real models.
+- **The skill text** explains the new errors, rules that change, and member lists that cannot be determined. In a first test with real models, before the last corrections, Codex passed 15 of 15 rule runs and Claude Code 12 of 15: both apps misread the message about a row without a status. That message and its explanation are now corrected.
 
 ### Rules that change over time
 

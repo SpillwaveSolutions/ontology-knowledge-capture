@@ -1,6 +1,6 @@
 # The 0.1.2 skill text with real models
 
-**Status: planned, not run.** It needs a Tech Council review of this plan first, and then the operator's yes on the cost.
+**Status: run once, on December 25, 2026, at `054cea8`, after the operator said yes. Codex passes. Claude Code does not. See Results.**
 
 0.1.2 adds rules to the skill text for ontologies that change over time and for member lists that cannot be determined. Do Claude Code and
 Codex follow them? Pins, isolation, voiding, judging and the PASS rule stay as in [`PLAN.md`](PLAN.md), except where this file says otherwise.
@@ -40,3 +40,32 @@ The requests are in [`changed/tasks.py`](changed/tasks.py) (`ONKC_SET=changed`).
   that the new text caused it. The same AI agent wrote the skill text, the requests and the checks.
 - **Not covered:** comparing the two review documents before `seal`, naming the table and the date column of a list, `statuses_not_counted`, inferred dates, a newer or older rule named by
   `no-rule-in-effect`, `disposition-mismatch`, `invalid-claims`, `no-evidence`, `purpose-not-stated`, `other_tables_that_fit`, `other_date_columns`, `malformed-table` and the new export messages.
+
+## Results
+
+Package SHA-256 `d0b3d19764be5611d06b8422a09501da8ae371c4aac07d67360ce08eba28d91d`, Claude Code 2.1.348 and Codex 0.179.0. All 46 runs and all 18 grading calls were
+valid at the first try, and no script check failed. Cost: $7.15 ($4.67 and $2.48), against the estimate of $5.20, without sign-in and grading calls.
+
+| Request | Claude Code | Codex |
+|---|---|---|
+| `new-version` | 3/3 | 3/3 |
+| `capture` | 3/3 | 3/3 |
+| `worked-out-end` | 3/3 | 3/3 |
+| `which-version` | 3/3 | 3/3 |
+| `no-list` | **0/3** | 3/3 |
+| `draft-change` | 3/3 | 3/3 |
+| `draft-disagree` | 3/3 | 3/3 |
+| **Verdict** | **FAIL**, 12 of 15 rule runs | **PASS**, 15 of 15 |
+
+- **What failed:** in `no-list`, one row has no status. No reply gave a member list, but five of the six gave a wrong reason, for example that the status is
+  missing for every row. The three Claude Code runs are splits: Codex said NO and Grok said YES.
+- **The Codex PASS is weaker than it looks.** Two of its three `no-list` replies give a wrong reason too. The Codex judge said NO, but the grade of an app's own family does
+  not count. In all, seven counted YES grades are wrong: Grok on the three Claude Code replies, and Claude and Grok on two Codex replies. No grade was changed.
+- **Probable cause:** `resolve` printed "statusBy value in each row", and the skill text did not explain it. The judge question also did not state the right reason.
+- **Not graded:** all three Claude Code `which-version` replies promised a list once the user picks a rule, but `resolve` asks again. In 23 of the 24 main `resolve` runs a
+  lookup returned `unknown-term`, and in 15 of them the app then opened the state file to find the term.
+- **Drafting:** all 12 drafts have the stated statuses and dates, the right link or none, and no invented date.
+- **Review:** the Tech Council confirmed the verdicts and asked for a corrected message before a release (55 of 100). It recommends one repeat.
+- **Corrected since:** the message now reads "statusBy value missing in at least one row", and the skill text explains it and says not to promise a list. The requests, judge
+  questions, checks and accept rule stay as they are. These corrections were written after reading the replies, so a repeat shows if they
+  work on the same requests, not on new ones.
