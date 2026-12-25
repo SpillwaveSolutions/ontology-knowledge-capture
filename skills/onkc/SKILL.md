@@ -48,7 +48,7 @@ Rules for the agent:
   stated by a source: say so.
 - `period-not-stated` is a `clarify` result: the sources do not say which of the listed rules was in effect on that date. Ask which
   one applies. Do not pick the newer one. Do not promise a list for the rule that the user picks: `resolve` gives the same answer until a source
-  states the missing date and the new version is reviewed.
+  states the missing date and the corrected ontology is sealed and reviewed.
 - `purpose-not-stated` is a `clarify` result: no source says what one of the listed rules is for. Ask which one applies.
 - A `period` with `valid_to_basis: worked-out` has an end date that no source states: it is the day before the newer version starts.
   `inferred` and `worked-out-from-inferred` mean that no source gives the date, or the start behind it, in so many words. Say so when you give the date.

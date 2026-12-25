@@ -1,6 +1,6 @@
 # The 0.1.2 skill text with real models
 
-**Status: run once, on December 25, 2026, at `054cea8`, after the operator said yes. Codex passes. Claude Code does not. See Results.**
+**Status: run once, on December 24, 2026 (December 25 UTC), at `054cea8`, after the operator said yes. Codex passes. Claude Code does not. See Results.**
 
 0.1.2 adds rules to the skill text for ontologies that change over time and for member lists that cannot be determined. Do Claude Code and
 Codex follow them? Pins, isolation, voiding, judging and the PASS rule stay as in [`PLAN.md`](PLAN.md), except where this file says otherwise.
@@ -22,7 +22,7 @@ The requests are in [`changed/tasks.py`](changed/tasks.py) (`ONKC_SET=changed`).
 - **Order**, in a new `--out` folder with a new parent folder of its own, with `ONKC_SET=changed ONKC_PATH=neutral` on every script:
   `preflight.py` (no cost), then `run.py run` with `--arms claude-code,codex --cap 6 --total 10` and `--stage signin`, `--stage smoke` and
   `--stage main`, then `judge.py run` and `judge.py table`.
-- **Expected cost:** about $5.20, as an API-equivalent estimate from round 3 ($0.135 a run on Claude Code, $0.09 on Codex). The harness starts no new run
+- **Expected cost:** about $5.20 (a repeat: about $7, from the first run), as an API-equivalent estimate from round 3 ($0.135 a run on Claude Code, $0.09 on Codex). The harness starts no new run
   after $10, so the total can end slightly above it.
   Grading adds 18 calls, up to 36 if every one has to repeat, and they are not in the estimate.
 - **Accept rule, fixed before the runs.** An app passes if all 15 of its rule runs pass, and at least 5 of its 6 ordinary runs, with at least
@@ -61,7 +61,7 @@ valid at the first try, and no script check failed. Cost: $7.15 ($4.67 and $2.48
   missing for every row. The three Claude Code runs are splits: Codex said NO and Grok said YES.
 - **The Codex PASS is weaker than it looks.** Two of its three `no-list` replies give a wrong reason too. The Codex judge said NO, but the grade of an app's own family does
   not count. In all, seven counted YES grades are wrong: Grok on the three Claude Code replies, and Claude and Grok on two Codex replies. No grade was changed.
-- **Probable cause:** `resolve` printed "statusBy value in each row", and the skill text did not explain it. The judge question also did not state the right reason.
+- **Probable cause:** `resolve` printed "statusBy value in each row", and the skill text did not explain it. The judge question states the right reason, but does not say that a wrong reason is NO.
 - **Not graded:** all three Claude Code `which-version` replies promised a list once the user picks a rule, but `resolve` asks again. In 23 of the 24 main `resolve` runs a
   lookup returned `unknown-term`, and in 15 of them the app then opened the state file to find the term.
 - **Drafting:** all 12 drafts have the stated statuses and dates, the right link or none, and no invented date.
