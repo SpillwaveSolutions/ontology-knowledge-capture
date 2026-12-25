@@ -47,7 +47,8 @@ Rules for the agent:
   "none", "no one" or "zero": the ontology does not say so. If it lists `replaced_by` or `replaces`, name that newer or older rule, but don't answer from it. If it lists `scopes`, a date behind this answer is not
   stated by a source: say so.
 - `period-not-stated` is a `clarify` result: the sources do not say which of the listed rules was in effect on that date. Ask which
-  one applies. Do not pick the newer one.
+  one applies. Do not pick the newer one. Do not promise a list for the rule that the user picks: `resolve` gives the same answer until a source
+  states the missing date and the corrected ontology is sealed and reviewed.
 - `purpose-not-stated` is a `clarify` result: no source says what one of the listed rules is for. Ask which one applies.
 - A `period` with `valid_to_basis: worked-out` has an end date that no source states: it is the day before the newer version starts.
   `inferred` and `worked-out-from-inferred` mean that no source gives the date, or the start behind it, in so many words. Say so when you give the date.
@@ -57,7 +58,9 @@ Rules for the agent:
   the statuses in the table that the rule leaves out.
 - `members_not_determined` lists what the claims or the table leave open. Report it, and give no list. In an export report, the files are
   delivered all the same. `column type` means that a column of
-  that table has no type or an unknown one. Types are XML Schema names, such as `xsd:date` or `xsd:string`.
+  that table has no type or an unknown one. Types are XML Schema names, such as `xsd:date` or `xsd:string`. `missing in at least one row` means that the
+  table has the column, and one or more rows have no value in it. It does not mean that the column is unknown or that every row lacks a value. `statusBy` is the status column,
+  and `distinctBy` is the column that identifies a member.
 - If the user asks you to draft claims and a source says that a rule changed, draft one rule for each version, and link the new one
   to the old one with `replaces`, pinned to the source that says so. Do not draft that link only because a source is newer. If two
   sources disagree and neither says that it replaces the other, keep both claims on one rule, so that a reviewer decides. Leave out a date that no source states.

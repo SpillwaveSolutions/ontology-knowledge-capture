@@ -2,7 +2,7 @@
 
 ONKC is a Second Brain ContentPack. It turns project evidence from Data Engineering Knowledge Capture (DEKC) and Project Knowledge Capture (PKC) into a reviewed, versioned ontology in OKF, the knowledge graph format of the [OKF plugin](https://github.com/SpillwaveSolutions/okf-plugin). It makes Mermaid review views and exports RDF Turtle, OWL declarations and SHACL. Use it to record what a project's terms mean, get those definitions reviewed, answer questions for one purpose and date, and export the approved result.
 
-Status: version 0.1.1, the REL-001 pilot. See the [changelog](https://github.com/SpillwaveSolutions/ontology-knowledge-capture/blob/main/CHANGELOG.md) for what was tested and the known issues. Requirements live in [`docs/prd/`](docs/prd/prd.md) (PRD 0.3.0), with the enrollment contract in [`docs/prd/appendix/rel-001-contract.md`](docs/prd/appendix/rel-001-contract.md) and the work plan in [`docs/prd/appendix/rel-001-plan.md`](docs/prd/appendix/rel-001-plan.md).
+Status: version 0.1.2, the REL-001 pilot. See the [changelog](https://github.com/SpillwaveSolutions/ontology-knowledge-capture/blob/main/CHANGELOG.md) for what was tested and the known issues. Requirements live in [`docs/prd/`](docs/prd/prd.md) (PRD 0.3.0), with the enrollment contract in [`docs/prd/appendix/rel-001-contract.md`](docs/prd/appendix/rel-001-contract.md) and the work plan in [`docs/prd/appendix/rel-001-plan.md`](docs/prd/appendix/rel-001-plan.md).
 
 ## Requirements
 
@@ -16,10 +16,10 @@ From a clone of this repository, build and unpack the package:
 
 ```bash
 python3 pack/build.py
-python3 pack/install.py dist/onkc-0.1.1.tgz <dir>
+python3 pack/install.py dist/onkc-0.1.2.tgz <dir>
 ```
 
-Then use the commands for your app. `<path>` is the full path of `<dir>/onkc-0.1.1`.
+Then use the commands for your app. `<path>` is the full path of `<dir>/onkc-0.1.2`.
 
 ```bash
 # Claude Code
@@ -59,12 +59,18 @@ newer one starts, marked as worked out. When no source says which version was in
 both: the source file, and the claims drafted from it in the manifest's `assertions`. The skill tells an agent to leave them alone,
 but that is an instruction and not a lock. If an agent must not see the content, take it out of the folder first.
 
-**Known issues in 0.1.1**
+**Known issues in 0.1.2**
 
 - **Approval depends on two files.** `review` trusts the event file and the steward roster that it is given, and it cannot tell who wrote them. An agent that can write both files can record an approval. Keep them where the agent cannot write, and check the decision yourself.
 - **Grok Build** failed the last full test it took. It can open the skill for requests that have nothing to do with it: 4 of 10 such runs in a neutral folder, and 7 of 10 in a folder with `onkc` in its path. The changelog has the details.
 - **Term and purpose names** must match an approved name exactly: `active borrower` works, `active-borrower` does not.
 - **Claude Code** in `dontAsk` mode can refuse to write files, and it sometimes reports a wrong number of claims.
+- **No route for a real approval yet.** `review` accepts only the test replay. Until there is one, use `render` and `seal` on real work, and treat `resolve` and `export` as a demonstration.
+- **Rules can only list allowed statuses.** A rule with another kind of condition, such as an amount or a combination of columns, does not fit.
+- **Sources need heading anchors,** such as `## Rule {#rule}`, and only the first table of a section is read. Put each row table under its own heading.
+- **Date columns that no claim records** are found by their format only (`2026-07-01` or `7/1/2026`). If a table has one and no claim records a date column, there is no member list. If the claims record the wrong date column, such as a birth date, the list uses it: check `members_dated_by`.
+- **The review document shows claims, not table rows.** Check the row tables yourself before you approve.
+- **Versions sealed with 0.1.1 or earlier** need a new seal and a new review before you can export them.
 
 An export refuses an unapproved version, a lost material construct (approval,
 identity, purpose, period, provenance) and any rule whose exported status set

@@ -1,13 +1,13 @@
 {
   "name": "onkc-plugin-marketplace",
   "description": "Optional native Grok marketplace metadata. Grok Build loads Claude plugins with zero config; this pins identity for listings.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "plugins": [
     {
       "name": "ontology-knowledge-capture",
       "source": ".",
       "description": "ONKC: reviewed ontology from DEKC and PKC evidence. Claude-compatible.",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "compatibility": {
         "claude_plugin": true,
         "zero_config": true
