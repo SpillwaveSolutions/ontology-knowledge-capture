@@ -86,7 +86,9 @@ The operator chose the repeat on a card. It ran at `67e5e0d` with the same reque
 - **Reading:** all six `no-list` replies give the right reason and no list. All six `which-version` replies ask, and none promises a list for the version that the user picks. All 12 drafts have the
   stated statuses and dates, the right link or none, and no invented date. No YES rests on a wrong reason.
 - **Weak points that the judge questions do not cover:** one Claude Code `which-version` reply says that a source for the end of the first version would be enough to get a list. It would not:
-  `resolve` needs the start of the second. Five Codex drafts name `status` as the status column, and four also fill in the member column, which the notes do not name.
-- **Review:** the Tech Council confirmed both verdicts and all grades (80 of 100). Its one blocker was a changelog sentence that the repeat had made false.
+  `resolve` needs the start of the second. Five Codex drafts give `status` as the status column, and four also fill in the member column, but the notes
+  name neither column. Three give a class for `appliesTo` that no note names, without marking it as a placeholder.
+- **Review:** the Tech Council confirmed both app verdicts and found no wrong grade in the 24 replies that it was asked to check. Its verdict on the results report was "revise"
+  (80 of 100), with one blocker: a changelog sentence that the repeat had made false.
 - **Later:** say in the skill text that the start of the newer rule is the missing date, and that a draft names no column or class that no source names. Not changed now, because
   the new text would be untested.
