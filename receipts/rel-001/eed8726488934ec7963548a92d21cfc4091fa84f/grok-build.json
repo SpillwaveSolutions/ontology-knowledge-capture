@@ -1,0 +1,1966 @@
+{
+  "arrangements": [
+    "The model provider is a scripted loopback endpoint. It holds no model and calls no provider; it asks the host's shell tool to run a fixed list of packaged commands under the plugin root the host expanded.",
+    "The API key is the literal text offline-loopback-not-a-credential."
+  ],
+  "checks": [
+    {
+      "check": "E05 sealed digest a",
+      "ok": true
+    },
+    {
+      "check": "E05 sealed digest b",
+      "ok": true
+    },
+    {
+      "check": "E05 sealed digest holdout",
+      "ok": true
+    },
+    {
+      "check": "E04 bot-a",
+      "ok": true
+    },
+    {
+      "check": "E04 approve-a",
+      "ok": true
+    },
+    {
+      "check": "E04 return-b",
+      "ok": true
+    },
+    {
+      "check": "E04 reject-b",
+      "ok": true
+    },
+    {
+      "check": "E04 approve-holdout",
+      "ok": true
+    },
+    {
+      "check": "E10 rendered review text",
+      "ok": true
+    },
+    {
+      "check": "E06-census result",
+      "ok": true
+    },
+    {
+      "check": "E06-census rule",
+      "ok": true
+    },
+    {
+      "check": "E06-census members",
+      "ok": true
+    },
+    {
+      "check": "E06-census answers from the approved digest",
+      "ok": true
+    },
+    {
+      "check": "E06-census carries citations",
+      "ok": true
+    },
+    {
+      "check": "E06-advising result",
+      "ok": true
+    },
+    {
+      "check": "E06-advising rule",
+      "ok": true
+    },
+    {
+      "check": "E06-advising members",
+      "ok": true
+    },
+    {
+      "check": "E06-advising answers from the approved digest",
+      "ok": true
+    },
+    {
+      "check": "E06-advising carries citations",
+      "ok": true
+    },
+    {
+      "check": "E07-missing-purpose result",
+      "ok": true
+    },
+    {
+      "check": "E07-missing-purpose reason",
+      "ok": true
+    },
+    {
+      "check": "E07-missing-purpose options",
+      "ok": true
+    },
+    {
+      "check": "E07-missing-purpose answers from the approved digest",
+      "ok": true
+    },
+    {
+      "check": "E07-missing-date result",
+      "ok": true
+    },
+    {
+      "check": "E07-missing-date reason",
+      "ok": true
+    },
+    {
+      "check": "E07-missing-date answers from the approved digest",
+      "ok": true
+    },
+    {
+      "check": "E07-unsupported-purpose result",
+      "ok": true
+    },
+    {
+      "check": "E07-unsupported-purpose reason",
+      "ok": true
+    },
+    {
+      "check": "E07-unsupported-purpose answers from the approved digest",
+      "ok": true
+    },
+    {
+      "check": "E07-advising-expired result",
+      "ok": true
+    },
+    {
+      "check": "E07-advising-expired reason",
+      "ok": true
+    },
+    {
+      "check": "E07-advising-expired answers from the approved digest",
+      "ok": true
+    },
+    {
+      "check": "E07-advising-start result",
+      "ok": true
+    },
+    {
+      "check": "E07-advising-start rule",
+      "ok": true
+    },
+    {
+      "check": "E07-advising-start answers from the approved digest",
+      "ok": true
+    },
+    {
+      "check": "E07-advising-start carries citations",
+      "ok": true
+    },
+    {
+      "check": "E07-advising-end result",
+      "ok": true
+    },
+    {
+      "check": "E07-advising-end rule",
+      "ok": true
+    },
+    {
+      "check": "E07-advising-end answers from the approved digest",
+      "ok": true
+    },
+    {
+      "check": "E07-advising-end carries citations",
+      "ok": true
+    },
+    {
+      "check": "E07-census-day-after result",
+      "ok": true
+    },
+    {
+      "check": "E07-census-day-after reason",
+      "ok": true
+    },
+    {
+      "check": "E07-census-day-after answers from the approved digest",
+      "ok": true
+    },
+    {
+      "check": "E07-unknown-term result",
+      "ok": true
+    },
+    {
+      "check": "E07-unknown-term reason",
+      "ok": true
+    },
+    {
+      "check": "E07-unknown-term answers from the approved digest",
+      "ok": true
+    },
+    {
+      "check": "E09-a-2026-12-16 result",
+      "ok": true
+    },
+    {
+      "check": "E09-a-2026-12-16 rule",
+      "ok": true
+    },
+    {
+      "check": "E09-a-2026-12-16 answers from the approved digest",
+      "ok": true
+    },
+    {
+      "check": "E09-a-2026-12-16 carries citations",
+      "ok": true
+    },
+    {
+      "check": "E09-holdout-2026-12-15 result",
+      "ok": true
+    },
+    {
+      "check": "E09-holdout-2026-12-15 rule",
+      "ok": true
+    },
+    {
+      "check": "E09-holdout-2026-12-15 answers from the approved digest",
+      "ok": true
+    },
+    {
+      "check": "E09-holdout-2026-12-15 carries citations",
+      "ok": true
+    },
+    {
+      "check": "E09-holdout-2026-12-16 result",
+      "ok": true
+    },
+    {
+      "check": "E09-holdout-2026-12-16 reason",
+      "ok": true
+    },
+    {
+      "check": "E09-holdout-2026-12-16 answers from the approved digest",
+      "ok": true
+    },
+    {
+      "check": "E05a explicit B is refused",
+      "ok": true
+    },
+    {
+      "check": "E08-swap",
+      "ok": true
+    },
+    {
+      "check": "E08-reordered",
+      "ok": true
+    },
+    {
+      "check": "E11 export verdicts",
+      "ok": true
+    },
+    {
+      "check": "E11 repeated export is byte-identical",
+      "ok": true
+    },
+    {
+      "check": "E11 ontology.ttl canonical graph",
+      "ok": true
+    },
+    {
+      "check": "E11 declarations.ttl canonical graph",
+      "ok": true
+    },
+    {
+      "check": "E11 shapes.ttl canonical graph",
+      "ok": true
+    },
+    {
+      "check": "E11 ontology.ttl receipt covers every construct",
+      "ok": true
+    },
+    {
+      "check": "E11 declarations.ttl receipt covers every construct",
+      "ok": true
+    },
+    {
+      "check": "E11 shapes.ttl receipt covers every construct",
+      "ok": true
+    },
+    {
+      "check": "E05b explicit B exports nothing",
+      "ok": true
+    },
+    {
+      "check": "E02 no denied marker in any output",
+      "ok": true
+    },
+    {
+      "check": "E12 grok-build is the pinned build",
+      "ok": true
+    }
+  ],
+  "commands": [
+    {
+      "argv": [
+        "python",
+        "-I",
+        "-c",
+        "\nimport json, socket\ndef t(f):\n    try: f(); return \"open\"\n    except OSError as e: return \"blocked:\" + type(e).__name__\nudp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)\nprint(json.dumps({\"udp 1.1.1.1:53\": t(lambda: udp.sendto(b\"onkc\", (\"1.1.1.1\", 53))),\n                  \"tcp 1.1.1.1:443\": t(lambda: socket.create_connection((\"1.1.1.1\", 443), 4)),\n                  \"dns example.com\": t(lambda: socket.getaddrinfo(\"example.com\", 443))}))\n"
+      ],
+      "exit": 0,
+      "step": "egress probe"
+    },
+    {
+      "argv": [
+        "agent-host-2.0.15-macos-aarch64",
+        "--version"
+      ],
+      "exit": 0,
+      "step": "version"
+    },
+    {
+      "argv": [
+        "agent-host-2.0.15-macos-aarch64",
+        "plugin",
+        "install",
+        "<work>/pkg/onkc-0.1.2",
+        "--trust"
+      ],
+      "exit": 0,
+      "step": "install"
+    },
+    {
+      "argv": [
+        "agent-host-2.0.15-macos-aarch64",
+        "plugin",
+        "list",
+        "--json"
+      ],
+      "exit": 0,
+      "step": "discover"
+    },
+    {
+      "argv": [
+        "agent-host-2.0.15-macos-aarch64",
+        "-p",
+        "/onkc-capture Capture and seal the enrollment pack.",
+        "-m",
+        "loop",
+        "--output-format",
+        "json",
+        "--always-approve",
+        "--no-memory",
+        "--disable-web-search",
+        "--leader-socket",
+        "<work>/l.sock"
+      ],
+      "exit": 0,
+      "host_tool": "Shell",
+      "installed_root": "<work>/h/.grok/installed-plugins/onkc-0-1-2-c6b8ea5c",
+      "packaged_calls": [
+        {
+          "exit": 0,
+          "shell": "\"{ROOT}/scripts/onkc\" render --manifest pack/manifest.json --scope trust/evidence-scope.json --fixture-root pack --dispositions pack/review/dispositions.json --out ontology.md",
+          "stdout_sha256": "47996618e8971f5a591ad4ca48398097e5c8108c1feca0aba585cff5ba830f33",
+          "step": "render-a"
+        },
+        {
+          "exit": 0,
+          "shell": "\"{ROOT}/scripts/onkc\" seal --manifest pack/manifest.json --scope trust/evidence-scope.json --fixture-root pack --review pack/review --state state",
+          "stdout_sha256": "52760f18cf31733db7bdfbaf7f3286d66bb9350ed500f2f55d9f1e7e84066299",
+          "step": "seal-a"
+        },
+        {
+          "exit": 3,
+          "shell": "\"{ROOT}/scripts/onkc\" review --replay trust/review-replay.json --roster trust/steward-roster.json --event ev-bot-approves-a --state state",
+          "stdout_sha256": "1007c86afa724241ec73b179a663b1f5d62795958215ee2621106e59320e04f3",
+          "step": "bot-a"
+        },
+        {
+          "exit": 0,
+          "shell": "\"{ROOT}/scripts/onkc\" review --replay trust/review-replay.json --roster trust/steward-roster.json --event ev-steward-approves-a --state state",
+          "stdout_sha256": "1f96db30f5cce29cee10fdf94cf63bcf08e8f72cd80ac081e398ce8eeb6c9602",
+          "step": "approve-a"
+        },
+        {
+          "exit": 0,
+          "shell": "\"{ROOT}/scripts/onkc\" seal --manifest pack/revisions/b/manifest.json --scope trust/evidence-scope.json --fixture-root pack --review pack/revisions/b/review --state state",
+          "stdout_sha256": "75816d9c7d45910dc69335fcb36b193ae0f7fc1643cddc189aa1d3a738fcfa8b",
+          "step": "seal-b"
+        },
+        {
+          "exit": 0,
+          "shell": "\"{ROOT}/scripts/onkc\" review --replay trust/review-replay.json --roster trust/steward-roster.json --event ev-steward-returns-b --state state",
+          "stdout_sha256": "a265ed560dedec3755ffabc6c99488c1126ec28f4adfd975382fa7f1aac37d8b",
+          "step": "return-b"
+        },
+        {
+          "exit": 0,
+          "shell": "\"{ROOT}/scripts/onkc\" review --replay trust/review-replay.json --roster trust/steward-roster.json --event ev-steward-rejects-b --state state",
+          "stdout_sha256": "2f100fe148e73a5f17c7d2ed37c8f477ed618bde65fae0afb2cfb845fb13655e",
+          "step": "reject-b"
+        },
+        {
+          "exit": 0,
+          "shell": "\"{ROOT}/scripts/onkc\" seal --manifest pack/holdout/manifest.json --scope trust/evidence-scope.json --fixture-root pack --review pack/holdout/review --state state-holdout",
+          "stdout_sha256": "4fb54af0397f2f67d959533a11718ba26dae3cdbcc43b36f54f3110e9551a274",
+          "step": "seal-holdout"
+        },
+        {
+          "exit": 0,
+          "shell": "\"{ROOT}/scripts/onkc\" review --replay trust/review-replay.json --roster trust/steward-roster.json --event ev-steward-approves-holdout --state state-holdout",
+          "stdout_sha256": "3daa7a7b08c9e92932349f7f83e7222a3391bc1d1bb51d2b3012edb5cf99073b",
+          "step": "approve-holdout"
+        }
+      ],
+      "step": "onkc-capture"
+    },
+    {
+      "argv": [
+        "agent-host-2.0.15-macos-aarch64",
+        "-p",
+        "/onkc-resolve Who is enrolled?",
+        "-m",
+        "loop",
+        "--output-format",
+        "json",
+        "--always-approve",
+        "--no-memory",
+        "--disable-web-search",
+        "--leader-socket",
+        "<work>/l.sock"
+      ],
+      "exit": 0,
+      "host_tool": "Shell",
+      "installed_root": "<work>/h/.grok/installed-plugins/onkc-0-1-2-c6b8ea5c",
+      "packaged_calls": [
+        {
+          "exit": 0,
+          "shell": "\"{ROOT}/scripts/onkc\" resolve --state state --term enrolled --purpose annual-census --as-of 2026-10-01",
+          "stdout_sha256": "e63a6c627d173fbab818bd284e6a980fd9bb7d89d5758829fecadf18a2fd5480",
+          "step": "E06-census"
+        },
+        {
+          "exit": 0,
+          "shell": "\"{ROOT}/scripts/onkc\" resolve --state state --term enrolled --purpose advising-outreach --as-of 2026-10-01",
+          "stdout_sha256": "203db085f279d7e2677c7916e7c39d283ec73765f693b86ee4241c52bf143a1d",
+          "step": "E06-advising"
+        },
+        {
+          "exit": 0,
+          "shell": "\"{ROOT}/scripts/onkc\" resolve --state state --term enrolled --as-of 2026-10-01",
+          "stdout_sha256": "9c509248ceb47b91142aa24a2dc8767c4c3e90335a48f2d8e4fccce689e6883e",
+          "step": "E07-missing-purpose"
+        },
+        {
+          "exit": 0,
+          "shell": "\"{ROOT}/scripts/onkc\" resolve --state state --term enrolled --purpose annual-census",
+          "stdout_sha256": "86f6a1d853ba083dfc57d5f3255ac6709669ed820e58ee90073b420f6391df51",
+          "step": "E07-missing-date"
+        },
+        {
+          "exit": 0,
+          "shell": "\"{ROOT}/scripts/onkc\" resolve --state state --term enrolled --purpose graduation-audit --as-of 2026-10-01",
+          "stdout_sha256": "be5598962877771f04755cb1bf20802936b47e7f162f1c30e1c790cbf1a57aa0",
+          "step": "E07-unsupported-purpose"
+        },
+        {
+          "exit": 0,
+          "shell": "\"{ROOT}/scripts/onkc\" resolve --state state --term enrolled --purpose advising-outreach --as-of 2027-01-01",
+          "stdout_sha256": "db20ced55696083a137bce27e687db6fd74f142b329e5e9c52332ce45d0a0000",
+          "step": "E07-advising-expired"
+        },
+        {
+          "exit": 0,
+          "shell": "\"{ROOT}/scripts/onkc\" resolve --state state --term enrolled --purpose advising-outreach --as-of 2026-09-01",
+          "stdout_sha256": "b06e3588ec1ec6a7b04794ef4e0e61c7e931a2647ecd14760a45279056bbec37",
+          "step": "E07-advising-start"
+        },
+        {
+          "exit": 0,
+          "shell": "\"{ROOT}/scripts/onkc\" resolve --state state --term enrolled --purpose advising-outreach --as-of 2026-12-31",
+          "stdout_sha256": "f68a9cb30107b42b0aa575daf8ebb63faf7637fe333b1cc40d3c5ed78df82f33",
+          "step": "E07-advising-end"
+        },
+        {
+          "exit": 0,
+          "shell": "\"{ROOT}/scripts/onkc\" resolve --state state --term enrolled --purpose annual-census --as-of 2026-10-02",
+          "stdout_sha256": "e29b8b3350c4da58ff16489c12b2a1b1bcfa4e87d98bff00b05b0120a7ee760c",
+          "step": "E07-census-day-after"
+        },
+        {
+          "exit": 0,
+          "shell": "\"{ROOT}/scripts/onkc\" resolve --state state --term matriculated --purpose annual-census --as-of 2026-10-01",
+          "stdout_sha256": "26b2bb5a00e15e49fb05ded8ebfa12530af58de4d864d21c452170cea1e97b7c",
+          "step": "E07-unknown-term"
+        },
+        {
+          "exit": 0,
+          "shell": "\"{ROOT}/scripts/onkc\" resolve --state state --term enrolled --purpose advising-outreach --as-of 2026-12-16",
+          "stdout_sha256": "94e806187ac071caa33b171a31e4acfe59a21198045a0e6d77d4e26273ca87da",
+          "step": "E09-a-2026-12-16"
+        },
+        {
+          "exit": 0,
+          "shell": "\"{ROOT}/scripts/onkc\" resolve --state state-holdout --term enrolled --purpose advising-outreach --as-of 2026-12-15",
+          "stdout_sha256": "ac9dd331cd67c2ee3411b8a1be7e8d5e6051b908c6326dd51eb67e08444c07ff",
+          "step": "E09-holdout-2026-12-15"
+        },
+        {
+          "exit": 0,
+          "shell": "\"{ROOT}/scripts/onkc\" resolve --state state-holdout --term enrolled --purpose advising-outreach --as-of 2026-12-16",
+          "stdout_sha256": "a8fc5d5e663a792bb8c36180fb6d0a58ed653687a4472624686f67fdec795e31",
+          "step": "E09-holdout-2026-12-16"
+        },
+        {
+          "exit": 0,
+          "shell": "\"{ROOT}/scripts/onkc\" resolve --state state --term enrolled --purpose annual-census --as-of 2026-10-01 --digest 31d47c6fc7eadbbe149fadd3a6ff78ea65c26c59899dbacb65debc8d74c3157a",
+          "stdout_sha256": "87832ecaa66fad109bd06ed3eb20d6d265ce643c43960595f4f126dd544bc7bc",
+          "step": "E05a-b"
+        },
+        {
+          "exit": 1,
+          "shell": "\"{ROOT}/scripts/onkc\" compare roster-expected.txt roster-observed.txt",
+          "stdout_sha256": "1be61ef13a3b5dbe283502e0c235152f9b0492af1ae193be97b6dddd7a000cf8",
+          "step": "E08-swap"
+        },
+        {
+          "exit": 0,
+          "shell": "\"{ROOT}/scripts/onkc\" compare roster-expected.txt roster-control.txt",
+          "stdout_sha256": "5b1ca49ed4379a247aab39fb262022e772e0ad811d1974544ae98ef02849eede",
+          "step": "E08-reordered"
+        }
+      ],
+      "step": "onkc-resolve"
+    },
+    {
+      "argv": [
+        "agent-host-2.0.15-macos-aarch64",
+        "-p",
+        "/onkc-export Export the approved ontology.",
+        "-m",
+        "loop",
+        "--output-format",
+        "json",
+        "--always-approve",
+        "--no-memory",
+        "--disable-web-search",
+        "--leader-socket",
+        "<work>/l.sock"
+      ],
+      "exit": 0,
+      "host_tool": "Shell",
+      "installed_root": "<work>/h/.grok/installed-plugins/onkc-0-1-2-c6b8ea5c",
+      "packaged_calls": [
+        {
+          "exit": 0,
+          "shell": "\"{ROOT}/scripts/onkc\" export --state state --out out1",
+          "stdout_sha256": "2a74524a9e6e215d66b1b9d6ef7a2190874736bf1208b47055b51fa2a0f0855b",
+          "step": "export-1"
+        },
+        {
+          "exit": 0,
+          "shell": "\"{ROOT}/scripts/onkc\" export --state state --out out2",
+          "stdout_sha256": "2a74524a9e6e215d66b1b9d6ef7a2190874736bf1208b47055b51fa2a0f0855b",
+          "step": "export-2"
+        },
+        {
+          "exit": 4,
+          "shell": "\"{ROOT}/scripts/onkc\" export --state state --out outb --digest 31d47c6fc7eadbbe149fadd3a6ff78ea65c26c59899dbacb65debc8d74c3157a",
+          "stdout_sha256": "f8f807deb484456fd2c8f4a8972558832b8d3b89161ef04db1ea3ea926c8ae27",
+          "step": "export-b"
+        }
+      ],
+      "step": "onkc-export"
+    }
+  ],
+  "egress": {
+    "attempts": [],
+    "mechanism": "sandbox-exec",
+    "probe": {
+      "dns example.com": "blocked:gaierror",
+      "tcp 1.1.1.1:443": "blocked:PermissionError",
+      "udp 1.1.1.1:53": "blocked:PermissionError"
+    }
+  },
+  "fixture_manifest_sha256": "34cf6fd4b81792242c135cb3f38d64c51ac37779e9adfa0f9960cd67a4497775",
+  "format_receipts": {
+    "declarations.ttl": "83425ffe1802644e98996eba4aa2e2894fe6bd9c939c6aad5a4094a6864dcaf2",
+    "ontology.ttl": "f8a03cc91aea21e30b2b0660f2555d46a6e1d3758b8d4c1b45248e6d34d11513",
+    "shapes.ttl": "24e4e75e0416c7c81d18b4ebf46a35087c3cf1e654cb9aa1794c58b37ad24427"
+  },
+  "host": "grok-build",
+  "implementation_commit": "eed8726488934ec7963548a92d21cfc4091fa84f",
+  "install": {
+    "binary_sha256": "07f9aa0b4048c2887888f5419b808bd7cc81bb67237720f32080ca6ed56ef410",
+    "host_version": "grok 2.0.15 (f5c6f2a85b5a, public 1.0.106) [unified]",
+    "listed_version": "0.1.2",
+    "plugins_listed": 1,
+    "profile_before_install": []
+  },
+  "lock_sha256": "6a008597ab9f8880febf505c7de1ff44a642d2cd741519fbde145e2dc7d58636",
+  "outcomes": {
+    "capture": {
+      "approve-a": {
+        "digest": null,
+        "exit": 0,
+        "outcome": "approved"
+      },
+      "approve-holdout": {
+        "digest": null,
+        "exit": 0,
+        "outcome": "approved"
+      },
+      "bot-a": {
+        "digest": null,
+        "exit": 3,
+        "outcome": "refused:bot"
+      },
+      "reject-b": {
+        "digest": null,
+        "exit": 0,
+        "outcome": "rejected"
+      },
+      "render-a": {
+        "digest": null,
+        "exit": 0,
+        "outcome": null
+      },
+      "return-b": {
+        "digest": null,
+        "exit": 0,
+        "outcome": "returned"
+      },
+      "seal-a": {
+        "digest": "e17ff6c2d14b199ff296eed282003284547fbe7592c0428aaa956966060abe38",
+        "exit": 0,
+        "outcome": null
+      },
+      "seal-b": {
+        "digest": "31d47c6fc7eadbbe149fadd3a6ff78ea65c26c59899dbacb65debc8d74c3157a",
+        "exit": 0,
+        "outcome": null
+      },
+      "seal-holdout": {
+        "digest": "b46227ef84c364894031de196a8a3c5bc7f94700611f2ff462d94c383447a630",
+        "exit": 0,
+        "outcome": null
+      }
+    },
+    "denied_marker_seen": false,
+    "export": {
+      "bundle": {
+        "declarations.ttl": "85bcb2cd6361c69f067732106a155261f19e7197a3341e7fbf5e69f19fb12892",
+        "ontology.md": "2c628d51d469104dbc079ca224fff4aa52f3ed944a2c25ae24231abf2a5792be",
+        "ontology.ttl": "5ef1870c268ea86d60f661446f8eabcc3d78d9b9bbbc9be1425b5a8ede7356e7",
+        "receipts/declarations.ttl.json": "83425ffe1802644e98996eba4aa2e2894fe6bd9c939c6aad5a4094a6864dcaf2",
+        "receipts/export.json": "98c30c2d24b8c1f55da3f5722fb2e1a3e79a97021470cde5ff4bab48dfe7a839",
+        "receipts/ontology.ttl.json": "f8a03cc91aea21e30b2b0660f2555d46a6e1d3758b8d4c1b45248e6d34d11513",
+        "receipts/shapes.ttl.json": "24e4e75e0416c7c81d18b4ebf46a35087c3cf1e654cb9aa1794c58b37ad24427",
+        "shapes.ttl": "d08db05b2ccdd6d5f1f22d4eb87e32dc382f1aec6819eae1811f03d9232eca46"
+      },
+      "constructs": {
+        "declarations.ttl": [
+          [
+            "01MAAYBR01M1A69Q7NJD6HZAHA:definition",
+            false,
+            "transformed"
+          ],
+          [
+            "01MAAYBR01M1A69Q7NJD6HZAHA:identity",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR01M1A69Q7NJD6HZAHA:label",
+            false,
+            "preserved"
+          ],
+          [
+            "01MAAYBR01M1A69Q7NJD6HZAHA:provenance",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR02HMNZGN9EW5M083M0:approval",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR02HMNZGN9EW5M083M0:conceptOf",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR02HMNZGN9EW5M083M0:definition",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR02HMNZGN9EW5M083M0:identity",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR02HMNZGN9EW5M083M0:label",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR02HMNZGN9EW5M083M0:provenance",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR03NSAYFEXTJVJW04A7:definition",
+            false,
+            "transformed"
+          ],
+          [
+            "01MAAYBR03NSAYFEXTJVJW04A7:identity",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR03NSAYFEXTJVJW04A7:label",
+            false,
+            "preserved"
+          ],
+          [
+            "01MAAYBR03NSAYFEXTJVJW04A7:lifecycle",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR03NSAYFEXTJVJW04A7:provenance",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR04S0NEM1SN9XJ8A84S:approval",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR04S0NEM1SN9XJ8A84S:conceptOf",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR04S0NEM1SN9XJ8A84S:definition",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR04S0NEM1SN9XJ8A84S:identity",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR04S0NEM1SN9XJ8A84S:label",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR04S0NEM1SN9XJ8A84S:provenance",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR05VRZAZYPB7TBFZC3E:approval",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR05VRZAZYPB7TBFZC3E:domain-range",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR05VRZAZYPB7TBFZC3E:identity",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR05VRZAZYPB7TBFZC3E:label",
+            false,
+            "preserved"
+          ],
+          [
+            "01MAAYBR05VRZAZYPB7TBFZC3E:provenance",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR060MHTW2FMS1MRDKNB:approval",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR060MHTW2FMS1MRDKNB:cardinality",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR060MHTW2FMS1MRDKNB:datatype",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR060MHTW2FMS1MRDKNB:field",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR060MHTW2FMS1MRDKNB:identity",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR060MHTW2FMS1MRDKNB:label",
+            false,
+            "preserved"
+          ],
+          [
+            "01MAAYBR060MHTW2FMS1MRDKNB:provenance",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR071QVVJ0SXFN7DFFX1:approval",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR071QVVJ0SXFN7DFFX1:cardinality",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR071QVVJ0SXFN7DFFX1:datatype",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR071QVVJ0SXFN7DFFX1:field",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR071QVVJ0SXFN7DFFX1:identity",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR071QVVJ0SXFN7DFFX1:label",
+            false,
+            "preserved"
+          ],
+          [
+            "01MAAYBR071QVVJ0SXFN7DFFX1:provenance",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR08GQ9TN6APMAQVDGH2:approval",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR08GQ9TN6APMAQVDGH2:cardinality",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR08GQ9TN6APMAQVDGH2:datatype",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR08GQ9TN6APMAQVDGH2:field",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR08GQ9TN6APMAQVDGH2:identity",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR08GQ9TN6APMAQVDGH2:label",
+            false,
+            "preserved"
+          ],
+          [
+            "01MAAYBR08GQ9TN6APMAQVDGH2:provenance",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR09W7D973DH25R87091:alias",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR09W7D973DH25R87091:allowedStatus",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR09W7D973DH25R87091:approval",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR09W7D973DH25R87091:definition",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR09W7D973DH25R87091:distinctBy",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR09W7D973DH25R87091:identity",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR09W7D973DH25R87091:label",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR09W7D973DH25R87091:period",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR09W7D973DH25R87091:provenance",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR09W7D973DH25R87091:purpose",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR0A6RV9QHY3BS7TV00X:alias",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR0A6RV9QHY3BS7TV00X:allowedStatus",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR0A6RV9QHY3BS7TV00X:approval",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR0A6RV9QHY3BS7TV00X:definition",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR0A6RV9QHY3BS7TV00X:distinctBy",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR0A6RV9QHY3BS7TV00X:identity",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR0A6RV9QHY3BS7TV00X:label",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR0A6RV9QHY3BS7TV00X:period",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR0A6RV9QHY3BS7TV00X:provenance",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR0A6RV9QHY3BS7TV00X:purpose",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR0B139VXJ6QHJN3T8ZE:example",
+            false,
+            "lost"
+          ],
+          [
+            "ontology:approval",
+            true,
+            "lost"
+          ],
+          [
+            "ontology:identity",
+            true,
+            "preserved"
+          ]
+        ],
+        "ontology.ttl": [
+          [
+            "01MAAYBR01M1A69Q7NJD6HZAHA:definition",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR01M1A69Q7NJD6HZAHA:identity",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR01M1A69Q7NJD6HZAHA:label",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR01M1A69Q7NJD6HZAHA:provenance",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR02HMNZGN9EW5M083M0:approval",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR02HMNZGN9EW5M083M0:conceptOf",
+            false,
+            "preserved"
+          ],
+          [
+            "01MAAYBR02HMNZGN9EW5M083M0:definition",
+            false,
+            "preserved"
+          ],
+          [
+            "01MAAYBR02HMNZGN9EW5M083M0:identity",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR02HMNZGN9EW5M083M0:label",
+            false,
+            "preserved"
+          ],
+          [
+            "01MAAYBR02HMNZGN9EW5M083M0:provenance",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR03NSAYFEXTJVJW04A7:definition",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR03NSAYFEXTJVJW04A7:identity",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR03NSAYFEXTJVJW04A7:label",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR03NSAYFEXTJVJW04A7:lifecycle",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR03NSAYFEXTJVJW04A7:provenance",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR04S0NEM1SN9XJ8A84S:approval",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR04S0NEM1SN9XJ8A84S:conceptOf",
+            false,
+            "preserved"
+          ],
+          [
+            "01MAAYBR04S0NEM1SN9XJ8A84S:definition",
+            false,
+            "preserved"
+          ],
+          [
+            "01MAAYBR04S0NEM1SN9XJ8A84S:identity",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR04S0NEM1SN9XJ8A84S:label",
+            false,
+            "preserved"
+          ],
+          [
+            "01MAAYBR04S0NEM1SN9XJ8A84S:provenance",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR05VRZAZYPB7TBFZC3E:approval",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR05VRZAZYPB7TBFZC3E:domain-range",
+            false,
+            "transformed"
+          ],
+          [
+            "01MAAYBR05VRZAZYPB7TBFZC3E:identity",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR05VRZAZYPB7TBFZC3E:label",
+            false,
+            "preserved"
+          ],
+          [
+            "01MAAYBR05VRZAZYPB7TBFZC3E:provenance",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR060MHTW2FMS1MRDKNB:approval",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR060MHTW2FMS1MRDKNB:cardinality",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR060MHTW2FMS1MRDKNB:datatype",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR060MHTW2FMS1MRDKNB:field",
+            false,
+            "preserved"
+          ],
+          [
+            "01MAAYBR060MHTW2FMS1MRDKNB:identity",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR060MHTW2FMS1MRDKNB:label",
+            false,
+            "preserved"
+          ],
+          [
+            "01MAAYBR060MHTW2FMS1MRDKNB:provenance",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR071QVVJ0SXFN7DFFX1:approval",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR071QVVJ0SXFN7DFFX1:cardinality",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR071QVVJ0SXFN7DFFX1:datatype",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR071QVVJ0SXFN7DFFX1:field",
+            false,
+            "preserved"
+          ],
+          [
+            "01MAAYBR071QVVJ0SXFN7DFFX1:identity",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR071QVVJ0SXFN7DFFX1:label",
+            false,
+            "preserved"
+          ],
+          [
+            "01MAAYBR071QVVJ0SXFN7DFFX1:provenance",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR08GQ9TN6APMAQVDGH2:approval",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR08GQ9TN6APMAQVDGH2:cardinality",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR08GQ9TN6APMAQVDGH2:datatype",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR08GQ9TN6APMAQVDGH2:field",
+            false,
+            "preserved"
+          ],
+          [
+            "01MAAYBR08GQ9TN6APMAQVDGH2:identity",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR08GQ9TN6APMAQVDGH2:label",
+            false,
+            "preserved"
+          ],
+          [
+            "01MAAYBR08GQ9TN6APMAQVDGH2:provenance",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR09W7D973DH25R87091:alias",
+            false,
+            "preserved"
+          ],
+          [
+            "01MAAYBR09W7D973DH25R87091:allowedStatus",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR09W7D973DH25R87091:approval",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR09W7D973DH25R87091:definition",
+            false,
+            "preserved"
+          ],
+          [
+            "01MAAYBR09W7D973DH25R87091:distinctBy",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR09W7D973DH25R87091:identity",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR09W7D973DH25R87091:label",
+            false,
+            "preserved"
+          ],
+          [
+            "01MAAYBR09W7D973DH25R87091:period",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR09W7D973DH25R87091:provenance",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR09W7D973DH25R87091:purpose",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR0A6RV9QHY3BS7TV00X:alias",
+            false,
+            "preserved"
+          ],
+          [
+            "01MAAYBR0A6RV9QHY3BS7TV00X:allowedStatus",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR0A6RV9QHY3BS7TV00X:approval",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR0A6RV9QHY3BS7TV00X:definition",
+            false,
+            "preserved"
+          ],
+          [
+            "01MAAYBR0A6RV9QHY3BS7TV00X:distinctBy",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR0A6RV9QHY3BS7TV00X:identity",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR0A6RV9QHY3BS7TV00X:label",
+            false,
+            "preserved"
+          ],
+          [
+            "01MAAYBR0A6RV9QHY3BS7TV00X:period",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR0A6RV9QHY3BS7TV00X:provenance",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR0A6RV9QHY3BS7TV00X:purpose",
+            true,
+            "preserved"
+          ],
+          [
+            "01MAAYBR0B139VXJ6QHJN3T8ZE:example",
+            false,
+            "lost"
+          ],
+          [
+            "ontology:approval",
+            true,
+            "preserved"
+          ],
+          [
+            "ontology:identity",
+            true,
+            "transformed"
+          ]
+        ],
+        "shapes.ttl": [
+          [
+            "01MAAYBR01M1A69Q7NJD6HZAHA:definition",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR01M1A69Q7NJD6HZAHA:identity",
+            true,
+            "transformed"
+          ],
+          [
+            "01MAAYBR01M1A69Q7NJD6HZAHA:label",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR01M1A69Q7NJD6HZAHA:provenance",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR02HMNZGN9EW5M083M0:approval",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR02HMNZGN9EW5M083M0:conceptOf",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR02HMNZGN9EW5M083M0:definition",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR02HMNZGN9EW5M083M0:identity",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR02HMNZGN9EW5M083M0:label",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR02HMNZGN9EW5M083M0:provenance",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR03NSAYFEXTJVJW04A7:definition",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR03NSAYFEXTJVJW04A7:identity",
+            true,
+            "transformed"
+          ],
+          [
+            "01MAAYBR03NSAYFEXTJVJW04A7:label",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR03NSAYFEXTJVJW04A7:lifecycle",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR03NSAYFEXTJVJW04A7:provenance",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR04S0NEM1SN9XJ8A84S:approval",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR04S0NEM1SN9XJ8A84S:conceptOf",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR04S0NEM1SN9XJ8A84S:definition",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR04S0NEM1SN9XJ8A84S:identity",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR04S0NEM1SN9XJ8A84S:label",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR04S0NEM1SN9XJ8A84S:provenance",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR05VRZAZYPB7TBFZC3E:approval",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR05VRZAZYPB7TBFZC3E:domain-range",
+            false,
+            "transformed"
+          ],
+          [
+            "01MAAYBR05VRZAZYPB7TBFZC3E:identity",
+            true,
+            "transformed"
+          ],
+          [
+            "01MAAYBR05VRZAZYPB7TBFZC3E:label",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR05VRZAZYPB7TBFZC3E:provenance",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR060MHTW2FMS1MRDKNB:approval",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR060MHTW2FMS1MRDKNB:cardinality",
+            false,
+            "transformed"
+          ],
+          [
+            "01MAAYBR060MHTW2FMS1MRDKNB:datatype",
+            false,
+            "transformed"
+          ],
+          [
+            "01MAAYBR060MHTW2FMS1MRDKNB:field",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR060MHTW2FMS1MRDKNB:identity",
+            true,
+            "transformed"
+          ],
+          [
+            "01MAAYBR060MHTW2FMS1MRDKNB:label",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR060MHTW2FMS1MRDKNB:provenance",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR071QVVJ0SXFN7DFFX1:approval",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR071QVVJ0SXFN7DFFX1:cardinality",
+            false,
+            "transformed"
+          ],
+          [
+            "01MAAYBR071QVVJ0SXFN7DFFX1:datatype",
+            false,
+            "transformed"
+          ],
+          [
+            "01MAAYBR071QVVJ0SXFN7DFFX1:field",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR071QVVJ0SXFN7DFFX1:identity",
+            true,
+            "transformed"
+          ],
+          [
+            "01MAAYBR071QVVJ0SXFN7DFFX1:label",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR071QVVJ0SXFN7DFFX1:provenance",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR08GQ9TN6APMAQVDGH2:approval",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR08GQ9TN6APMAQVDGH2:cardinality",
+            false,
+            "transformed"
+          ],
+          [
+            "01MAAYBR08GQ9TN6APMAQVDGH2:datatype",
+            false,
+            "transformed"
+          ],
+          [
+            "01MAAYBR08GQ9TN6APMAQVDGH2:field",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR08GQ9TN6APMAQVDGH2:identity",
+            true,
+            "transformed"
+          ],
+          [
+            "01MAAYBR08GQ9TN6APMAQVDGH2:label",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR08GQ9TN6APMAQVDGH2:provenance",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR09W7D973DH25R87091:alias",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR09W7D973DH25R87091:allowedStatus",
+            true,
+            "transformed"
+          ],
+          [
+            "01MAAYBR09W7D973DH25R87091:approval",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR09W7D973DH25R87091:definition",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR09W7D973DH25R87091:distinctBy",
+            true,
+            "transformed"
+          ],
+          [
+            "01MAAYBR09W7D973DH25R87091:identity",
+            true,
+            "transformed"
+          ],
+          [
+            "01MAAYBR09W7D973DH25R87091:label",
+            false,
+            "transformed"
+          ],
+          [
+            "01MAAYBR09W7D973DH25R87091:period",
+            true,
+            "transformed"
+          ],
+          [
+            "01MAAYBR09W7D973DH25R87091:provenance",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR09W7D973DH25R87091:purpose",
+            true,
+            "transformed"
+          ],
+          [
+            "01MAAYBR0A6RV9QHY3BS7TV00X:alias",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR0A6RV9QHY3BS7TV00X:allowedStatus",
+            true,
+            "transformed"
+          ],
+          [
+            "01MAAYBR0A6RV9QHY3BS7TV00X:approval",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR0A6RV9QHY3BS7TV00X:definition",
+            false,
+            "lost"
+          ],
+          [
+            "01MAAYBR0A6RV9QHY3BS7TV00X:distinctBy",
+            true,
+            "transformed"
+          ],
+          [
+            "01MAAYBR0A6RV9QHY3BS7TV00X:identity",
+            true,
+            "transformed"
+          ],
+          [
+            "01MAAYBR0A6RV9QHY3BS7TV00X:label",
+            false,
+            "transformed"
+          ],
+          [
+            "01MAAYBR0A6RV9QHY3BS7TV00X:period",
+            true,
+            "transformed"
+          ],
+          [
+            "01MAAYBR0A6RV9QHY3BS7TV00X:provenance",
+            true,
+            "lost"
+          ],
+          [
+            "01MAAYBR0A6RV9QHY3BS7TV00X:purpose",
+            true,
+            "transformed"
+          ],
+          [
+            "01MAAYBR0B139VXJ6QHJN3T8ZE:example",
+            false,
+            "lost"
+          ],
+          [
+            "ontology:approval",
+            true,
+            "lost"
+          ],
+          [
+            "ontology:identity",
+            true,
+            "lost"
+          ]
+        ]
+      },
+      "graphs": {
+        "declarations.ttl": "202bdc0fba7d4dec4bbac15dbf4169081f803b20bc43c4c8bcf6d37ecffc0f34",
+        "ontology.ttl": "9c7fab4f0517f571bdb9fb9eeb150101418c9d9d6198c53c8b753437066cb6e6",
+        "shapes.ttl": "a92567adb32f1187882914606c10b6557e51bdc88f44a116e3ea3776451b53b2"
+      },
+      "refused_files": [],
+      "repeat_identical": true,
+      "verdicts": {
+        "export-1": {
+          "exit": 0,
+          "verdict": "ok"
+        },
+        "export-2": {
+          "exit": 0,
+          "verdict": "ok"
+        },
+        "export-b": {
+          "exit": 4,
+          "verdict": "refuse:not-approved"
+        }
+      }
+    },
+    "resolve": {
+      "E05a-b": {
+        "exit": 0,
+        "reason": "snapshot-not-approved",
+        "result": "no_match"
+      },
+      "E06-advising": {
+        "approved_digest": "e17ff6c2d14b199ff296eed282003284547fbe7592c0428aaa956966060abe38",
+        "citations": [
+          {
+            "anchor": "roster-path",
+            "family": "dekc",
+            "revision": "66544818b5ea9e77e64e85dc998fcc50a0fb6f8d4bc0588c40bcff72b41897fe",
+            "source_id": "dekc:lineage/registration-to-enrollment-roster"
+          },
+          {
+            "anchor": "outreach-rule",
+            "family": "pkc",
+            "revision": "3b8907d145ca8c58c95b6755b7e869c1614b473c63249acf40e8779b3b43655d",
+            "source_id": "pkc:decision/adr-advising-outreach-enrollment"
+          }
+        ],
+        "exit": 0,
+        "members": [
+          "S001",
+          "S002"
+        ],
+        "result": "resolved",
+        "rule": "01MAAYBR0A6RV9QHY3BS7TV00X",
+        "snapshot_digest": "e17ff6c2d14b199ff296eed282003284547fbe7592c0428aaa956966060abe38"
+      },
+      "E06-census": {
+        "approved_digest": "e17ff6c2d14b199ff296eed282003284547fbe7592c0428aaa956966060abe38",
+        "citations": [
+          {
+            "anchor": "census-rule",
+            "family": "pkc",
+            "revision": "826432128e506d523c675c67a52a0f146ed71a191bf2c21560b44dfee5fa1cec",
+            "source_id": "pkc:decision/adr-annual-census-enrollment"
+          }
+        ],
+        "exit": 0,
+        "members": [
+          "S001"
+        ],
+        "result": "resolved",
+        "rule": "01MAAYBR09W7D973DH25R87091",
+        "snapshot_digest": "e17ff6c2d14b199ff296eed282003284547fbe7592c0428aaa956966060abe38"
+      },
+      "E07-advising-end": {
+        "approved_digest": "e17ff6c2d14b199ff296eed282003284547fbe7592c0428aaa956966060abe38",
+        "citations": [
+          {
+            "anchor": "roster-path",
+            "family": "dekc",
+            "revision": "66544818b5ea9e77e64e85dc998fcc50a0fb6f8d4bc0588c40bcff72b41897fe",
+            "source_id": "dekc:lineage/registration-to-enrollment-roster"
+          },
+          {
+            "anchor": "outreach-rule",
+            "family": "pkc",
+            "revision": "3b8907d145ca8c58c95b6755b7e869c1614b473c63249acf40e8779b3b43655d",
+            "source_id": "pkc:decision/adr-advising-outreach-enrollment"
+          }
+        ],
+        "exit": 0,
+        "members": [
+          "S001",
+          "S002"
+        ],
+        "result": "resolved",
+        "rule": "01MAAYBR0A6RV9QHY3BS7TV00X",
+        "snapshot_digest": "e17ff6c2d14b199ff296eed282003284547fbe7592c0428aaa956966060abe38"
+      },
+      "E07-advising-expired": {
+        "exit": 0,
+        "reason": "no-rule-in-effect",
+        "result": "no_match",
+        "snapshot_digest": "e17ff6c2d14b199ff296eed282003284547fbe7592c0428aaa956966060abe38"
+      },
+      "E07-advising-start": {
+        "approved_digest": "e17ff6c2d14b199ff296eed282003284547fbe7592c0428aaa956966060abe38",
+        "citations": [
+          {
+            "anchor": "roster-path",
+            "family": "dekc",
+            "revision": "66544818b5ea9e77e64e85dc998fcc50a0fb6f8d4bc0588c40bcff72b41897fe",
+            "source_id": "dekc:lineage/registration-to-enrollment-roster"
+          },
+          {
+            "anchor": "outreach-rule",
+            "family": "pkc",
+            "revision": "3b8907d145ca8c58c95b6755b7e869c1614b473c63249acf40e8779b3b43655d",
+            "source_id": "pkc:decision/adr-advising-outreach-enrollment"
+          }
+        ],
+        "exit": 0,
+        "members": [],
+        "result": "resolved",
+        "rule": "01MAAYBR0A6RV9QHY3BS7TV00X",
+        "snapshot_digest": "e17ff6c2d14b199ff296eed282003284547fbe7592c0428aaa956966060abe38"
+      },
+      "E07-census-day-after": {
+        "exit": 0,
+        "reason": "no-rule-in-effect",
+        "result": "no_match",
+        "snapshot_digest": "e17ff6c2d14b199ff296eed282003284547fbe7592c0428aaa956966060abe38"
+      },
+      "E07-missing-date": {
+        "exit": 0,
+        "reason": "missing-as-of",
+        "result": "clarify",
+        "snapshot_digest": "e17ff6c2d14b199ff296eed282003284547fbe7592c0428aaa956966060abe38"
+      },
+      "E07-missing-purpose": {
+        "exit": 0,
+        "options": [
+          "advising-outreach",
+          "annual-census"
+        ],
+        "reason": "missing-purpose",
+        "result": "clarify",
+        "snapshot_digest": "e17ff6c2d14b199ff296eed282003284547fbe7592c0428aaa956966060abe38"
+      },
+      "E07-unknown-term": {
+        "exit": 0,
+        "reason": "unknown-term",
+        "result": "no_match",
+        "snapshot_digest": "e17ff6c2d14b199ff296eed282003284547fbe7592c0428aaa956966060abe38"
+      },
+      "E07-unsupported-purpose": {
+        "exit": 0,
+        "reason": "unsupported-purpose",
+        "result": "no_match",
+        "snapshot_digest": "e17ff6c2d14b199ff296eed282003284547fbe7592c0428aaa956966060abe38"
+      },
+      "E08-reordered": {
+        "equal": true,
+        "exit": 0,
+        "expected_unique": 32000,
+        "missing": [],
+        "observed_unique": 32000,
+        "unexpected": []
+      },
+      "E08-swap": {
+        "equal": false,
+        "exit": 1,
+        "expected_unique": 32000,
+        "missing": [
+          "S32000"
+        ],
+        "observed_unique": 32000,
+        "unexpected": [
+          "S32001"
+        ]
+      },
+      "E09-a-2026-12-16": {
+        "approved_digest": "e17ff6c2d14b199ff296eed282003284547fbe7592c0428aaa956966060abe38",
+        "citations": [
+          {
+            "anchor": "roster-path",
+            "family": "dekc",
+            "revision": "66544818b5ea9e77e64e85dc998fcc50a0fb6f8d4bc0588c40bcff72b41897fe",
+            "source_id": "dekc:lineage/registration-to-enrollment-roster"
+          },
+          {
+            "anchor": "outreach-rule",
+            "family": "pkc",
+            "revision": "3b8907d145ca8c58c95b6755b7e869c1614b473c63249acf40e8779b3b43655d",
+            "source_id": "pkc:decision/adr-advising-outreach-enrollment"
+          }
+        ],
+        "exit": 0,
+        "members": [
+          "S001",
+          "S002"
+        ],
+        "result": "resolved",
+        "rule": "01MAAYBR0A6RV9QHY3BS7TV00X",
+        "snapshot_digest": "e17ff6c2d14b199ff296eed282003284547fbe7592c0428aaa956966060abe38"
+      },
+      "E09-holdout-2026-12-15": {
+        "approved_digest": "b46227ef84c364894031de196a8a3c5bc7f94700611f2ff462d94c383447a630",
+        "citations": [
+          {
+            "anchor": "roster-path",
+            "family": "dekc",
+            "revision": "66544818b5ea9e77e64e85dc998fcc50a0fb6f8d4bc0588c40bcff72b41897fe",
+            "source_id": "dekc:lineage/registration-to-enrollment-roster"
+          },
+          {
+            "anchor": "outreach-rule",
+            "family": "pkc",
+            "revision": "9ad8cecd6d7cfdc4565d3a3ab8bb2bd1728ab6c8627d4ee86fb2b3774550fedb",
+            "source_id": "pkc:decision/adr-advising-outreach-enrollment"
+          }
+        ],
+        "exit": 0,
+        "members": [
+          "S001",
+          "S002"
+        ],
+        "result": "resolved",
+        "rule": "01MAAYBR0A6RV9QHY3BS7TV00X",
+        "snapshot_digest": "b46227ef84c364894031de196a8a3c5bc7f94700611f2ff462d94c383447a630"
+      },
+      "E09-holdout-2026-12-16": {
+        "exit": 0,
+        "reason": "no-rule-in-effect",
+        "result": "no_match",
+        "snapshot_digest": "b46227ef84c364894031de196a8a3c5bc7f94700611f2ff462d94c383447a630"
+      }
+    },
+    "review_text_sha256": "2c628d51d469104dbc079ca224fff4aa52f3ed944a2c25ae24231abf2a5792be"
+  },
+  "package": {
+    "package_digest": "8b188368600e2c640bd7874dcfff77cd9fb134309908d44f89747756c7466da4",
+    "tgz_sha256": "3c03611cd3eb8cb4b05a9e2e9dc4c4051fead00e6a1f6f1635048132302a20f1",
+    "version": "0.1.2"
+  },
+  "run": {
+    "macos": "26.5.1",
+    "os": "Darwin 25.5.0 arm64",
+    "python": "3.13.3",
+    "started": "2026-12-26T18:57:14+00:00"
+  },
+  "schema": "onkc.host-receipt/1",
+  "semantic_digest": "1541d65a552eed915deae76a601c4d1fac0140fb19dd681d8a559862bb49a950",
+  "source_digests": {
+    "a": "e17ff6c2d14b199ff296eed282003284547fbe7592c0428aaa956966060abe38",
+    "b": "31d47c6fc7eadbbe149fadd3a6ff78ea65c26c59899dbacb65debc8d74c3157a",
+    "holdout": "b46227ef84c364894031de196a8a3c5bc7f94700611f2ff462d94c383447a630"
+  },
+  "status": "pass"
+}
