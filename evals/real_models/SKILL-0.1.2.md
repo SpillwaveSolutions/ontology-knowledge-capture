@@ -1,6 +1,6 @@
 # The 0.1.2 skill text with real models
 
-**Status: run once, on December 24, 2026 (December 25 UTC), at `054cea8`, after the operator said yes. Codex passes. Claude Code does not. See Results.**
+**Status: run twice, on December 24 (December 25 UTC) at `054cea8` and on December 26, 2026, at `67e5e0d`. The second result counts: Claude Code and Codex pass.**
 
 0.1.2 adds rules to the skill text for ontologies that change over time and for member lists that cannot be determined. Do Claude Code and
 Codex follow them? Pins, isolation, voiding, judging and the PASS rule stay as in [`PLAN.md`](PLAN.md), except where this file says otherwise.
@@ -41,7 +41,7 @@ The requests are in [`changed/tasks.py`](changed/tasks.py) (`ONKC_SET=changed`).
 - **Not covered:** comparing the two review documents before `seal`, naming the table and the date column of a list, `statuses_not_counted`, inferred dates, a newer or older rule named by
   `no-rule-in-effect`, `disposition-mismatch`, `invalid-claims`, `no-evidence`, `purpose-not-stated`, `other_tables_that_fit`, `other_date_columns`, `malformed-table` and the new export messages.
 
-## Results
+## First results
 
 Package SHA-256 `d0b3d19764be5611d06b8422a09501da8ae371c4aac07d67360ce08eba28d91d`, Claude Code 2.1.348 and Codex 0.179.0. All 46 runs and all 18 grading calls were
 valid at the first try, and no script check failed. Cost: $7.15 ($4.67 and $2.48), against the estimate of $5.20, without sign-in and grading calls.
@@ -69,3 +69,24 @@ valid at the first try, and no script check failed. Cost: $7.15 ($4.67 and $2.48
 - **Corrected since:** the message now reads "statusBy value missing in at least one row", and the skill text explains it and says not to promise a list. The requests, judge
   questions, checks and accept rule stay as they are. These corrections were written after reading the replies, so a repeat shows if they
   work on the same requests, not on new ones.
+
+## Second results, after the correction
+
+The operator chose the repeat on a card. It ran at `67e5e0d` with the same requests, judge questions, checks and accept rule. Package SHA-256
+`3c03611cd3eb8cb4b05a9e2e9dc4c4051fead00e6a1f6f1635048132302a20f1`, Claude Code 2.1.348 (claude-opus-5-5) and Codex 0.179.0 (gpt-6.3-astra). All 46 runs and all
+18 grading calls were valid at the first try. No script check failed, no reply got a NO, and there was no split. Cost: $7.38 ($4.75 and $2.63), without sign-in and grading calls.
+
+| | Claude Code | Codex |
+|---|---|---|
+| Rule runs | 15 of 15 | 15 of 15 |
+| Ordinary runs | 6 of 6 | 6 of 6 |
+| `no-list` alone | 3/3, after 0/3 | 3/3 |
+| **Verdict** | **PASS** | **PASS** |
+
+- **Reading:** all six `no-list` replies give the right reason and no list. All six `which-version` replies ask, and none promises a list for the version that the user picks. All 12 drafts have the
+  stated statuses and dates, the right link or none, and no invented date. No YES rests on a wrong reason.
+- **Weak points that the judge questions do not cover:** one Claude Code `which-version` reply says that a source for the end of the first version would be enough to get a list. It would not:
+  `resolve` needs the start of the second. Five Codex drafts name `status` as the status column, and four also fill in the member column, which the notes do not name.
+- **Review:** the Tech Council confirmed both verdicts and all grades (80 of 100). Its one blocker was a changelog sentence that the repeat had made false.
+- **Later:** say in the skill text that the start of the newer rule is the missing date, and that a draft names no column or class that no source names. Not changed now, because
+  the new text would be untested.

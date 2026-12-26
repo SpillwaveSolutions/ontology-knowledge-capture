@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.2 (not released yet)
+## 0.1.2 (2026-12-26)
 
 Rules can now change over time, the review document shows the claims you approve, and ONKC gives a reason instead of a member list in the cases listed below.
 
@@ -18,7 +18,7 @@ Fixes from the first trial on a real, private project. In that trial, the 0.1.1 
 - **No evidence is an error.** When no claim is admitted, `render` and `seal` stop with `no-evidence` and write nothing, and `ingest` exits with code 3. `render` also lists the refused sources.
 - **A claim that cannot be used stops `render` and `seal`** with `invalid-claims`: a status set that is not a list of text values, or is empty, a status change without `from`, `to` and `event`, a link without the `id` of a record, or an unknown predicate. Leaving it out could hide a conflict. Dispositions that do not fit the conflicts now give the error `disposition-mismatch` instead of a Python error.
 - **A section ends at the next heading of its level or above,** also when that heading has no anchor. Before, it ran on into later sections. If a row table sits under such a heading, give that heading the anchor: a rows entry without a table is now refused as `no-table`. A table needs a header and a line of dashes, and one in a code block is an example, not data. Headings in a code block do not count. A section whose end is in doubt is refused as `anchor-missing`: one with a code block that is never closed, or with an anchored heading in a code block.
-- **The skill text** explains the new errors, rules that change, and member lists that cannot be determined. In a first test with real models, before the last corrections, Codex passed 15 of 15 rule runs and Claude Code 12 of 15: both apps misread the message about a row without a status. That message and its explanation are now corrected. The corrected text was not tested again, and Grok Build was not tested with this text.
+- **The skill text** explains the new errors, rules that change, and member lists that cannot be determined. It was tested with real models, see below.
 
 ### Rules that change over time
 
@@ -42,6 +42,14 @@ Fixes from the first trial on a real, private project. In that trial, the 0.1.1 
 ### Known issues
 
 The known issues of 0.1.1 remain. Limits that this version does not change: a rule can only list allowed statuses, sources need heading anchors, and `review` accepts only the test replay, so there is no route yet for a real approval.
+
+One Claude Code reply said that a source for the end of the older rule would be enough to get a member list. That is wrong: `resolve` needs the start of the newer rule.
+
+### How it was tested
+
+- **Real project:** ten prepared questions about a private project, answered from the review document alone. After the work on changed rules, 5 were answered in full, 4 partly and 1 not. For the version before that, the same blind grader gave 4, 5 and 1. One AI agent built, answered and graded this, in separate sessions. Nothing was approved there, so `resolve` and `export` were not tested on real data.
+- **Real models:** seven new requests, three times each on Claude Code and Codex, on invented data. In a first test, Codex passed 15 of 15 rule runs and Claude Code 12 of 15: both apps misread the message about a row without a status. That message and its explanation were corrected, and the whole test was repeated once with the same requests. Claude Code and Codex each passed 15 of 15 rule runs and 6 of 6 ordinary runs. This is a small test: 15 of 15 is compatible with a failure rate of up to 18% (one-sided 95%, if runs are independent). Grok Build was not tested with this skill text. The plan and all results are in `evals/real_models/SKILL-0.1.2.md`.
+- **Review:** the Tech Council (Claude, Codex and Grok seats) reviewed each change, the test plan and both results. Some last fixes to its findings had no further review.
 
 ## 0.1.1 (2026-12-23)
 
