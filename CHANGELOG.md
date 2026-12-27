@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.2 (2026-12-26)
+## 0.1.2 (2026-12-27)
 
 Rules can now change over time, the review document shows the claims you approve, and ONKC gives a reason instead of a member list in the cases listed below.
 
