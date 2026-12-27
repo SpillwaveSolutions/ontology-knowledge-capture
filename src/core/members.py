@@ -160,12 +160,12 @@ def count(rule: dict, records: list[dict], tables: list[dict], day: _dt.date) ->
     allowed = set(_text(rule, "allowedStatus"))
     alike = {_letters(a) for a in allowed}
     if any(not r.get(status) for r in rows):
-        needs.append("statusBy value in each row")
+        needs.append("statusBy value missing in at least one row")
     if any(r.get(status) and r[status] not in allowed and _letters(r[status]) in alike for r in rows):
         needs.append("statusBy value with the spelling of the rule")
     counted = [r for r in rows if r.get(status) in allowed]
     if date and any(not r.get(date) for r in counted):
-        needs.append("date value in each row that counts")
+        needs.append("date value missing in at least one row that counts")
     others = sorted({c for r in rows for c, v in r.items() if c not in columns.values() and LOOKS_LIKE_A_DATE.fullmatch(str(v))})
     if others and not date:
         needs.append("date column")
@@ -174,7 +174,7 @@ def count(rule: dict, records: list[dict], tables: list[dict], day: _dt.date) ->
     # A row counts only from its date on: a registration that starts later does not exist yet.
     live = [r for r in counted if not date or row_date(r[date]) <= day]
     if any(not r.get(key) for r in live):
-        return {"needs": ["distinctBy value in each row that counts"]}
+        return {"needs": ["distinctBy value missing in at least one row that counts"]}
     members = {r[key] for r in live}
     if len({_plain(m) for m in members}) < len(members):
         return {"needs": ["distinctBy value with one spelling for each member"]}

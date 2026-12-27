@@ -351,20 +351,20 @@ def test_only_a_row_that_counts_needs_its_date_and_key(pack):
     closed.update(effective_date="", member_id="")
     assert ask(snap, "monthly-report", "2026-07-01")["members"] == ["M1"]
     active.update(effective_date="")
-    assert ask(snap, "monthly-report", "2026-07-01")["members_not_determined"] == ["date value in each row that counts"]
+    assert ask(snap, "monthly-report", "2026-07-01")["members_not_determined"] == ["date value missing in at least one row that counts"]
     active.update(effective_date="2026-01-05", member_id="")
-    assert ask(snap, "monthly-report", "2026-07-01")["members_not_determined"] == ["distinctBy value in each row that counts"]
+    assert ask(snap, "monthly-report", "2026-07-01")["members_not_determined"] == ["distinctBy value missing in at least one row that counts"]
 
 
 def test_a_later_row_without_a_key_does_not_stop_an_earlier_date(pack):
     snap = sealed(pack)
     next(r for r in snap["rows"]["membership-rows"]["rows"] if r["member_id"] == "M3").update(member_id="")
     assert ask(snap, "monthly-report", "2026-07-01")["members"] == ["M1"]
-    assert ask(snap, "monthly-report", "2026-07-10")["members_not_determined"] == ["distinctBy value in each row that counts"]
+    assert ask(snap, "monthly-report", "2026-07-10")["members_not_determined"] == ["distinctBy value missing in at least one row that counts"]
 
 
 @pytest.mark.parametrize("status,missing", [
-    ("", "statusBy value in each row"), (None, "statusBy value in each row"),
+    ("", "statusBy value missing in at least one row"), (None, "statusBy value missing in at least one row"),
     ("**active**", "statusBy value with the spelling of the rule"), ("`Active`", "statusBy value with the spelling of the rule"),
     ("Active", "statusBy value with the spelling of the rule"), ("active ", "statusBy value with the spelling of the rule"),
 ])

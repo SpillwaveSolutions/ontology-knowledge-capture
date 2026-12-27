@@ -90,7 +90,7 @@ def test_a_row_that_counts_without_a_date_gives_no_list(exported):
         r[col] = ""
     result = check(manifest, graphs, rows, prof)
     assert result["ok"] and _funding(result)["members"] is None
-    assert _funding(result)["members_not_determined"] == ["date value in each row that counts"]
+    assert _funding(result)["members_not_determined"] == ["date value missing in at least one row that counts"]
 
 
 def test_report_names_the_date_column(exported):

@@ -28,7 +28,8 @@ def test_skill_uses_no_variable_that_only_one_host_expands():
     assert (SKILL.parent / "../../scripts/onkc").resolve() == ROOT / "scripts" / "onkc"
 
 
-def test_missing_python_package_is_named_with_the_install_command(tmp_path):
+def test_missing_python_package_is_named_with_the_install_command(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))  # a private environment that the operator installed must not count
     root = tmp_path / "with space"
     for d in ("src", "scripts"):
         shutil.copytree(ROOT / d, root / d)
