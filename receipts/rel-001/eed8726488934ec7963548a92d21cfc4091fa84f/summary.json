@@ -1,0 +1,152 @@
+{
+  "checks": [
+    {
+      "check": "stage contracts",
+      "detail": "contracts: ok (0 failures) [release gate]",
+      "status": "pass"
+    },
+    {
+      "check": "stage core",
+      "detail": "core: ok (88/88 checks)",
+      "status": "pass"
+    },
+    {
+      "check": "stage outputs",
+      "detail": "outputs: ok (71/71 checks, 0 pending)",
+      "status": "pass"
+    },
+    {
+      "check": "stage host codex",
+      "detail": "host codex: ok (71/71 checks)",
+      "status": "pass"
+    },
+    {
+      "check": "stage host claude-code",
+      "detail": "host claude-code: ok (71/71 checks)",
+      "status": "pass"
+    },
+    {
+      "check": "stage host grok-build",
+      "detail": "host grok-build: ok (71/71 checks)",
+      "status": "pass"
+    },
+    {
+      "check": "receipt codex",
+      "status": "pass"
+    },
+    {
+      "check": "receipt claude-code",
+      "status": "pass"
+    },
+    {
+      "check": "receipt grok-build",
+      "status": "pass"
+    },
+    {
+      "check": "hosts bind to this implementation_commit",
+      "status": "pass"
+    },
+    {
+      "check": "hosts bind to this lock_sha256",
+      "status": "pass"
+    },
+    {
+      "check": "hosts bind to this fixture_manifest_sha256",
+      "status": "pass"
+    },
+    {
+      "check": "hosts installed the same package",
+      "status": "pass"
+    },
+    {
+      "check": "hosts agree on every semantic outcome",
+      "status": "pass"
+    },
+    {
+      "check": "hosts exported the same bytes",
+      "status": "pass"
+    },
+    {
+      "check": "control: a flipped expected member fails only 'E06-advising members'",
+      "status": "pass"
+    },
+    {
+      "check": "control: a flipped expected graph fails only 'E11 ontology.ttl canonical graph'",
+      "status": "pass"
+    },
+    {
+      "check": "editor receipt",
+      "detail": "evidence/protege/85bcb2cd6361c69f067732106a155261f19e7197a3341e7fbf5e69f19fb12892.json",
+      "status": "pass"
+    },
+    {
+      "check": "cases E01 to E12, with E05a and E05b, all observed",
+      "status": "pass"
+    }
+  ],
+  "fixture_manifest_sha256": "34cf6fd4b81792242c135cb3f38d64c51ac37779e9adfa0f9960cd67a4497775",
+  "implementation_commit": "eed8726488934ec7963548a92d21cfc4091fa84f",
+  "lock_sha256": "6a008597ab9f8880febf505c7de1ff44a642d2cd741519fbde145e2dc7d58636",
+  "receipts": {
+    "claude-code": {
+      "host_version": "2.1.348 (Claude Code)",
+      "path": "claude-code.json",
+      "semantic_digest": "1541d65a552eed915deae76a601c4d1fac0140fb19dd681d8a559862bb49a950",
+      "sha256": "64ab402d75b5f621f4dd5e116201d3c04cc4f7a73509b151f1796b7c3815ffba",
+      "status": "pass"
+    },
+    "codex": {
+      "host_version": "codex-cli 0.179.0",
+      "path": "codex.json",
+      "semantic_digest": "1541d65a552eed915deae76a601c4d1fac0140fb19dd681d8a559862bb49a950",
+      "sha256": "a9a8d8c0b7aff5f0810cb16c75293c14394511fad3c01092184bd78a0099df04",
+      "status": "pass"
+    },
+    "grok-build": {
+      "host_version": "grok 2.0.15 (f5c6f2a85b5a, public 1.0.106) [unified]",
+      "path": "grok-build.json",
+      "semantic_digest": "1541d65a552eed915deae76a601c4d1fac0140fb19dd681d8a559862bb49a950",
+      "sha256": "375ccd8692573e7282c4d23e86d9f8103ffa4060c17e2611408efdb277aff224",
+      "status": "pass"
+    }
+  },
+  "schema": "onkc.conformance-summary/1",
+  "source_digests": {
+    "a": "e17ff6c2d14b199ff296eed282003284547fbe7592c0428aaa956966060abe38",
+    "b": "31d47c6fc7eadbbe149fadd3a6ff78ea65c26c59899dbacb65debc8d74c3157a",
+    "holdout": "b46227ef84c364894031de196a8a3c5bc7f94700611f2ff462d94c383447a630"
+  },
+  "stages": {
+    "contracts": {
+      "command": "./scripts/conformance contracts --offline --release",
+      "exit": 0,
+      "last_line": "contracts: ok (0 failures) [release gate]"
+    },
+    "core": {
+      "command": "./scripts/conformance core --offline",
+      "exit": 0,
+      "last_line": "core: ok (88/88 checks)"
+    },
+    "host claude-code": {
+      "command": "./scripts/conformance host claude-code --offline",
+      "exit": 0,
+      "last_line": "host claude-code: ok (71/71 checks)"
+    },
+    "host codex": {
+      "command": "./scripts/conformance host codex --offline",
+      "exit": 0,
+      "last_line": "host codex: ok (71/71 checks)"
+    },
+    "host grok-build": {
+      "command": "./scripts/conformance host grok-build --offline",
+      "exit": 0,
+      "last_line": "host grok-build: ok (71/71 checks)"
+    },
+    "outputs": {
+      "command": "./scripts/conformance outputs --offline",
+      "exit": 0,
+      "last_line": "outputs: ok (71/71 checks, 0 pending)"
+    }
+  },
+  "verdict": "pass"
+}
