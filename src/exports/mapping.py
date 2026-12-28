@@ -84,13 +84,18 @@ def _v(rec, pred):
     return None if x is None else x.get("value", x.get("id"))
 
 
-def build_graphs(manifest: dict, digest: str, title: str, prof: Profile) -> dict:
-    """manifest is the sealed snapshot manifest (ontology_id plus records)."""
+def approval_status(approval: dict | None) -> str:
+    """The status that the files carry. Only a signed approval is "approved"."""
+    return "approved" if approval and approval["kind"] == "signed" else "test-approved"
+
+
+def build_graphs(manifest: dict, digest: str, title: str, prof: Profile, status: str = "test-approved") -> dict:
+    """manifest is the sealed snapshot manifest (ontology_id plus records). status comes from approval_status."""
     by = {r["id"]: r for r in manifest["records"]}
     ont_id = manifest["ontology_id"]
     P, R = prof.p, prof.iri
     ont = R(ont_id)
-    approved = lit("approved")
+    approved = lit(status)
     o, d, s = [], [], []
     kinds = lambda k: sorted((r for r in by.values() if r["kind"] == k), key=lambda r: r["id"])  # noqa: E731
 

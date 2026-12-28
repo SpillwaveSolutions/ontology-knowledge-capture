@@ -100,6 +100,15 @@ def loops(claims) -> set[str]:
     return out
 
 
+def conflict_groups(claims) -> list[dict]:
+    """Claims that give one subject more than one value where only one can hold."""
+    groups: dict = {}
+    for c in claims:
+        groups.setdefault((c["subject"], c["predicate"]), []).append(c)
+    return [{"id": conflict_group_id(s, p), "subject": s, "predicate": p, "claims": sorted(c["id"] for c in cs)}
+            for (s, p), cs in sorted(groups.items()) if p in SINGLE_VALUED and len({jcs(c["object"]) for c in cs}) > 1]
+
+
 def ingest(manifest: dict, fixture_root: Path, scope: EvidenceScope, reader: SourceReader | None = None,
            drafted_by: str = "extractor") -> dict:
     """Admit every authorized, pinned assertion as a candidate claim.
@@ -153,16 +162,10 @@ def ingest(manifest: dict, fixture_root: Path, scope: EvidenceScope, reader: Sou
     for i in loops(claims.values()):
         refusals.append({"entry_id": None, "reason": "replaces-loop", "predicate": "replaces", "subject": i,
                          "ref": "ref_" + digest([i, "replaces"])[:16]})
-    groups: dict = {}
+    conflicts = conflict_groups(claims.values())
+    group_of = {i: g["id"] for g in conflicts for i in g["claims"]}
     for c in claims.values():
-        groups.setdefault((c["subject"], c["predicate"]), []).append(c)
-    conflicts = []
-    for (s, p), cs in sorted(groups.items()):
-        if p in SINGLE_VALUED and len({jcs(c["object"]) for c in cs}) > 1:
-            gid = conflict_group_id(s, p)
-            for c in cs:
-                c["conflict_group"] = gid
-            conflicts.append({"id": gid, "subject": s, "predicate": p, "claims": sorted(c["id"] for c in cs)})
+        c["conflict_group"] = group_of.get(c["id"])
     if len(scopes) > 1:
         raise ValueError("one ingest must use one requested scope")
     return {

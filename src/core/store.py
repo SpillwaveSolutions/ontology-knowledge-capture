@@ -137,6 +137,8 @@ class Store:
                 st = signed.check(rec, people)
             except signed.DecisionError as e:
                 p = {"line": n, "reason": str(e)}
+                if str(e) == "cannot-check-signature":
+                    return {}, [p]  # this line could be a no, so no yes counts until it can be checked
                 if str(e) == "withdrawn":
                     p["decision_id"] = signed.decision_id(rec["statement"])
                 problems.append(p)
@@ -145,22 +147,26 @@ class Store:
             if st["snapshot_digest"] not in latest or rank > latest[st["snapshot_digest"]][0]:
                 latest[st["snapshot_digest"]] = (rank, rec)
         yes = [r for _, r in sorted(latest.values(), key=lambda x: x[0]) if r["statement"]["decision"] == "approved"]
+        if _repositories(yes) > 1:
+            problems.append({"reason": "several-repositories"})
         return {r["statement"]["snapshot_digest"]: r for r in yes}, problems
 
     def problems(self) -> list[dict]:
         """Why lines of the log do not count. Always empty in a folder made for tests."""
         return [] if self.test else self._signed()[1]
 
-    def decision(self, d: str) -> dict | None:
-        """The signed approval that stands for this digest, as it was signed."""
-        return None if self.test else self._signed()[0].get(d)
+    def standing(self, d: str) -> tuple[dict | None, dict | None]:
+        """(how this digest was approved, the signed decision itself), from one reading of the log.
+
+        The first is {"kind": "test"}, or who signed it and where, or None if the digest is not approved. The second is
+        None for a test."""
+        if self.test:
+            return ({"kind": "test"} if d in self._replayed() else None), None
+        rec = self._signed()[0].get(d)
+        return (signed.summary(rec["statement"]), rec) if rec else (None, None)
 
     def approval(self, d: str) -> dict | None:
-        """How this digest was approved: {"kind": "test"}, or who signed it and where. None if it is not approved."""
-        if self.test:
-            return {"kind": "test"} if self.is_approved(d) else None
-        rec = self.decision(d)
-        return signed.summary(rec["statement"]) if rec else None
+        return self.standing(d)[0]
 
     def approved(self) -> list[str]:
         """Digests with a standing approval, the oldest approval first."""
@@ -187,24 +193,40 @@ class Store:
         return d in self.approved()
 
     def current(self) -> str | None:
-        """The most recently approved digest, or None. Returns and rejections never change it."""
-        a = self.approved()
+        """The most recently approved digest, or None. Returns and rejections never change it.
+
+        None too if the approvals are for more than one repository: a version of another project could be the latest."""
+        if self.test:
+            a = self._replayed()
+        else:
+            found = self._signed()[0]
+            a = list(found) if _repositories(found.values()) == 1 else []
         return a[-1] if a else None
 
     def read_approved(self, d: str | None = None) -> dict:
-        """Read an approved snapshot. A request for a specific unapproved digest fails closed;
+        return self.read(d)[0]
+
+    def read(self, d: str | None = None) -> tuple[dict, dict]:
+        """Read an approved snapshot, with how it was approved. A request for a specific unapproved digest fails closed;
         it never falls back to another revision."""
         if d is None:
             d = self.current()
             if d is None:
                 raise StoreError("snapshot-not-approved")
-        if not self.is_approved(d):
+        approval = self.approval(d)
+        if approval is None:
             raise StoreError("snapshot-not-approved")
         snap = self.get(d)
         if snap.get("blocked"):
             # An undisposed conflict means the revision cannot be used, whatever the log says.
             raise StoreError("snapshot-blocked")
-        return snap
+        if not self.test:
+            check_document(snap)
+        return snap, approval
+
+
+def _repositories(records) -> int:
+    return len({r["statement"]["repository"] for r in records})
 
 
 def check_document(snap: dict) -> None:

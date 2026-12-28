@@ -1,6 +1,6 @@
 <https://ns.spillwave.com/onkc/01MAAYBR00Y8MEQB3W2P092EDY> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#ConceptScheme> .
 <https://ns.spillwave.com/onkc/01MAAYBR00Y8MEQB3W2P092EDY> <http://www.w3.org/2004/02/skos/core#prefLabel> "Enrollment ontology"@en .
-<https://ns.spillwave.com/onkc/01MAAYBR00Y8MEQB3W2P092EDY> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/approvalStatus> "approved" .
+<https://ns.spillwave.com/onkc/01MAAYBR00Y8MEQB3W2P092EDY> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/approvalStatus> "test-approved" .
 <https://ns.spillwave.com/onkc/01MAAYBR00Y8MEQB3W2P092EDY> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/approvedDigest> "e17ff6c2d14b199ff296eed282003284547fbe7592c0428aaa956966060abe38" .
 <https://ns.spillwave.com/onkc/01MAAYBR00Y8MEQB3W2P092EDY> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/profile> "rel001-export-v1" .
 <https://ns.spillwave.com/onkc/01MAAYBR01M1A69Q7NJD6HZAHA> <http://purl.org/dc/terms/source> "dekc:dekc:table/enrollment.registration@8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490#registration-grain" .
@@ -10,7 +10,7 @@
 <https://ns.spillwave.com/onkc/01MAAYBR02HMNZGN9EW5M083M0> <http://www.w3.org/2004/02/skos/core#inScheme> <https://ns.spillwave.com/onkc/01MAAYBR00Y8MEQB3W2P092EDY> .
 <https://ns.spillwave.com/onkc/01MAAYBR02HMNZGN9EW5M083M0> <http://www.w3.org/2004/02/skos/core#prefLabel> "Student"@en .
 <https://ns.spillwave.com/onkc/01MAAYBR02HMNZGN9EW5M083M0> <https://ns.spillwave.com/onkc/01MAAYBR05VRZAZYPB7TBFZC3E> <https://ns.spillwave.com/onkc/01MAAYBR04S0NEM1SN9XJ8A84S> .
-<https://ns.spillwave.com/onkc/01MAAYBR02HMNZGN9EW5M083M0> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/approvalStatus> "approved" .
+<https://ns.spillwave.com/onkc/01MAAYBR02HMNZGN9EW5M083M0> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/approvalStatus> "test-approved" .
 <https://ns.spillwave.com/onkc/01MAAYBR02HMNZGN9EW5M083M0> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/conceptOf> <https://ns.spillwave.com/onkc/01MAAYBR01M1A69Q7NJD6HZAHA> .
 <https://ns.spillwave.com/onkc/01MAAYBR03NSAYFEXTJVJW04A7> <http://purl.org/dc/terms/source> "dekc:dekc:table/enrollment.registration@8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490#registration-grain" .
 <https://ns.spillwave.com/onkc/01MAAYBR03NSAYFEXTJVJW04A7> <http://purl.org/dc/terms/source> "dekc:dekc:table/enrollment.registration@8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490#registration-status-lifecycle" .
@@ -19,26 +19,26 @@
 <https://ns.spillwave.com/onkc/01MAAYBR04S0NEM1SN9XJ8A84S> <http://www.w3.org/2004/02/skos/core#definition> "One row per registration of a student, with its status and the day that status takes effect."@en .
 <https://ns.spillwave.com/onkc/01MAAYBR04S0NEM1SN9XJ8A84S> <http://www.w3.org/2004/02/skos/core#inScheme> <https://ns.spillwave.com/onkc/01MAAYBR00Y8MEQB3W2P092EDY> .
 <https://ns.spillwave.com/onkc/01MAAYBR04S0NEM1SN9XJ8A84S> <http://www.w3.org/2004/02/skos/core#prefLabel> "Registration"@en .
-<https://ns.spillwave.com/onkc/01MAAYBR04S0NEM1SN9XJ8A84S> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/approvalStatus> "approved" .
+<https://ns.spillwave.com/onkc/01MAAYBR04S0NEM1SN9XJ8A84S> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/approvalStatus> "test-approved" .
 <https://ns.spillwave.com/onkc/01MAAYBR04S0NEM1SN9XJ8A84S> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/conceptOf> <https://ns.spillwave.com/onkc/01MAAYBR03NSAYFEXTJVJW04A7> .
 <https://ns.spillwave.com/onkc/01MAAYBR05VRZAZYPB7TBFZC3E> <http://purl.org/dc/terms/source> "dekc:dekc:table/enrollment.registration@8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490#registration-grain" .
 <https://ns.spillwave.com/onkc/01MAAYBR05VRZAZYPB7TBFZC3E> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/1999/02/22-rdf-syntax-ns#Property> .
 <https://ns.spillwave.com/onkc/01MAAYBR05VRZAZYPB7TBFZC3E> <http://www.w3.org/2000/01/rdf-schema#label> "registers for"@en .
-<https://ns.spillwave.com/onkc/01MAAYBR05VRZAZYPB7TBFZC3E> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/approvalStatus> "approved" .
+<https://ns.spillwave.com/onkc/01MAAYBR05VRZAZYPB7TBFZC3E> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/approvalStatus> "test-approved" .
 <https://ns.spillwave.com/onkc/01MAAYBR060MHTW2FMS1MRDKNB> <http://purl.org/dc/terms/source> "dekc:dekc:table/enrollment.registration@8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490#registration-grain" .
 <https://ns.spillwave.com/onkc/01MAAYBR060MHTW2FMS1MRDKNB> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/1999/02/22-rdf-syntax-ns#Property> .
 <https://ns.spillwave.com/onkc/01MAAYBR060MHTW2FMS1MRDKNB> <http://www.w3.org/2000/01/rdf-schema#label> "student id"@en .
-<https://ns.spillwave.com/onkc/01MAAYBR060MHTW2FMS1MRDKNB> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/approvalStatus> "approved" .
+<https://ns.spillwave.com/onkc/01MAAYBR060MHTW2FMS1MRDKNB> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/approvalStatus> "test-approved" .
 <https://ns.spillwave.com/onkc/01MAAYBR060MHTW2FMS1MRDKNB> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/field> "registration.student_id" .
 <https://ns.spillwave.com/onkc/01MAAYBR071QVVJ0SXFN7DFFX1> <http://purl.org/dc/terms/source> "dekc:dekc:table/enrollment.registration@8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490#registration-grain" .
 <https://ns.spillwave.com/onkc/01MAAYBR071QVVJ0SXFN7DFFX1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/1999/02/22-rdf-syntax-ns#Property> .
 <https://ns.spillwave.com/onkc/01MAAYBR071QVVJ0SXFN7DFFX1> <http://www.w3.org/2000/01/rdf-schema#label> "status"@en .
-<https://ns.spillwave.com/onkc/01MAAYBR071QVVJ0SXFN7DFFX1> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/approvalStatus> "approved" .
+<https://ns.spillwave.com/onkc/01MAAYBR071QVVJ0SXFN7DFFX1> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/approvalStatus> "test-approved" .
 <https://ns.spillwave.com/onkc/01MAAYBR071QVVJ0SXFN7DFFX1> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/field> "registration.status" .
 <https://ns.spillwave.com/onkc/01MAAYBR08GQ9TN6APMAQVDGH2> <http://purl.org/dc/terms/source> "dekc:dekc:table/enrollment.registration@8b47c2093f88d183ee10c796f63d7e6a870ccd0f52032107130d6a4049100490#registration-grain" .
 <https://ns.spillwave.com/onkc/01MAAYBR08GQ9TN6APMAQVDGH2> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/1999/02/22-rdf-syntax-ns#Property> .
 <https://ns.spillwave.com/onkc/01MAAYBR08GQ9TN6APMAQVDGH2> <http://www.w3.org/2000/01/rdf-schema#label> "effective date"@en .
-<https://ns.spillwave.com/onkc/01MAAYBR08GQ9TN6APMAQVDGH2> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/approvalStatus> "approved" .
+<https://ns.spillwave.com/onkc/01MAAYBR08GQ9TN6APMAQVDGH2> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/approvalStatus> "test-approved" .
 <https://ns.spillwave.com/onkc/01MAAYBR08GQ9TN6APMAQVDGH2> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/field> "registration.effective_date" .
 <https://ns.spillwave.com/onkc/01MAAYBR09W7D973DH25R87091> <http://purl.org/dc/terms/source> "pkc:pkc:decision/adr-annual-census-enrollment@826432128e506d523c675c67a52a0f146ed71a191bf2c21560b44dfee5fa1cec#census-rule" .
 <https://ns.spillwave.com/onkc/01MAAYBR09W7D973DH25R87091> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/ScopedRule> .
@@ -48,7 +48,7 @@
 <https://ns.spillwave.com/onkc/01MAAYBR09W7D973DH25R87091> <http://www.w3.org/2004/02/skos/core#prefLabel> "Annual census enrollment"@en .
 <https://ns.spillwave.com/onkc/01MAAYBR09W7D973DH25R87091> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/allowedStatus> "registered" .
 <https://ns.spillwave.com/onkc/01MAAYBR09W7D973DH25R87091> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/appliesTo> <https://ns.spillwave.com/onkc/01MAAYBR03NSAYFEXTJVJW04A7> .
-<https://ns.spillwave.com/onkc/01MAAYBR09W7D973DH25R87091> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/approvalStatus> "approved" .
+<https://ns.spillwave.com/onkc/01MAAYBR09W7D973DH25R87091> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/approvalStatus> "test-approved" .
 <https://ns.spillwave.com/onkc/01MAAYBR09W7D973DH25R87091> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/distinctBy> <https://ns.spillwave.com/onkc/01MAAYBR060MHTW2FMS1MRDKNB> .
 <https://ns.spillwave.com/onkc/01MAAYBR09W7D973DH25R87091> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/purpose> "annual-census" .
 <https://ns.spillwave.com/onkc/01MAAYBR09W7D973DH25R87091> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/statusBy> <https://ns.spillwave.com/onkc/01MAAYBR071QVVJ0SXFN7DFFX1> .
@@ -64,7 +64,7 @@
 <https://ns.spillwave.com/onkc/01MAAYBR0A6RV9QHY3BS7TV00X> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/allowedStatus> "on-leave" .
 <https://ns.spillwave.com/onkc/01MAAYBR0A6RV9QHY3BS7TV00X> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/allowedStatus> "registered" .
 <https://ns.spillwave.com/onkc/01MAAYBR0A6RV9QHY3BS7TV00X> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/appliesTo> <https://ns.spillwave.com/onkc/01MAAYBR03NSAYFEXTJVJW04A7> .
-<https://ns.spillwave.com/onkc/01MAAYBR0A6RV9QHY3BS7TV00X> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/approvalStatus> "approved" .
+<https://ns.spillwave.com/onkc/01MAAYBR0A6RV9QHY3BS7TV00X> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/approvalStatus> "test-approved" .
 <https://ns.spillwave.com/onkc/01MAAYBR0A6RV9QHY3BS7TV00X> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/distinctBy> <https://ns.spillwave.com/onkc/01MAAYBR060MHTW2FMS1MRDKNB> .
 <https://ns.spillwave.com/onkc/01MAAYBR0A6RV9QHY3BS7TV00X> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/purpose> "advising-outreach" .
 <https://ns.spillwave.com/onkc/01MAAYBR0A6RV9QHY3BS7TV00X> <https://ns.spillwave.com/onkc/profile/rel001-export-v1/statusBy> <https://ns.spillwave.com/onkc/01MAAYBR071QVVJ0SXFN7DFFX1> .

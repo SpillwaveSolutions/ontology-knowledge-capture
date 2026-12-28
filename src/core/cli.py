@@ -118,10 +118,10 @@ def main(argv=None) -> int:
     if a.cmd == "resolve":
         store = Store(Path(a.state))
         try:
-            snap = store.read_approved(a.digest)
+            snap, approval = store.read(a.digest)
         except StoreError as e:
             out = resolve(None, a.term, a.purpose, a.as_of, approved=False)
-            if str(e) in ("rows-not-bound", "invalid-digest", "snapshot-blocked", "stored snapshot fails its digest"):
+            if str(e) in ("rows-not-bound", "invalid-digest", "snapshot-blocked", "review-text-mismatch", "stored snapshot fails its digest"):
                 out["reason"] = str(e).replace(" ", "-")
             if problems := store.problems():
                 out["approval_problems"] = problems
@@ -129,7 +129,7 @@ def main(argv=None) -> int:
             return 0
         tables = list(snap.get("rows", {}).values())
         out = resolve(snap, a.term, a.purpose, a.as_of, approved=True, tables=tables)
-        _print(out | {"approval": store.approval(snap["digest"])})
+        _print(out | {"approval": approval})
         return 0
     if a.cmd == "compare":
         r = compare(_ids(a.expected), _ids(a.observed))

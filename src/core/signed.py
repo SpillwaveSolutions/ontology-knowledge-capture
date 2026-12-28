@@ -8,14 +8,13 @@ from __future__ import annotations
 
 import base64
 import datetime as _dt
+import os
 import re
 import struct
 import subprocess
-import tempfile
-from pathlib import Path
 
 from .canon import digest, jcs
-from .stewards import HEX64_RE, ID_RE, REPOSITORY_RE
+from .stewards import HEX64_RE, ID_RE, REPOSITORY_RE, strings
 
 ENVELOPE = "onkc.signed-decision/1"
 SCHEMA = "onkc.decision-statement/1"
@@ -28,6 +27,7 @@ TIME = "%Y-%m-%dT%H:%M:%SZ"
 CLOCK_SLACK = _dt.timedelta(minutes=5)
 BEGIN, END = "-----BEGIN SSH SIGNATURE-----", "-----END SSH SIGNATURE-----"
 TOUCHED = 0x01
+MAX_KEYS_TEXT = 12000  # fits in a pipe on macOS and Linux
 
 
 class DecisionError(ValueError):
@@ -77,17 +77,6 @@ def _well_formed(rec) -> bool:
                 and HEX64_RE.fullmatch(st["snapshot_digest"]) and ID_RE.fullmatch(st["steward"]) and st["pr"] < 2**53)
 
 
-def _strings(b: bytes, n: int) -> tuple[list[bytes], bytes]:
-    out = []
-    for _ in range(n):
-        size = struct.unpack(">I", b[:4])[0]
-        if len(b) < 4 + size:
-            raise ValueError("short")
-        out.append(b[4:4 + size])
-        b = b[4 + size:]
-    return out, b
-
-
 def _open(signature: str) -> tuple[str, bool]:
     """The signature in one normal form, and its touch flag. ValueError if it is not a signature by a hardware key."""
     lines = signature.strip().splitlines()
@@ -96,8 +85,8 @@ def _open(signature: str) -> tuple[str, bool]:
     raw = base64.b64decode("".join(lines[1:-1]), validate=True)
     if raw[:10] != b"SSHSIG" + struct.pack(">I", 1):
         raise ValueError("header")
-    fields, rest = _strings(raw[10:], 5)  # public key, namespace, reserved, hash, signature
-    (kind, _), tail = _strings(fields[4], 2)
+    fields, rest = strings(raw[10:], 5)  # public key, namespace, reserved, hash, signature
+    (kind, _), tail = strings(fields[4], 2)
     if rest or not kind.startswith(b"sk-") or len(tail) != 5:  # flags, then a 4-byte counter
         raise ValueError("signature")
     text = base64.b64encode(raw).decode()
@@ -106,16 +95,27 @@ def _open(signature: str) -> tuple[str, bool]:
 
 
 def _verify(message: bytes, armored: str, who: str, keys: list[str]) -> bool:
-    with tempfile.TemporaryDirectory(prefix="onkc-verify-") as tmp:
-        allowed, sig = Path(tmp) / "allowed", Path(tmp) / "sig"
-        allowed.write_text("".join(f'{who} namespaces="{NAMESPACE}" {k}\n' for k in keys), encoding="ascii")
-        sig.write_text(armored, encoding="ascii")
-        try:
-            r = subprocess.run([SSH_KEYGEN, "-Y", "verify", "-f", str(allowed), "-I", who, "-n", NAMESPACE, "-s", str(sig)],
-                               input=message, capture_output=True, timeout=30, env={"LC_ALL": "C"})
-        except (OSError, subprocess.TimeoutExpired):
-            raise DecisionError("cannot-check-signature")
-    return r.returncode == 0
+    """Ask ssh-keygen. It gets the trusted keys and the signature through pipes: another program of the same user could
+    change a file between the moment that ONKC writes it and the moment that ssh-keygen reads it."""
+    allowed = "".join(f'{who} namespaces="{NAMESPACE}" {k}\n' for k in keys)
+    if len(allowed) > MAX_KEYS_TEXT or len(armored) > MAX_KEYS_TEXT:
+        raise DecisionError("cannot-check-signature")
+    fds = []
+    try:
+        for text in (allowed, armored):
+            r, w = os.pipe()
+            fds.append(r)
+            with open(w, "wb") as f:
+                f.write(text.encode("ascii"))
+        done = subprocess.run([SSH_KEYGEN, "-Y", "verify", "-f", f"/dev/fd/{fds[0]}", "-I", who, "-n", NAMESPACE,
+                               "-s", f"/dev/fd/{fds[1]}"],
+                              input=message, capture_output=True, timeout=30, env={"LC_ALL": "C"}, pass_fds=fds)
+    except (OSError, subprocess.TimeoutExpired):
+        raise DecisionError("cannot-check-signature")
+    finally:
+        for fd in fds:
+            os.close(fd)
+    return done.returncode == 0
 
 
 def check(rec, people: dict) -> dict:
@@ -137,7 +137,7 @@ def check(rec, people: dict) -> dict:
         raise DecisionError("not-a-steward")
     if st["repository"] not in who["repositories"]:
         raise DecisionError("not-a-steward-here")
-    if decision_id(st) in people["withdrawn"]:
+    if {decision_id(st), st["snapshot_digest"]} & people["withdrawn"]:
         raise DecisionError("withdrawn")
     if not _verify(statement_bytes(st), armored, st["steward"], who["public_keys"]):
         raise DecisionError("bad-signature")

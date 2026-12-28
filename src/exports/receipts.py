@@ -94,7 +94,7 @@ def _lost(reason):
     return {"outcome": "lost", "target": None, "reason": reason}
 
 
-def probe(fname: str, g: G, c: dict, by: dict, digest: str, prof: Profile) -> dict:
+def probe(fname: str, g: G, c: dict, by: dict, digest: str, prof: Profile, status: str) -> dict:
     P = prof.vocab
     facet = c["construct"].split(":", 1)[1]
     x = prof.iri(c["subject"])
@@ -111,7 +111,7 @@ def probe(fname: str, g: G, c: dict, by: dict, digest: str, prof: Profile) -> di
             return _ok("transformed", "skos:ConceptScheme + prof:approvedDigest", "version carried as digest")
         return _lost("file carries no ontology header")
     if c["construct"] == "ontology:approval":
-        if Lit(digest) in g.objs(x, P + "approvedDigest") and Lit("approved") in g.objs(x, P + "approvalStatus"):
+        if Lit(digest) in g.objs(x, P + "approvedDigest") and Lit(status) in g.objs(x, P + "approvalStatus"):
             return _ok("preserved", "prof:approvedDigest + prof:approvalStatus")
         return _lost("no approved digest and status in this file" if not decl
                      else "OWL declaration allowlist carries no approval")
@@ -143,7 +143,7 @@ def probe(fname: str, g: G, c: dict, by: dict, digest: str, prof: Profile) -> di
             return _ok("transformed", "rdfs:comment")
         return _lost("no definition for this subject in this file")
     if facet == "approval":
-        if Lit("approved") in g.objs(x, P + "approvalStatus"):
+        if Lit(status) in g.objs(x, P + "approvalStatus"):
             return _ok("preserved", "prof:approvalStatus")
         return _lost("no approval status for this subject in this file")
     if facet == "conceptOf":
@@ -228,7 +228,7 @@ def _rule_probe(facet, g: G, x, rec, shape_of, prof: Profile, records: list) -> 
     return _lost("distinct grain missing or changed" if on_rule or on_shape else "rule not in this file")
 
 
-def receipts(manifest: dict, digest: str, graphs: dict, artifact_sha: dict, prof: Profile) -> dict:
+def receipts(manifest: dict, digest: str, graphs: dict, artifact_sha: dict, prof: Profile, status: str) -> dict:
     """One deterministic receipt per file. `graphs` maps file name to parsed triples."""
     by = {r["id"]: r for r in manifest["records"]}
     inv = inventory(manifest)
@@ -237,7 +237,7 @@ def receipts(manifest: dict, digest: str, graphs: dict, artifact_sha: dict, prof
         g = G(graphs[f])
         rows = []
         for c in inv:
-            rows.append({"construct": c["construct"], "material": c["material"], **probe(f, g, c, by, digest, prof)})
+            rows.append({"construct": c["construct"], "material": c["material"], **probe(f, g, c, by, digest, prof, status)})
         out[f] = {"schema": RECEIPT_SCHEMA, "file": f,
                   "source": {"ontology_id": manifest["ontology_id"], "snapshot_digest": digest},
                   "profile": {"id": prof.id, "version": prof.version, "namespace": prof.ns,

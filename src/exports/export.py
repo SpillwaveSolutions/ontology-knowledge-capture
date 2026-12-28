@@ -20,7 +20,7 @@ from core.snapshot import value  # noqa: E402
 from views.render import render  # noqa: E402
 
 from . import fidelity, receipts as rc  # noqa: E402
-from .mapping import FILES, Profile, build_graphs, title_of  # noqa: E402
+from .mapping import FILES, Profile, approval_status, build_graphs, title_of  # noqa: E402
 from .terms import IRI, Lit, turtle  # noqa: E402
 
 
@@ -71,8 +71,8 @@ def parse_file(path: Path) -> set:
     return out
 
 
-def assess(manifest: dict, digest: str, graphs: dict, sha: dict, tables: list, prof: Profile) -> dict:
-    recs = rc.receipts(manifest, digest, graphs, sha, prof)
+def assess(manifest: dict, digest: str, graphs: dict, sha: dict, tables: list, prof: Profile, status: str) -> dict:
+    recs = rc.receipts(manifest, digest, graphs, sha, prof, status)
     losses = rc.material_losses(recs)
     fid = fidelity.check(manifest, graphs, None, prof, tables=tables)
     verdict = rc.refusal(losses) or fid["failure"] or "ok"
@@ -89,6 +89,8 @@ def export(snap: dict, approved: bool, out: Path, prof: Profile, mutate=None, ap
 
     `approval` says how the version was approved. A signed `decision` goes into the export with the sealed content,
     so that another person can check both with the steward's public key (exports/verify.py)."""
+    approval = approval or {"kind": "test"}  # only a signed decision makes an approval a real one
+    status = approval_status(approval)
     if not approved:
         raise ExportRefused("refuse:not-approved")
     if snap.get("blocked"):
@@ -101,7 +103,7 @@ def export(snap: dict, approved: bool, out: Path, prof: Profile, mutate=None, ap
     tables = list(snap.get("rows", {}).values())
     if gaps := incomplete(m["records"]):
         raise ExportRefused("refuse:incomplete", {"incomplete": gaps})
-    graphs = build_graphs(m, digest, title_of({"review/ontology.md": doc}), prof)
+    graphs = build_graphs(m, digest, title_of({"review/ontology.md": doc}), prof, status)
     if mutate:
         graphs = mutate(graphs)
     with tempfile.TemporaryDirectory(prefix="onkc-export-") as tmp:
@@ -113,7 +115,7 @@ def export(snap: dict, approved: bool, out: Path, prof: Profile, mutate=None, ap
             (stage / f).write_bytes(b)
         parsed = {f: parse_file(stage / f) for f in FILES}
         sha = {f: hashlib.sha256(files[f]).hexdigest() for f in FILES}
-        result = assess(m, digest, parsed, sha, tables, prof)
+        result = assess(m, digest, parsed, sha, tables, prof, status)
         if result["verdict"] != "ok":
             raise ExportRefused(result["verdict"], result)
         (stage / "receipts").mkdir()
@@ -147,5 +149,5 @@ def export_from_store(store, out: Path, prof: Profile, digest: str | None = None
         snap = store.get(d)
     except Exception:
         raise ExportRefused("refuse:unknown-snapshot")
-    approval = store.approval(d)
-    return export(snap, approval is not None, out, prof, approval=approval, decision=store.decision(d))
+    approval, decision = store.standing(d)
+    return export(snap, approval is not None, out, prof, approval=approval, decision=decision)

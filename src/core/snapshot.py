@@ -11,7 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from .canon import digest, jcs, sha256_hex
-from .ingest import SINGLE_VALUED
+from .ingest import conflict_groups
 
 
 class DispositionError(ValueError):
@@ -80,17 +80,23 @@ def seal(candidates: dict, records: list[dict], scope, documents: dict[str, byte
 
 
 def blocked_subjects(records: list[dict]) -> set[str]:
-    """Subjects with an open conflict cannot be used: a conflict group without a disposition, or two values left
-    where only one can hold, also when no claim is marked as part of a conflict."""
-    out = set()
-    for r in records:
-        resolved = {d["conflict_group"] for d in r["dispositions"]}
-        for c in r["claims"]:
-            if c["conflict_group"] and c["conflict_group"] not in resolved:
-                out.add(r["id"])
-        if any(len(values(r, p)) > 1 for p in SINGLE_VALUED):
-            out.add(r["id"])
-    return out
+    """Subjects with an open conflict cannot be used. This works the conflicts out again from the values of the claims,
+    and does not trust the marks: a record counts as settled only if its marks and dispositions are the ones that ONKC
+    itself writes for these claims."""
+    return {r["id"] for r in records if not _settled(r)}
+
+
+def _settled(record: dict) -> bool:
+    claims, given = record["claims"], record["dispositions"]
+    groups = conflict_groups(claims)
+    group_of = {i: g["id"] for g in groups for i in g["claims"]}
+    if any(c["subject"] != record["id"] or c["status"] != "candidate" or c["conflict_group"] != group_of.get(c["id"]) for c in claims):
+        return False
+    try:
+        done = apply_dispositions({"claims": claims, "conflicts": groups}, given)
+    except DispositionError:
+        return False
+    return len(given) == len(done) == len(groups)
 
 
 def effective_claims(record: dict) -> list[dict]:

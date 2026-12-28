@@ -17,6 +17,8 @@ One decision covers one repository, pull request, commit and digest:
 
 For one digest the latest decision counts, and a no wins over a yes with the same time. A no to a newer version leaves the older approved one in use.
 
+At each read, ONKC also works out the open conflicts from the sealed claims, and writes the review document again to compare it with the one that was approved. An ONKC update that changes the text of the review document therefore needs a new approval.
+
 ## The steward list
 
 `/etc/onkc/stewards.json` holds the people who can approve. The file and each folder above it must belong to root, and nobody else may have write permission. No option or environment variable points to another file.
@@ -24,21 +26,22 @@ For one digest the latest decision counts, and a no wins over a yes with the sam
 ```json
 {"schema": "onkc.stewards/1",
  "stewards": {"<id>": {"public_keys": ["sk-ecdsa-sha2-nistp256@openssh.com AAAA..."], "repositories": ["owner/name"]}},
- "withdrawn": ["<decision ID>"]}
+ "withdrawn": ["<decision ID, or the digest of a version>"]}
 ```
 
-- Only hardware-backed keys (`sk-ecdsa-sha2-nistp256@openssh.com`, `sk-ssh-ed25519@openssh.com`) are accepted. ONKC also needs the touch flag in each signature, because `ssh-keygen -Y verify` accepts a signature without one.
-- To withdraw an approval, add its decision ID to `withdrawn`. It stays withdrawn when someone adds its line to the log again. A signed `rejected` decision also ends an approval, but a person who can write the log can remove that line.
+- The file and its own folder must not be links, and on macOS nothing on the path may have an access control list.
+- Only hardware-backed keys of the type `sk-ecdsa-sha2-nistp256@openssh.com` are accepted. A Touch ID key has this type. ONKC also needs the touch flag in each signature, because `ssh-keygen -Y verify` accepts a signature without one.
+- To withdraw a version, add its digest to `withdrawn`. This ends each approval of it, also one that comes later. A decision ID ends only that one decision, so another approval of the same version still counts.
 - To stop trusting a key, remove it. Each approval made with it stops counting.
 - A list with a mistake, an unknown field or a repeated name is not used at all, and nothing is approved.
 
 ## Tests
 
-The test replay (`onkc review`) works only in a state folder made with `seal --test-state`. Each answer and export from such a folder has `"approval": {"kind": "test"}`.
+The test replay (`onkc review`) works only in a state folder made with `seal --test-state`. Each answer and export from such a folder has `"approval": {"kind": "test"}`, and the exported `ontology.ttl` has the status `test-approved` in place of `approved`.
 
 ## Check an export from someone else
 
-`onkc verify-export --export <folder> --public-key <file>` checks the signature, the sealed content, `ontology.md` and the three Turtle files. Get the public key from the steward, not from the export. Use the ONKC version that made the export: another version can write the same content differently, which shows as `changed-file` or `review-text-mismatch`.
+`onkc verify-export --export <folder> --public-key <file>` checks the signature, the sealed content, `ontology.md`, the three Turtle files and the approval in `receipts/export.json`. It also finds files that ONKC did not write. It does not check the reports on each file (`receipts/*.ttl.json`). Get the public key from the steward, not from the export. Use the ONKC version that made the export: another version can write the same content differently, which shows as `changed-file` or `review-text-mismatch`.
 
 The sealed content (`receipts/sealed.json`) holds each claim and the path of each source, so share an export only with people who may see those. It does not hold the rows of a table.
 
@@ -46,6 +49,10 @@ The sealed content (`receipts/sealed.json`) holds each claim and the path of eac
 
 - **A person who touches the sensor for the wrong prompt.** Touch it only for an approval that you expect.
 - **Changed software.** A program that runs as you can change ONKC itself on that computer, and a program that runs as root can change the steward list. Another person can check an export with their own copy.
+- **Lines removed from the log.** A program that can write the state folder can remove a later rejection or the newest approval, and the older approval then counts again. To end an approval for good, use `withdrawn`.
+- **A different project in the folder.** Each answer names the repository of its approval: check it. If the approvals in one folder are for more than one repository, ask for a version by its digest. There is no current one.
+- **Missing row tables.** The rows of a table are kept beside the sealed content. If someone removes them, there is no member list.
+- **A folder marked as a test.** A program can add `TEST-STATE` to a folder. Its real approvals then stop counting, and its answers say `test`.
 - **A late withdrawal.** A person who holds an earlier export does not see it.
 
 ## Reasons that a line does not count
@@ -58,5 +65,6 @@ The sealed content (`receipts/sealed.json`) holds each claim and the path of eac
 | `not-signed`, `malformed-decision`, `unreadable-line` | The line is not a signed decision |
 | `not-a-steward`, `not-a-steward-here` | The list does not name this person, or not for this repository |
 | `bad-signature`, `no-touch` | The signature does not fit the statement and the keys, or was made without a touch |
+| `several-repositories` | The approvals are for more than one repository, so no version is the current one |
 | `withdrawn`, `decided-in-the-future` | The approval was withdrawn, or its time has not come |
-| `cannot-check-signature` | `/usr/bin/ssh-keygen` is missing or did not answer |
+| `cannot-check-signature` | `/usr/bin/ssh-keygen` is missing or did not answer, or the steward has too many keys. Nothing counts until it works |

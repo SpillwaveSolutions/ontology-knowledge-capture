@@ -197,6 +197,26 @@ def test_without_ssh_keygen_nothing_is_approved(world, monkeypatch):
     refused(world, "cannot-check-signature")
 
 
+def test_a_program_cannot_swap_the_trusted_keys_while_ssh_keygen_starts(world, keys, monkeypatch):
+    forger, run = keys[1], subprocess.run
+
+    def attacked(args, **kw):
+        if args[0] == signed.SSH_KEYGEN:
+            named = Path(args[args.index("-f") + 1])
+            if named.is_file():
+                named.write_text(f"steward-01 {forger.public}\n")
+        return run(args, **kw)
+    monkeypatch.setattr(signed.subprocess, "run", attacked)
+    world.by_hand(world.sign(key=forger))
+    refused(world, "bad-signature")
+
+
+def test_a_list_too_long_to_hand_over_approves_nothing(world, monkeypatch):
+    world.store.add_signed(world.sign(), WHERE)
+    monkeypatch.setattr(signed, "MAX_KEYS_TEXT", 10)
+    refused(world, "cannot-check-signature")
+
+
 # ---------------------------------------------------------------- withdrawn, returned, rejected
 
 def test_a_withdrawn_approval_stays_withdrawn_when_its_line_is_added_again(world):
@@ -212,6 +232,39 @@ def test_a_withdrawn_approval_stays_withdrawn_when_its_line_is_added_again(world
     # A new touch is a new decision.
     world.store.add_signed(world.sign(decided_at="2026-12-02T10:00:00Z"), WHERE)
     assert world.store.is_approved(world.snap["digest"])
+
+
+def test_withdrawing_a_version_ends_all_its_approvals(world):
+    world.by_hand(world.sign(), world.sign(decided_at="2026-12-02T10:00:00Z"))
+    world.list["withdrawn"].append(world.snap["digest"])
+    world.save()
+    refused(world, "withdrawn")
+
+
+def test_a_no_that_cannot_be_checked_does_not_bring_the_approval_back(world, monkeypatch):
+    world.by_hand(world.sign(), world.sign(decision="rejected", decided_at="2026-12-02T10:00:00Z"))
+    verify, calls = signed._verify, []
+
+    def second_fails(*a):
+        calls.append(1)
+        if len(calls) % 2 == 0:
+            raise signed.DecisionError("cannot-check-signature")
+        return verify(*a)
+    monkeypatch.setattr(signed, "_verify", second_fails)
+    assert world.store.approved() == []
+
+
+def test_two_repositories_in_one_folder_have_no_current_version(world):
+    world.list["stewards"]["steward-01"]["repositories"].append("example/another")
+    world.save()
+    b = O.sealed("holdout")
+    world.store.put({k: b[k] for k in KEEP})
+    world.by_hand(world.sign(), world.sign(snapshot_digest=b["digest"], repository="example/another", decided_at="2026-12-03T10:00:00Z"))
+    assert world.store.current() is None and "several-repositories" in world.reasons()
+    with pytest.raises(StoreError, match="snapshot-not-approved"):
+        world.store.read_approved()
+    assert world.store.approval(b["digest"])["repository"] == "example/another"
+    assert world.store.read_approved(world.snap["digest"])
 
 
 def test_removing_the_key_from_the_list_ends_its_approvals(world, keys):
@@ -263,13 +316,18 @@ def test_an_approval_needs_the_sealed_revision(world):
         world.store.add_signed(world.sign(snapshot_digest="c" * 64), WHERE)
 
 
-def test_a_review_document_that_differs_from_its_claims_cannot_be_approved(world):
+def test_a_review_document_that_differs_from_its_claims_does_not_count(world, capsys):
     cand = ingest(load_json(O.FIX / "manifest.json"), O.FIX, O.scope())
     recs = build_records(cand, load_json(O.FIX / "review" / "dispositions.json")["dispositions"])
     s = seal(cand, recs, O.scope(), {"review/ontology.md": b"# Something else\n"})
     world.store.put(s)
     with pytest.raises(StoreError, match="review-text-mismatch"):
         world.store.add_signed(world.sign(snapshot_digest=s["digest"]), WHERE)
+    world.by_hand(world.sign(snapshot_digest=s["digest"]))
+    with pytest.raises(StoreError, match="review-text-mismatch"):
+        world.store.read_approved(s["digest"])
+    onkc.main(["resolve", "--state", str(world.store.root), "--term", "enrolled", "--digest", s["digest"]])
+    assert json.loads(capsys.readouterr().out)["reason"] == "review-text-mismatch"
 
 
 # ---------------------------------------------------------------- open conflicts
@@ -290,7 +348,44 @@ def _no_groups(records):
             c["conflict_group"] = None
 
 
-@pytest.mark.parametrize("edit", [lambda r: None, _no_groups])
+def _first_group(records):
+    r = next(r for r in records if any(c["conflict_group"] for c in r["claims"]))
+    g = next(c["conflict_group"] for c in r["claims"] if c["conflict_group"])
+    return r, g, [c for c in r["claims"] if c["conflict_group"] == g]
+
+
+def _deprecated(records):
+    _no_groups(records)
+    for r in records:
+        seen = set()
+        for c in r["claims"]:
+            if c["predicate"] in seen:
+                c["status"] = "deprecated"
+            seen.add(c["predicate"])
+
+
+def _false_disposition(records):
+    r, g, cs = _first_group(records)
+    _no_groups(records)
+    r["dispositions"] = [{"conflict_group": "cg_other", "subject": r["id"], "predicate": cs[0]["predicate"],
+                          "credited": [cs[0]["id"]], "excluded": [c["id"] for c in cs[1:]], "rationale": "x"}]
+
+
+def _both_credited(records):
+    r, g, cs = _first_group(records)
+    r["dispositions"] = [{"conflict_group": g, "subject": r["id"], "predicate": cs[0]["predicate"],
+                          "credited": [c["id"] for c in cs], "excluded": [], "rationale": "x"}]
+
+
+def _dropped_without_conflict(records):
+    r = next(r for r in records if r["claims"] and not any(c["conflict_group"] for c in r["claims"]))
+    c = r["claims"][0]
+    r["dispositions"] = [{"conflict_group": "cg_none", "subject": r["id"], "predicate": c["predicate"],
+                          "credited": [], "excluded": [c["id"]], "rationale": "x"}]
+
+
+@pytest.mark.parametrize("edit", [lambda r: None, _no_groups, _deprecated, _false_disposition, _both_credited,
+                                  _dropped_without_conflict])
 def test_an_open_conflict_blocks_also_when_its_marks_are_edited(world, edit):
     s = _conflicted(edit)
     world.store.put(s)
@@ -352,6 +447,42 @@ def test_a_steward_list_with_a_mistake_is_not_used(world, text):
     refused(world, "bad-steward-list")
 
 
+@pytest.mark.parametrize("where", ["file", "folder"])
+def test_a_link_in_place_of_the_list_is_not_used(world, where):
+    world.store.add_signed(world.sign(), WHERE)
+    p = world.file if where == "file" else world.file.parent
+    p.rename(world.tmp / "elsewhere")
+    p.symlink_to(world.tmp / "elsewhere")
+    refused(world, "steward-list-not-protected")
+
+
+@pytest.mark.parametrize("listing,extra", [
+    ("-rw-r--r--  1 0  0  9 Dec 28 10:00 /etc/onkc/stewards.json\n", False),
+    ("-rw-r--r--@ 1 0  0  9 Dec 28 10:00 /etc/onkc/stewards.json\n", False),
+    ("-rw-r--r--+ 1 0  0  9 Dec 28 10:00 /etc/onkc/stewards.json\n 0: group:everyone allow write\n", True),
+    ("-rw-r--r--@ 1 0  0  9 Dec 28 10:00 /etc/onkc/stewards.json\n 0: user:rick allow write,append\n", True), ("", True)])
+def test_a_mac_access_control_list_is_seen(listing, extra):
+    assert stewards._has_acl(listing) is extra
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="access control lists of macOS")
+@pytest.mark.parametrize("what", ["file", "folder"])
+def test_a_steward_list_with_an_access_control_list_is_not_used(world, what):
+    world.store.add_signed(world.sign(), WHERE)
+    p = world.file if what == "file" else world.file.parent
+    subprocess.run(["/bin/chmod", "+a", "everyone allow write", str(p)], check=True)
+    refused(world, "steward-list-not-protected")
+
+
+def test_a_key_with_nothing_valid_behind_its_name_is_not_accepted(world, keys):
+    from base64 import b64decode, b64encode
+    kind, blob = keys[1].public.split()
+    raw = b64decode(blob)
+    for bad in (raw[:50] + b"x" * 60, raw + b"x", raw[:-20]):
+        with pytest.raises(ValueError):
+            stewards.public_key(f"{kind} {b64encode(bad).decode()}")
+
+
 def test_a_software_key_cannot_be_on_the_list(world):
     k = world.tmp / "soft"
     subprocess.run(["/usr/bin/ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(k)], check=True)
@@ -405,6 +536,8 @@ def test_a_test_folder_says_so_in_every_answer(tmp_path, capsys):
     assert onkc.main(["export", "--state", str(s), "--out", str(tmp_path / "out")]) == 0
     assert json.loads(capsys.readouterr().out)["approval"] == {"kind": "test"}
     assert json.loads((tmp_path / "out" / "receipts" / "export.json").read_text())["approval"] == {"kind": "test"}
+    graph = (tmp_path / "out" / "ontology.ttl").read_text()
+    assert '"test-approved"' in graph and '"approved"' not in graph
 
 
 def test_a_folder_for_real_work_cannot_become_a_test_folder(world, capsys):
@@ -463,6 +596,8 @@ def test_an_export_carries_the_signed_decision_and_the_sealed_content(exported):
     assert digest(json.loads((r / "sealed.json").read_text())) == exported.snap["digest"]
     summary = json.loads((r / "export.json").read_text())
     assert summary["approval"]["kind"] == "signed" and "receipts/decision.json" in summary["files"]
+    graph = (exported.out / "ontology.ttl").read_text()
+    assert '"approved"' in graph and '"test-approved"' not in graph
     assert "source_text" not in (r / "sealed.json").read_text()
 
 
@@ -490,6 +625,41 @@ def test_a_changed_file_in_an_export_is_found(exported, capsys, name):
     e.write_text(json.dumps(s))
     code, out = check_export(exported, capsys)
     assert code == 4 and out["verdict"] == "changed-file" and out["files"] == [name]
+
+
+def test_a_file_that_onkc_did_not_write_is_found(exported, capsys):
+    (exported.out / "rules.ttl").write_text("# rules\n")
+    code, out = check_export(exported, capsys)
+    assert code == 4 and out["verdict"] == "unexpected-file" and out["files"] == ["rules.ttl"]
+
+
+def test_a_changed_approval_in_the_export_report_is_found(exported, capsys):
+    f = exported.out / "receipts" / "export.json"
+    s = json.loads(f.read_text())
+    s["approval"]["steward"] = "someone"
+    f.write_text(json.dumps(s))
+    out = check_export(exported, capsys)[1]
+    assert out["verdict"] == "changed-file" and out["files"] == ["receipts/export.json"]
+
+
+def test_a_repeated_name_in_the_sealed_content_is_found(exported, capsys):
+    f = exported.out / "receipts" / "sealed.json"
+    f.write_text('{"ontology_id": "other", ' + f.read_text().lstrip()[1:])
+    assert check_export(exported, capsys)[1]["verdict"] == "malformed-decision"
+
+
+def test_an_export_reads_its_approval_and_its_decision_at_once(world, monkeypatch):
+    """A log that changes during an export cannot give an export without its decision."""
+    from exports.export import export_from_store
+    world.store.add_signed(world.sign(), WHERE)
+    read, calls = world.store._lines, []
+
+    def once():
+        calls.append(1)
+        return read() if len(calls) == 1 else []
+    monkeypatch.setattr(world.store, "_lines", once)
+    export_from_store(world.store, world.tmp / "o", O.prof(), world.snap["digest"])
+    assert (world.tmp / "o" / "receipts" / "decision.json").is_file()
 
 
 def test_changed_sealed_content_in_an_export_is_found(exported, capsys):
