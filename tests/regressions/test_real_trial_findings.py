@@ -15,6 +15,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "src")]
 from conformance import outputs as O  # noqa: E402
 from core.ingest import ingest  # noqa: E402
 from core.okf import record_to_markdown  # noqa: E402
+from core.pipeline import load_json  # noqa: E402
 from core.snapshot import build_records  # noqa: E402
 from core.sources import EvidenceScope, section, table  # noqa: E402
 from views.mermaid import RendererMissing, render_svg, renderer  # noqa: E402
@@ -331,3 +332,31 @@ def test_rows_without_a_table_are_refused(tmp_path, pack):
     out = ingest(pack, root, EvidenceScope.from_json(scope))
     assert {"entry_id": "registration-rows", "reason": "no-table"}.items() <= next(r for r in out["refusals"] if r["entry_id"] == "registration-rows").items()
     assert out["rows"] == {}
+
+
+@pytest.mark.parametrize("predicate,obj", [
+    ("allowedStatus", {"id": "registered", "value": ["registered", "withdrawn"]}), ("label", {"value": "a", "note": "b"}),
+    ("label", {"value": 3}), ("transition", {"value": {"from": "a", "to": "b"}}),
+    ("minCount", {"value": True}), ("conceptOf", {"id": "<!-- x"}), ("conceptOf", {"id": "A", "via": "B"})])
+def test_a_value_that_the_document_would_not_show_in_full_is_invalid(predicate, obj):
+    from core.ingest import valid_object
+    assert not valid_object(predicate, obj)
+
+
+@pytest.mark.parametrize("change", [lambda s: s[0].update(id="<!-- x"), lambda s: s.append(dict(s[0], kind="rule"))])
+def test_a_record_id_must_be_plain_and_used_once(change):
+    from core.ingest import InvalidClaims, check_reviewable, ingest
+    m = load_json(O.FIX / "manifest.json")
+    change(m["subjects"])
+    with pytest.raises(InvalidClaims):
+        check_reviewable(ingest(m, O.FIX, O.scope()))
+
+
+def test_a_disposition_must_keep_a_value():
+    from core.ingest import ingest
+    from core.snapshot import DispositionError, build_records
+    cand = ingest(load_json(O.FIX / "manifest.json"), O.FIX, O.scope())
+    d = load_json(O.FIX / "review" / "dispositions.json")["dispositions"]
+    d[0] = {**d[0], "credited": [], "excluded": d[0]["credited"] + d[0]["excluded"]}
+    with pytest.raises(DispositionError):
+        build_records(cand, d)

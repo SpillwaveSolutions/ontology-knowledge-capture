@@ -9,9 +9,11 @@ One decision covers one repository, pull request, commit and digest:
 ```json
 {"envelope": "onkc.signed-decision/1",
  "statement": {"schema": "onkc.decision-statement/1", "repository": "owner/name", "pr": 7, "head": "<commit>",
-               "snapshot_digest": "<digest>", "decision": "approved", "steward": "<id>", "decided_at": "2026-12-01T10:00:00Z"},
+               "snapshot_digest": "<digest>", "tables_digest": "<digest>", "decision": "approved", "steward": "<id>", "decided_at": "2026-12-01T10:00:00Z"},
  "signature": "-----BEGIN SSH SIGNATURE-----..."}
 ```
+
+`tables_digest` names the row tables, which the snapshot digest does not cover: it is the SHA-256 of the RFC 8785 JSON of each table's name and source pin. If a table is removed or added, the version is refused with `tables-changed`.
 
 `decision` is `approved`, `returned` or `rejected`. The signature is made with `ssh-keygen -Y sign -n onkc-approval-v1` over the RFC 8785 JSON of the statement. The decision ID is the SHA-256 of the same bytes.
 
@@ -32,16 +34,16 @@ At each read, ONKC also works out the open conflicts from the sealed claims, and
 - The file and its own folder must not be links, and on macOS nothing on the path may have an access control list.
 - Only hardware-backed keys of the type `sk-ecdsa-sha2-nistp256@openssh.com` are accepted. A Touch ID key has this type. ONKC also needs the touch flag in each signature, because `ssh-keygen -Y verify` accepts a signature without one.
 - To withdraw a version, add its digest to `withdrawn`. This ends each approval of it, also one that comes later. A decision ID ends only that one decision, so another approval of the same version still counts.
-- To stop trusting a key, remove it. Each approval made with it stops counting.
+- To stop trusting a key, remove it. Each decision made with it stops counting, also a rejection. If that steward rejected a version that another one approved, add the digest of the version to `withdrawn`.
 - A list with a mistake, an unknown field or a repeated name is not used at all, and nothing is approved.
 
 ## Tests
 
-The test replay (`onkc review`) works only in a state folder made with `seal --test-state`. Each answer and export from such a folder has `"approval": {"kind": "test"}`, and the exported `ontology.ttl` has the status `test-approved` in place of `approved`.
+The test replay (`onkc review`) works only in a state folder made with `seal --test-state`. Each answer and export from such a folder has `"approval": {"kind": "test"}`, and the exported `ontology.ttl` has the status `test-approved` in place of `approved`. `declarations.ttl` and `shapes.ttl` say nothing about an approval.
 
 ## Check an export from someone else
 
-`onkc verify-export --export <folder> --public-key <file>` checks the signature, the sealed content, `ontology.md`, the three Turtle files and the approval in `receipts/export.json`. It also finds files that ONKC did not write. It does not check the reports on each file (`receipts/*.ttl.json`). Get the public key from the steward, not from the export. Use the ONKC version that made the export: another version can write the same content differently, which shows as `changed-file` or `review-text-mismatch`.
+`onkc verify-export --export <folder> --public-key <file>` checks the signature, the sealed content, `ontology.md`, the three Turtle files and the approval in `receipts/export.json`. It also finds files that ONKC did not write. It does not check the rest of `receipts/export.json`, such as its member lists, or the reports on each file (`receipts/*.ttl.json`). Get the public key from the steward, not from the export. Use the ONKC version that made the export: another version can write the same content differently, which shows as `changed-file` or `review-text-mismatch`.
 
 The sealed content (`receipts/sealed.json`) holds each claim and the path of each source, so share an export only with people who may see those. It does not hold the rows of a table.
 
@@ -51,7 +53,6 @@ The sealed content (`receipts/sealed.json`) holds each claim and the path of eac
 - **Changed software.** A program that runs as you can change ONKC itself on that computer, and a program that runs as root can change the steward list. Another person can check an export with their own copy.
 - **Lines removed from the log.** A program that can write the state folder can remove a later rejection or the newest approval, and the older approval then counts again. To end an approval for good, use `withdrawn`.
 - **A different project in the folder.** Each answer names the repository of its approval: check it. If the approvals in one folder are for more than one repository, ask for a version by its digest. There is no current one.
-- **Missing row tables.** The rows of a table are kept beside the sealed content. If someone removes them, there is no member list.
 - **A folder marked as a test.** A program can add `TEST-STATE` to a folder. Its real approvals then stop counting, and its answers say `test`.
 - **A late withdrawal.** A person who holds an earlier export does not see it.
 

@@ -105,7 +105,8 @@ def _protected(path: Path) -> bool:
     top = Path(os.path.realpath(TOP))
     if sys.platform == "darwin":  # the mode bits do not show an access control list there. On Linux they do.
         chain = [str(p) for p in (path, *path.parents) if p == top or top in p.parents]
-        if _has_acl(subprocess.run(["/bin/ls", "-lde", *chain], capture_output=True, text=True, timeout=30).stdout):
+        ls = subprocess.run(["/bin/ls", "-lde", *chain], capture_output=True, text=True, timeout=30)
+        if ls.returncode or _has_acl(ls.stdout):
             return False
     while True:
         st = os.stat(path)

@@ -54,7 +54,12 @@ class World:
         self.file.chmod(0o644)
 
     def sign(self, key=None, flags=1, namespace=signed.NAMESPACE, **change):
-        st = signed.statement(**{"decision": "approved", "steward": "steward-01", "snapshot_digest": self.snap["digest"],
+        d = change.get("snapshot_digest", self.snap["digest"])
+        try:
+            tables = signed.tables_digest(self.store.get(d))
+        except StoreError:
+            tables = "d" * 64
+        st = signed.statement(**{"tables_digest": tables, "decision": "approved", "steward": "steward-01", "snapshot_digest": self.snap["digest"],
                                  "decided_at": "2026-12-01T10:00:00Z", **WHERE, **change})
         return signed.record(st, (key or self.key).sign(signed.statement_bytes(st), namespace, flags))
 
@@ -109,7 +114,7 @@ def test_a_line_added_by_hand_does_not_approve(world):
 
 @pytest.mark.parametrize("field,value", [
     ("repository", "example/another"), ("pr", 8), ("head", "b" * 40), ("snapshot_digest", "c" * 64),
-    ("decided_at", "2026-12-01T10:00:01Z"), ("steward", "steward-02")])
+    ("decided_at", "2026-12-01T10:00:01Z"), ("steward", "steward-02"), ("tables_digest", "c" * 64)])
 def test_a_signature_copied_to_another_statement_does_not_count(world, field, value):
     entry = world.list["stewards"]["steward-01"]
     entry["repositories"].append("example/another")
@@ -211,6 +216,21 @@ def test_a_program_cannot_swap_the_trusted_keys_while_ssh_keygen_starts(world, k
     refused(world, "bad-signature")
 
 
+def test_a_signature_check_that_was_stopped_approves_nothing(world, monkeypatch):
+    world.store.add_signed(world.sign(), WHERE)
+    run = subprocess.run
+    monkeypatch.setattr(signed.subprocess, "run", lambda a, **k: subprocess.CompletedProcess(a, -9) if a[0] == signed.SSH_KEYGEN else run(a, **k))
+    refused(world, "cannot-check-signature")
+
+
+def test_one_very_long_signature_does_not_stop_the_others(world):
+    world.store.add_signed(world.sign(), WHERE)
+    rec = world.sign(decided_at="2026-12-02T10:00:00Z")
+    body = rec["signature"].splitlines()
+    world.by_hand({**rec, "signature": "\n".join([body[0], *["A" * 70] * 400, *body[1:]])})
+    assert world.store.is_approved(world.snap["digest"]) and world.reasons() == ["malformed-decision"]
+
+
 def test_a_list_too_long_to_hand_over_approves_nothing(world, monkeypatch):
     world.store.add_signed(world.sign(), WHERE)
     monkeypatch.setattr(signed, "MAX_KEYS_TEXT", 10)
@@ -265,6 +285,13 @@ def test_two_repositories_in_one_folder_have_no_current_version(world):
         world.store.read_approved()
     assert world.store.approval(b["digest"])["repository"] == "example/another"
     assert world.store.read_approved(world.snap["digest"])
+
+
+def test_one_version_approved_in_two_repositories_is_not_the_current_one(world):
+    world.list["stewards"]["steward-01"]["repositories"].append("example/another")
+    world.save()
+    world.by_hand(world.sign(), world.sign(repository="example/another", decided_at="2026-12-03T10:00:00Z"))
+    assert world.store.current() is None and "several-repositories" in world.reasons()
 
 
 def test_removing_the_key_from_the_list_ends_its_approvals(world, keys):
@@ -396,6 +423,48 @@ def test_an_open_conflict_blocks_also_when_its_marks_are_edited(world, edit):
     with pytest.raises(StoreError, match="snapshot-blocked"):
         world.store.read_approved(s["digest"])
     assert world.store.get(s["digest"])["blocked"]
+
+
+def _stored(world):
+    f = world.store.root / "snapshots" / f"{world.snap['digest']}.json"
+    return f, json.loads(f.read_text())
+
+
+def test_a_false_digest_in_the_stored_file_is_found(world):
+    world.store.add_signed(world.sign(), WHERE)
+    f, s = _stored(world)
+    f.write_text(json.dumps({**s, "digest": "f" * 64}))
+    with pytest.raises(StoreError, match="stored snapshot fails its digest"):
+        world.store.read_approved(world.snap["digest"])
+
+
+@pytest.mark.parametrize("change", [lambda rows: rows.clear(), lambda rows: rows.update(other=next(iter(rows.values())))])
+def test_a_row_table_that_was_removed_or_added_is_found(world, change, capsys):
+    world.store.add_signed(world.sign(), WHERE)
+    f, s = _stored(world)
+    change(s["rows"])
+    f.write_text(json.dumps(s))
+    with pytest.raises(StoreError, match="tables-changed"):
+        world.store.read_approved(world.snap["digest"])
+    assert onkc.main(["export", "--state", str(world.store.root), "--out", str(world.tmp / "o")]) == 4
+    assert json.loads(capsys.readouterr().out)["verdict"] == "refuse:tables-changed"
+
+
+def test_two_records_with_one_id_are_not_settled(snap):
+    from core.snapshot import blocked_subjects
+    records = snap["manifest"]["records"]
+    assert not blocked_subjects(records)
+    assert blocked_subjects([*records, copy.deepcopy(records[0])]) == {records[0]["id"]}
+
+
+@pytest.mark.parametrize("change", [
+    lambda c: c["object"].update(id="registered"), lambda c: c.update(id="clm_other"), lambda c: c.update(object={"value": 3})])
+def test_a_claim_that_shows_something_else_than_it_holds_is_not_settled(snap, change):
+    from core.snapshot import blocked_subjects
+    records = copy.deepcopy(snap["manifest"]["records"])
+    r = next(r for r in records if r["kind"] == "rule")
+    change(next(c for c in r["claims"] if c["predicate"] == "allowedStatus"))
+    assert blocked_subjects(records) == {r["id"]}
 
 
 # ---------------------------------------------------------------- the steward list
@@ -546,6 +615,15 @@ def test_a_folder_for_real_work_cannot_become_a_test_folder(world, capsys):
     assert not Store(world.store.root).test
 
 
+def test_an_answer_without_an_approval_in_a_test_folder_says_so_too(tmp_path, capsys):
+    s = tmp_path / "state"
+    _seal(s, "--test-state")
+    capsys.readouterr()
+    _resolve(s)
+    out = json.loads(capsys.readouterr().out)
+    assert out["reason"] == "snapshot-not-approved" and out["test_state"] is True
+
+
 def test_a_test_folder_does_not_take_a_signed_decision(world):
     t = Store(world.tmp / "t", test=True)
     t.put(world.snap)
@@ -631,6 +709,9 @@ def test_a_file_that_onkc_did_not_write_is_found(exported, capsys):
     (exported.out / "rules.ttl").write_text("# rules\n")
     code, out = check_export(exported, capsys)
     assert code == 4 and out["verdict"] == "unexpected-file" and out["files"] == ["rules.ttl"]
+    (exported.out / "rules.ttl").unlink()
+    (exported.out / "more").symlink_to(exported.tmp)
+    assert check_export(exported, capsys)[1]["files"] == ["more"]
 
 
 def test_a_changed_approval_in_the_export_report_is_found(exported, capsys):

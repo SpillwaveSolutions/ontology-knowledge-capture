@@ -121,8 +121,10 @@ def main(argv=None) -> int:
             snap, approval = store.read(a.digest)
         except StoreError as e:
             out = resolve(None, a.term, a.purpose, a.as_of, approved=False)
-            if str(e) in ("rows-not-bound", "invalid-digest", "snapshot-blocked", "review-text-mismatch", "stored snapshot fails its digest"):
+            if str(e) in ("rows-not-bound", "invalid-digest", "snapshot-blocked", "review-text-mismatch", "tables-changed", "stored snapshot fails its digest"):
                 out["reason"] = str(e).replace(" ", "-")
+            if store.test:
+                out["test_state"] = True
             if problems := store.problems():
                 out["approval_problems"] = problems
             _print(out)

@@ -18,7 +18,8 @@ from .mapping import FILES, Profile, build_graphs, title_of
 from .terms import turtle
 
 NOTE = ("The key must come from the steward, not from this export. A withdrawal after the export is not visible here. "
-        "The reports on each file (receipts/*.ttl.json) are not checked.")
+        "In receipts/export.json only the "
+        "approval and the digest are checked, so do not rely on its member lists. receipts/*.ttl.json are not checked.")
 WRITTEN = {"ontology.md", *FILES, *(f"receipts/{f}.json" for f in FILES), "receipts/export.json", "receipts/decision.json",
            "receipts/sealed.json"}
 
@@ -68,7 +69,7 @@ def verify_export(folder: Path, key_file: Path, prof: Profile) -> dict:
     changed += [] if same else ["receipts/export.json"]
     if changed:
         return out("changed-file", files=changed)
-    found = {p.relative_to(folder).as_posix() for p in Path(folder).rglob("*") if not p.is_dir() and p.name != ".DS_Store"}
+    found = {p.relative_to(folder).as_posix() for p in Path(folder).rglob("*") if (p.is_symlink() or not p.is_dir()) and p.name != ".DS_Store"}
     if found - WRITTEN:
         return out("unexpected-file", files=sorted(found - WRITTEN))
     return out("ok", approval=signed.summary(st), snapshot_digest=st["snapshot_digest"])

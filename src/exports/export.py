@@ -16,6 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from core.members import rule_needs  # noqa: E402
+from core.signed import tables_digest  # noqa: E402
 from core.snapshot import value  # noqa: E402
 from views.render import render  # noqa: E402
 
@@ -150,4 +151,6 @@ def export_from_store(store, out: Path, prof: Profile, digest: str | None = None
     except Exception:
         raise ExportRefused("refuse:unknown-snapshot")
     approval, decision = store.standing(d)
+    if decision and tables_digest(snap) != decision["statement"]["tables_digest"]:
+        raise ExportRefused("refuse:tables-changed")
     return export(snap, approval is not None, out, prof, approval=approval, decision=decision)

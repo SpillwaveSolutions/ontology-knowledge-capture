@@ -21,23 +21,31 @@ SCHEMA = "onkc.decision-statement/1"
 NAMESPACE = "onkc-approval-v1"
 SSH_KEYGEN = "/usr/bin/ssh-keygen"  # a fixed path: a program named ssh-keygen earlier on PATH could accept anything
 DECISIONS = ("approved", "returned", "rejected")
-FIELDS = {"schema", "repository", "pr", "head", "snapshot_digest", "decision", "steward", "decided_at"}
+FIELDS = {"schema", "repository", "pr", "head", "snapshot_digest", "tables_digest", "decision", "steward", "decided_at"}
 HEAD_RE = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 TIME = "%Y-%m-%dT%H:%M:%SZ"
 CLOCK_SLACK = _dt.timedelta(minutes=5)
 BEGIN, END = "-----BEGIN SSH SIGNATURE-----", "-----END SSH SIGNATURE-----"
 TOUCHED = 0x01
 MAX_KEYS_TEXT = 12000  # fits in a pipe on macOS and Linux
+MAX_SIGNATURE = 4000
+GOOD, BAD = 0, 255  # the exit codes of ssh-keygen
 
 
 class DecisionError(ValueError):
     """The decision does not count. The message is the reason code."""
 
 
-def statement(*, repository: str, pr: int, head: str, snapshot_digest: str, decision: str, steward: str,
-              decided_at: str) -> dict:
+def statement(*, repository: str, pr: int, head: str, snapshot_digest: str, tables_digest: str, decision: str,
+              steward: str, decided_at: str) -> dict:
     return {"schema": SCHEMA, "repository": repository, "pr": pr, "head": head, "snapshot_digest": snapshot_digest,
+            "tables_digest": tables_digest,
             "decision": decision, "steward": steward, "decided_at": decided_at}
+
+
+def tables_digest(snap: dict) -> str:
+    """Names the row tables of a snapshot. They are not part of the snapshot digest, so a decision names them too."""
+    return digest({name: entry["pin"] for name, entry in snap["rows"].items()})
 
 
 def statement_bytes(st: dict) -> bytes:
@@ -74,7 +82,8 @@ def _well_formed(rec) -> bool:
     except ValueError:
         return False
     return bool(st["decision"] in DECISIONS and REPOSITORY_RE.fullmatch(st["repository"]) and HEAD_RE.fullmatch(st["head"])
-                and HEX64_RE.fullmatch(st["snapshot_digest"]) and ID_RE.fullmatch(st["steward"]) and st["pr"] < 2**53)
+                and HEX64_RE.fullmatch(st["snapshot_digest"]) and HEX64_RE.fullmatch(st["tables_digest"])
+                and len(rec["signature"]) <= MAX_SIGNATURE and ID_RE.fullmatch(st["steward"]) and st["pr"] < 2**53)
 
 
 def _open(signature: str) -> tuple[str, bool]:
@@ -98,7 +107,7 @@ def _verify(message: bytes, armored: str, who: str, keys: list[str]) -> bool:
     """Ask ssh-keygen. It gets the trusted keys and the signature through pipes: another program of the same user could
     change a file between the moment that ONKC writes it and the moment that ssh-keygen reads it."""
     allowed = "".join(f'{who} namespaces="{NAMESPACE}" {k}\n' for k in keys)
-    if len(allowed) > MAX_KEYS_TEXT or len(armored) > MAX_KEYS_TEXT:
+    if len(allowed) > MAX_KEYS_TEXT:
         raise DecisionError("cannot-check-signature")
     fds = []
     try:
@@ -115,7 +124,9 @@ def _verify(message: bytes, armored: str, who: str, keys: list[str]) -> bool:
     finally:
         for fd in fds:
             os.close(fd)
-    return done.returncode == 0
+    if done.returncode not in (GOOD, BAD):  # it was stopped, so there is no answer
+        raise DecisionError("cannot-check-signature")
+    return done.returncode == GOOD
 
 
 def check(rec, people: dict) -> dict:

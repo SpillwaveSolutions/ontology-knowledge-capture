@@ -68,7 +68,7 @@ class Store:
         if not p.exists():
             raise StoreError("unknown snapshot")
         snap = json.loads(p.read_text(encoding="utf-8"))
-        if canon_digest(snap["manifest"]) != d:
+        if canon_digest(snap["manifest"]) != d or snap.get("digest") != d:
             raise StoreError("stored snapshot fails its digest")
         check_rows(snap)
         # The digest does not cover this mark, so work it out again from the content that the digest covers.
@@ -114,6 +114,7 @@ class Store:
             if snap["blocked"]:
                 raise StoreError("snapshot-blocked")
             check_document(snap)
+            check_tables(snap, st)
         if not any(r.get("statement") == st and r.get("signature") == rec["signature"] for r in self.decisions()):
             self.record(rec)
         return st
@@ -128,7 +129,7 @@ class Store:
             people = stewards.load()
         except stewards.StewardError as e:
             return {}, [{"reason": str(e)}]
-        latest, problems = {}, []
+        latest, problems, repositories = {}, [], set()
         for n, rec in enumerate(lines, 1):
             if rec is None:
                 problems.append({"line": n, "reason": "unreadable-line"})
@@ -143,11 +144,13 @@ class Store:
                     p["decision_id"] = signed.decision_id(rec["statement"])
                 problems.append(p)
                 continue
+            if st["decision"] == "approved":
+                repositories.add(st["repository"])
             rank = (st["decided_at"], st["decision"] != "approved")
             if st["snapshot_digest"] not in latest or rank > latest[st["snapshot_digest"]][0]:
                 latest[st["snapshot_digest"]] = (rank, rec)
         yes = [r for _, r in sorted(latest.values(), key=lambda x: x[0]) if r["statement"]["decision"] == "approved"]
-        if _repositories(yes) > 1:
+        if len(repositories) > 1:
             problems.append({"reason": "several-repositories"})
         return {r["statement"]["snapshot_digest"]: r for r in yes}, problems
 
@@ -199,8 +202,8 @@ class Store:
         if self.test:
             a = self._replayed()
         else:
-            found = self._signed()[0]
-            a = list(found) if _repositories(found.values()) == 1 else []
+            found, problems = self._signed()
+            a = [] if {"reason": "several-repositories"} in problems else list(found)
         return a[-1] if a else None
 
     def read_approved(self, d: str | None = None) -> dict:
@@ -213,20 +216,17 @@ class Store:
             d = self.current()
             if d is None:
                 raise StoreError("snapshot-not-approved")
-        approval = self.approval(d)
+        approval, rec = self.standing(d)
         if approval is None:
             raise StoreError("snapshot-not-approved")
         snap = self.get(d)
         if snap.get("blocked"):
             # An undisposed conflict means the revision cannot be used, whatever the log says.
             raise StoreError("snapshot-blocked")
-        if not self.test:
+        if rec:
             check_document(snap)
+            check_tables(snap, rec["statement"])
         return snap, approval
-
-
-def _repositories(records) -> int:
-    return len({r["statement"]["repository"] for r in records})
 
 
 def check_document(snap: dict) -> None:
@@ -235,6 +235,12 @@ def check_document(snap: dict) -> None:
     want = [x["sha256"] for x in snap["manifest"]["documents"] if x["path"] == "review/ontology.md"]
     if want != [sha256_hex(render(snap["manifest"]["records"]).encode("utf-8"))]:
         raise StoreError("review-text-mismatch")
+
+
+def check_tables(snap: dict, st: dict) -> None:
+    """The row tables sit beside the digest. The signed decision names them, so that none can be removed or added."""
+    if signed.tables_digest(snap) != st["tables_digest"]:
+        raise StoreError("tables-changed")
 
 
 def check_rows(snap: dict) -> None:

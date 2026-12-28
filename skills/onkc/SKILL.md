@@ -11,8 +11,8 @@ If the request needs a pack or a state folder and names none, ask for its path. 
 
 One semantic core, called through `scripts/onkc` in this plugin's folder. That is two
 folders above the folder of this SKILL.md. Every command prints JSON.
-Run them in this order. Nothing is approved by a command you run: approval
-comes only from a trusted review source.
+Run them in this order. Nothing is approved by a command you run: a real approval
+is a decision that a steward signs with their own key.
 
 ```bash
 ONKC="<full path of this plugin>/scripts/onkc"

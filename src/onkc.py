@@ -55,7 +55,8 @@ def main(argv=None) -> int:
         _print({"envelope": "onkc.error/1", "error": "invalid-claims", "refusals": e.refusals,
                 "note": "The manifest has a claim that cannot be used, so nothing was written. An allowedStatus value must be "
                         "a list of text, a transition needs from, to and event, a link to a record needs its id, a date must "
-                        "be YYYY-MM-DD, `replaces` must link two rules without a loop, "
+                        "be YYYY-MM-DD, a value must have only the fields that the review document shows, a record id must be used once and hold only "
+                        "letters, digits, - and _, `replaces` must link two rules without a loop, "
                         "and every predicate must be a known one. Correct the claim, or remove it on purpose."})
         return 2
     except DispositionError as e:
