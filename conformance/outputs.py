@@ -82,7 +82,7 @@ def prof():
 
 
 def approved_store(tmp: Path, snaps: dict) -> Store:
-    store = Store(tmp / "state")
+    store = Store(tmp / "state", test=True)
     replay, roster = load_json(CON / "review-replay.json"), load_json(CON / "steward-roster.json")
     src = ReviewSource(replay)
     by = {s["digest"]: s for s in snaps.values()}

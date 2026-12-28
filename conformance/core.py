@@ -201,7 +201,7 @@ def e04_e05a_e06_e09(run):
         run.check(f"snapshot digest matches oracle ({k})", s["digest"] == lock["digests"][k],
                   f"{s['digest'][:12]} vs {lock['digests'][k][:12]}")
     with tempfile.TemporaryDirectory() as tmp:
-        store = Store(Path(tmp) / "state")
+        store = Store(Path(tmp) / "state", test=True)
         # caller cannot approve: no event, no approval
         run.check("E04 a sealed snapshot is not approved by being stored", not store.is_approved(snaps["a"]["digest"]))
         receipts = review_all(store, snaps)

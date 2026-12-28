@@ -83,7 +83,7 @@ def test_3_widened_shape_pattern_fails(snap, prof, tmp_path):
 
 
 def _state(tmp_path, snap):
-    store = Store(tmp_path / "state")
+    store = Store(tmp_path / "state", test=True)
     store.put({k: snap[k] for k in ("envelope", "digest", "manifest", "blocked", "rows")})
     replay = load_json(CON / "review-replay.json")
     ev = next(e for e in replay["events"] if e["event_id"] == "ev-steward-approves-a")
@@ -129,7 +129,7 @@ def test_6_blocked_snapshot_cannot_be_approved_or_exported(prof, tmp_path):
     with pytest.raises(ExportRefused) as e:
         export(sn, True, tmp_path / "out", prof)
     assert e.value.code == "refuse:blocked-conflict" and not (tmp_path / "out").exists()
-    store = Store(tmp_path / "st")
+    store = Store(tmp_path / "st", test=True)
     store.put({k: sn[k] for k in ("envelope", "digest", "manifest", "blocked", "rows")})
     store.record({**rec, "outcome": "approved", "snapshot_digest": sn["digest"]})
     with pytest.raises(StoreError, match="snapshot-blocked"):

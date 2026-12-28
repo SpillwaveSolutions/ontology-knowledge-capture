@@ -83,8 +83,12 @@ def _dump(obj) -> bytes:
     return (json.dumps(obj, indent=2, sort_keys=True, ensure_ascii=False) + "\n").encode("utf-8")
 
 
-def export(snap: dict, approved: bool, out: Path, prof: Profile, mutate=None) -> dict:
-    """Export one sealed snapshot. `mutate(graphs)` is a test hook applied before writing."""
+def export(snap: dict, approved: bool, out: Path, prof: Profile, mutate=None, approval: dict | None = None,
+           decision: dict | None = None) -> dict:
+    """Export one sealed snapshot. `mutate(graphs)` is a test hook applied before writing.
+
+    `approval` says how the version was approved. A signed `decision` goes into the export with the sealed content,
+    so that another person can check both with the steward's public key (exports/verify.py)."""
     if not approved:
         raise ExportRefused("refuse:not-approved")
     if snap.get("blocked"):
@@ -115,7 +119,9 @@ def export(snap: dict, approved: bool, out: Path, prof: Profile, mutate=None) ->
         (stage / "receipts").mkdir()
         for f, r in result["receipts"].items():
             files[f"receipts/{f}.json"] = _dump(r)
-        summary = {"schema": "onkc.export/1", "snapshot_digest": digest, "profile": prof.id,
+        if decision:
+            files["receipts/decision.json"], files["receipts/sealed.json"] = _dump(decision), _dump(m)
+        summary = {"schema": "onkc.export/1", "snapshot_digest": digest, "profile": prof.id, "approval": approval,
                    "verdict": "ok", "fidelity": result["fidelity"],
                    "files": {f: hashlib.sha256(b).hexdigest() for f, b in sorted(files.items())}}
         files["receipts/export.json"] = _dump(summary)
@@ -141,4 +147,5 @@ def export_from_store(store, out: Path, prof: Profile, digest: str | None = None
         snap = store.get(d)
     except Exception:
         raise ExportRefused("refuse:unknown-snapshot")
-    return export(snap, store.is_approved(d), out, prof)
+    approval = store.approval(d)
+    return export(snap, approval is not None, out, prof, approval=approval, decision=store.decision(d))

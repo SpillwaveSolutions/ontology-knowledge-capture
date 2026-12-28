@@ -1,5 +1,14 @@
 # Changelog
 
+## Not released yet
+
+**An approval now needs a signature.** `resolve` and `export` accept a version only if a steward on the list in `/etc/onkc/stewards.json` signed an approval with a hardware key, and they check the signature, the touch and the withdrawals at every read. Before, any line in the decision log that said `approved` was enough. The command that asks for the signature is not there yet. The details are in `docs/approvals.md`.
+
+- **The test replay works only in a test folder.** Make one with `seal --test-state`. Every answer and export from it says that its approval is a test. A state folder from 0.1.2 or earlier has only test approvals, and they no longer count: seal into a new test folder.
+- **Open conflicts are worked out again at every read.** Editing the `blocked` mark in the state folder does not hide one.
+- **An export carries its signed decision and the sealed content,** and `verify-export` checks them with the steward's public key.
+- **`status` and `resolve` say why an approval does not count,** in `approval_problems`.
+
 ## 0.1.2 (2026-12-27)
 
 Rules can now change over time, the review document shows the claims you approve, and ONKC gives a reason instead of a member list in the cases listed below.

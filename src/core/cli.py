@@ -24,6 +24,12 @@ def _ids(path: str) -> list[str]:
     return [x.strip().split(",")[0] for x in Path(path).read_text(encoding="utf-8").splitlines() if x.strip()]
 
 
+def _not_a_test_state(state: str, error: str = "not-a-test-state") -> dict:
+    return {"envelope": "onkc.error/1", "error": error, "state": state,
+            "note": "This state folder is for real work, and the test replay cannot approve anything there. For a test, "
+                    "seal into a new folder with --test-state."}
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="onkc", description="Ontology Knowledge Capture semantic core")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -42,8 +48,10 @@ def main(argv=None) -> int:
     src_args(p)
     p.add_argument("--review", required=True, help="folder with ontology.md and dispositions.json")
     p.add_argument("--state", required=True)
+    p.add_argument("--test-state", action="store_true",
+                   help="make --state a folder for tests: only there does the test replay count, and every answer says so")
 
-    p = sub.add_parser("review", help="apply one trusted review event")
+    p = sub.add_parser("review", help="apply one event of the test replay, in a state folder made for tests")
     p.add_argument("--replay", required=True)
     p.add_argument("--roster", required=True)
     p.add_argument("--event", required=True)
@@ -76,9 +84,15 @@ def main(argv=None) -> int:
         return 0 if cand["claims"] else 3
     if a.cmd == "seal":
         snap = seal_revision(Path(a.manifest), Path(a.review), Path(a.fixture_root), scope)
-        Store(Path(a.state)).put({k: snap[k] for k in ("envelope", "digest", "manifest", "blocked", "rows")})
+        try:
+            store = Store(Path(a.state), test=a.test_state)
+        except StoreError as e:
+            _print(_not_a_test_state(a.state, str(e)))
+            return 2
+        store.put({k: snap[k] for k in ("envelope", "digest", "manifest", "blocked", "rows")})
         _print({"envelope": "onkc.sealed/1", "digest": snap["digest"], "blocked": snap["blocked"],
-                "refusals": snap["candidates"]["refusals"], "approved": False})
+                "refusals": snap["candidates"]["refusals"], "approved": False,
+                "test_state": store.test})
         return 0
     if a.cmd == "review":
         store = Store(Path(a.state))
@@ -86,6 +100,9 @@ def main(argv=None) -> int:
         ev = src.events.get(a.event)
         if ev is None:
             _print({"envelope": "onkc.error/1", "error": "unknown-event", "event_id": a.event})
+            return 2
+        if not store.test:
+            _print(_not_a_test_state(a.state))
             return 2
         head_digest = src.prs.get(ev["pr"], {}).get("digest_by_head", {}).get(ev["reviewed_head"])
         try:
@@ -106,10 +123,13 @@ def main(argv=None) -> int:
             out = resolve(None, a.term, a.purpose, a.as_of, approved=False)
             if str(e) in ("rows-not-bound", "invalid-digest", "snapshot-blocked", "stored snapshot fails its digest"):
                 out["reason"] = str(e).replace(" ", "-")
+            if problems := store.problems():
+                out["approval_problems"] = problems
             _print(out)
             return 0
         tables = list(snap.get("rows", {}).values())
-        _print(resolve(snap, a.term, a.purpose, a.as_of, approved=True, tables=tables))
+        out = resolve(snap, a.term, a.purpose, a.as_of, approved=True, tables=tables)
+        _print(out | {"approval": store.approval(snap["digest"])})
         return 0
     if a.cmd == "compare":
         r = compare(_ids(a.expected), _ids(a.observed))
@@ -118,7 +138,7 @@ def main(argv=None) -> int:
     if a.cmd == "status":
         store = Store(Path(a.state))
         _print({"envelope": "onkc.status/1", "approved": store.approved(), "current": store.current(),
-                "decisions": store.decisions()})
+                "test_state": store.test, "approval_problems": store.problems(), "decisions": store.decisions()})
         return 0
     return 2
 

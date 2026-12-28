@@ -29,7 +29,9 @@ ONKC="<full path of this plugin>/scripts/onkc"
 #    If the folder has no ontology.md, ask before you put the file from step 2 there.
 "$ONKC" seal --manifest pack/manifest.json --scope evidence-scope.json --fixture-root pack \
   --review review --state .onkc
-# 4. Apply one review event from the trusted review source.
+# 4. Test only: replay one review event. It works only in a state folder that was made with `seal --test-state`, and
+#    every answer from such a folder has `"approval": {"kind": "test"}`: say that the approval is a test. Never use
+#    --test-state unless the user asks for a test. A real approval needs the signature of a steward.
 "$ONKC" review --replay review-events.json --roster steward-roster.json --event <id> --state .onkc
 # 5. Resolve a term. Purpose and date are required; ask the user for either if missing.
 "$ONKC" resolve --state .onkc --term enrolled --purpose advising-outreach --as-of 2026-10-01
@@ -42,6 +44,8 @@ ONKC="<full path of this plugin>/scripts/onkc"
 Rules for the agent:
 
 - Report `clarify` results as a question with the listed options. Never pick a purpose or date.
+- `snapshot-not-approved` means that no approval counts. `approval_problems` says why: report the reasons, and don't try to
+  repair the decision log or the steward list. Only a steward can approve, with a touch on their own key.
 - Report `no_match` reasons as they are. Never fall back to another revision.
 - `no-rule-in-effect` means that the answer cannot be determined for that date. Say that first. Never say
   "none", "no one" or "zero": the ontology does not say so. If it lists `replaced_by` or `replaces`, name that newer or older rule, but don't answer from it. If it lists `scopes`, a date behind this answer is not

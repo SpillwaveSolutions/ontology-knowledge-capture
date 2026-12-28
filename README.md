@@ -43,7 +43,7 @@ F=fixtures/enrollment/v1; C=contracts/rel-001/v1
 ./scripts/onkc render --manifest $F/manifest.json --scope $C/evidence-scope.json --fixture-root $F \
   --dispositions $F/review/dispositions.json --out /tmp/ontology.md      # candidate review text
 ./scripts/onkc seal --manifest $F/manifest.json --scope $C/evidence-scope.json --fixture-root $F \
-  --review $F/review --state .onkc                                        # sealed, not approved
+  --review $F/review --state .onkc --test-state                           # a test folder: sealed, not approved
 ./scripts/onkc review --replay $C/review-replay.json --roster $C/steward-roster.json \
   --event ev-steward-approves-a --state .onkc                             # test-only review replay
 ./scripts/onkc resolve --state .onkc --term enrolled --purpose advising-outreach --as-of 2026-10-01
@@ -59,13 +59,12 @@ newer one starts, marked as worked out. When no source says which version was in
 both: the source file, and the claims drafted from it in the manifest's `assertions`. The skill tells an agent to leave them alone,
 but that is an instruction and not a lock. If an agent must not see the content, take it out of the folder first.
 
-**Known issues in 0.1.2**
+**Known issues**
 
-- **Approval depends on two files.** `review` trusts the event file and the steward roster that it is given, and it cannot tell who wrote them. An agent that can write both files can record an approval. Keep them where the agent cannot write, and check the decision yourself.
 - **Grok Build** failed the last full test it took. It can open the skill for requests that have nothing to do with it: 4 of 10 such runs in a neutral folder, and 7 of 10 in a folder with `onkc` in its path. The changelog has the details.
 - **Term and purpose names** must match an approved name exactly: `active borrower` works, `active-borrower` does not.
 - **Claude Code** in `dontAsk` mode can refuse to write files, and it sometimes reports a wrong number of claims.
-- **No route for a real approval yet.** `review` accepts only the test replay. Until there is one, use `render` and `seal` on real work, and treat `resolve` and `export` as a demonstration.
+- **No complete route for a real approval yet.** `resolve` and `export` accept a signed approval by a steward, but the command that asks for the signature is still missing. See [docs/approvals.md](docs/approvals.md). The test replay works only in a folder made with `seal --test-state`, and its answers say so.
 - **Rules can only list allowed statuses.** A rule with another kind of condition, such as an amount or a combination of columns, does not fit.
 - **Sources need heading anchors,** such as `## Rule {#rule}`, and only the first table of a section is read. Put each row table under its own heading.
 - **Date columns that no claim records** are found by their format only (`2026-07-01` or `7/1/2026`). If a table has one and no claim records a date column, there is no member list. If the claims record the wrong date column, such as a birth date, the list uses it: check `members_dated_by`.

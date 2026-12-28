@@ -52,13 +52,13 @@ def test_cli_resolve_before_and_after_approval(tmp_path):
     onkc = str(ROOT / "scripts/onkc")
     common = ["--scope", str(CON / "evidence-scope.json"), "--fixture-root", str(FIX)]
     subprocess.run([onkc, "seal", "--manifest", str(FIX / "manifest.json"), "--review", str(FIX / "review"),
-                    "--state", str(tmp_path), *common], check=True, capture_output=True)
-    q = [onkc, "resolve", "--state", str(tmp_path), "--term", "enrolled", "--purpose", "annual-census",
+                    "--state", str(tmp_path / "s"), "--test-state", *common], check=True, capture_output=True)
+    q = [onkc, "resolve", "--state", str(tmp_path / "s"), "--term", "enrolled", "--purpose", "annual-census",
          "--as-of", "2026-10-01"]
     before = json.loads(subprocess.run(q, check=True, capture_output=True, text=True).stdout)
     assert before["result"] == "no_match" and before["reason"] == "snapshot-not-approved"
     subprocess.run([onkc, "review", "--replay", str(CON / "review-replay.json"), "--roster",
-                    str(CON / "steward-roster.json"), "--event", "ev-steward-approves-a", "--state", str(tmp_path)],
+                    str(CON / "steward-roster.json"), "--event", "ev-steward-approves-a", "--state", str(tmp_path / "s")],
                    check=True, capture_output=True)
     after = json.loads(subprocess.run(q, check=True, capture_output=True, text=True).stdout)
     assert after["result"] == "resolved" and after["members"] == ["S001"]

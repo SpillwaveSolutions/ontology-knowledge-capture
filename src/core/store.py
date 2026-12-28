@@ -3,10 +3,14 @@
 Layout under the state directory:
 
     snapshots/<digest>.json   sealed snapshots (written once, never changed)
-    decisions.jsonl           one decision receipt per line, append only
+    decisions.jsonl           one decision per line, append only
+    TEST-STATE                only in a folder made for tests
 
-Approval is derived from the log: a digest is approved when an `approved`
-receipt names it. Nothing is cached in a mutable "status" field.
+Approval is worked out from the log at every read. Nothing is cached in a mutable "status" field.
+
+- In a folder for real work, a line counts only if it is a signed decision that passes every check of core/signed.py
+  against the steward list of this computer. Anyone who can write the log can add a line, so an unsigned one is ignored.
+- In a folder made for tests, the receipts of the test replay count, and every answer says that its approval is a test.
 """
 from __future__ import annotations
 
@@ -16,6 +20,8 @@ from pathlib import Path
 
 from .canon import digest as canon_digest
 from .canon import jcs, sha256_hex
+from . import signed, stewards
+from .snapshot import blocked_subjects
 from .sources import MalformedTable, parse_rows, section
 
 DIGEST_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -26,8 +32,17 @@ class StoreError(RuntimeError):
 
 
 class Store:
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, test: bool = False):
+        """`test` makes a new folder for tests. A folder that already holds something keeps its kind."""
         self.root = Path(root)
+        mark = self.root / "TEST-STATE"
+        if test and not mark.exists():
+            log = self.root / "decisions.jsonl"
+            if any(self.root.glob("snapshots/*")) or (log.exists() and log.stat().st_size):
+                raise StoreError("not-a-test-state")
+            self.root.mkdir(parents=True, exist_ok=True)
+            mark.write_text("Approvals in this folder come from the test replay. They are not real.\n", encoding="utf-8")
+        self.test = mark.exists()
         (self.root / "snapshots").mkdir(parents=True, exist_ok=True)
         self.log = self.root / "decisions.jsonl"
         self.log.touch(exist_ok=True)
@@ -56,6 +71,8 @@ class Store:
         if canon_digest(snap["manifest"]) != d:
             raise StoreError("stored snapshot fails its digest")
         check_rows(snap)
+        # The digest does not cover this mark, so work it out again from the content that the digest covers.
+        snap["blocked"] = sorted(blocked_subjects(snap["manifest"]["records"]))
         return snap
 
     # decisions
@@ -64,21 +81,104 @@ class Store:
             f.write(json.dumps(receipt, sort_keys=True, ensure_ascii=False) + "\n")
 
     def decisions(self) -> list[dict]:
-        return [json.loads(x) for x in self.log.read_text(encoding="utf-8").splitlines() if x.strip()]
+        return [r for r in self._lines() if r is not None]
+
+    def _lines(self) -> list[dict | None]:
+        """Each line of the log. None stands for one that is not a JSON object."""
+        out = []
+        for x in self.log.read_text(encoding="utf-8", errors="replace").split("\n"):
+            if x.strip():
+                try:
+                    r = json.loads(x)
+                except (ValueError, RecursionError):
+                    r = None
+                out.append(r if isinstance(r, dict) else None)
+        return out
+
+    def add_signed(self, rec: dict, where: dict) -> dict:
+        """Add a signed decision for the pull request in `where` (repository, pr, head). Return its statement.
+
+        `where` must come from the review source itself, with the latest commit as `head`, never from the decision."""
+        if self.test:
+            raise StoreError("test-state")
+        try:
+            st = signed.check(rec, stewards.load())
+        except (signed.DecisionError, stewards.StewardError) as e:
+            raise StoreError(str(e))
+        if (st["repository"], st["pr"]) != (where["repository"], where["pr"]):
+            raise StoreError("wrong-pull-request")
+        if st["head"] != where["head"]:
+            raise StoreError("stale-head")
+        snap = self.get(st["snapshot_digest"])
+        if st["decision"] == "approved":
+            if snap["blocked"]:
+                raise StoreError("snapshot-blocked")
+            check_document(snap)
+        if not any(r.get("statement") == st and r.get("signature") == rec["signature"] for r in self.decisions()):
+            self.record(rec)
+        return st
+
+    def _signed(self) -> tuple[dict[str, dict], list[dict]]:
+        """({digest: signed approval that stands}, problems). For one digest the latest decision counts. If a no has
+        the same time as a yes, the no counts."""
+        lines = self._lines()
+        if not lines:
+            return {}, []
+        try:
+            people = stewards.load()
+        except stewards.StewardError as e:
+            return {}, [{"reason": str(e)}]
+        latest, problems = {}, []
+        for n, rec in enumerate(lines, 1):
+            if rec is None:
+                problems.append({"line": n, "reason": "unreadable-line"})
+                continue
+            try:
+                st = signed.check(rec, people)
+            except signed.DecisionError as e:
+                p = {"line": n, "reason": str(e)}
+                if str(e) == "withdrawn":
+                    p["decision_id"] = signed.decision_id(rec["statement"])
+                problems.append(p)
+                continue
+            rank = (st["decided_at"], st["decision"] != "approved")
+            if st["snapshot_digest"] not in latest or rank > latest[st["snapshot_digest"]][0]:
+                latest[st["snapshot_digest"]] = (rank, rec)
+        yes = [r for _, r in sorted(latest.values(), key=lambda x: x[0]) if r["statement"]["decision"] == "approved"]
+        return {r["statement"]["snapshot_digest"]: r for r in yes}, problems
+
+    def problems(self) -> list[dict]:
+        """Why lines of the log do not count. Always empty in a folder made for tests."""
+        return [] if self.test else self._signed()[1]
+
+    def decision(self, d: str) -> dict | None:
+        """The signed approval that stands for this digest, as it was signed."""
+        return None if self.test else self._signed()[0].get(d)
+
+    def approval(self, d: str) -> dict | None:
+        """How this digest was approved: {"kind": "test"}, or who signed it and where. None if it is not approved."""
+        if self.test:
+            return {"kind": "test"} if self.is_approved(d) else None
+        rec = self.decision(d)
+        return signed.summary(rec["statement"]) if rec else None
 
     def approved(self) -> list[str]:
-        """Digests with at least one standing approval, in order of first approval.
+        """Digests with a standing approval, the oldest approval first."""
+        return self._replayed() if self.test else list(self._signed()[0])
+
+    def _replayed(self) -> list[str]:
+        """Digests with at least one standing approval from the test replay, in order of first approval.
 
         A later dismissal of the same review (same review_id) withdraws that approval:
         a dismissed approval fails closed."""
         standing: dict[str, str] = {}  # review_id -> digest
         order: list[str] = []
         for r in self.decisions():
-            if r["outcome"] == "approved":
+            if r.get("outcome") == "approved":
                 standing[r["review_id"]] = r["snapshot_digest"]
                 if r["snapshot_digest"] not in order:
                     order.append(r["snapshot_digest"])
-            elif r["outcome"] == "refused:dismissed":
+            elif r.get("outcome") == "refused:dismissed":
                 standing.pop(r.get("review_id"), None)
         live = set(standing.values())
         return [d for d in order if d in live]
@@ -105,6 +205,14 @@ class Store:
             # An undisposed conflict means the revision cannot be used, whatever the log says.
             raise StoreError("snapshot-blocked")
         return snap
+
+
+def check_document(snap: dict) -> None:
+    """A person approves the review document, so it must be the one that ONKC writes for these claims."""
+    from views.render import render
+    want = [x["sha256"] for x in snap["manifest"]["documents"] if x["path"] == "review/ontology.md"]
+    if want != [sha256_hex(render(snap["manifest"]["records"]).encode("utf-8"))]:
+        raise StoreError("review-text-mismatch")
 
 
 def check_rows(snap: dict) -> None:
