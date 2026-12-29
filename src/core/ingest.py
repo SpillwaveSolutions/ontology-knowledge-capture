@@ -178,7 +178,7 @@ def ingest(manifest: dict, fixture_root: Path, scope: EvidenceScope, reader: Sou
     for i in sorted({i for i in ids if ids.count(i) > 1 or not ID_RE.fullmatch(i)}):
         refusals.append({"entry_id": None, "reason": "invalid-value", "predicate": "id", "subject": i, "ref": "ref_" + digest([i, "id"])[:16]})
     for s in manifest["subjects"]:
-        if s["kind"] not in KINDS:
+        if not isinstance(s["kind"], str) or s["kind"] not in KINDS:
             refusals.append({"entry_id": None, "reason": "invalid-value", "predicate": "kind", "subject": s["id"],
                              "ref": "ref_" + digest([s["id"], "kind"])[:16]})
     for i in loops(claims.values()):

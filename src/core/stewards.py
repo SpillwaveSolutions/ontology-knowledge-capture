@@ -84,6 +84,7 @@ def _parse(text: str) -> dict:
     second = d.get("second_person", [])
     if not isinstance(second, list) or not all(isinstance(r, str) and REPOSITORY_RE.fullmatch(r) for r in second):
         raise ValueError("second_person")
+    second = {r.casefold() for r in second}  # GitHub does not tell capitals apart
     seen, people = set(), {}
     for who, entry in d["stewards"].items():
         if not ID_RE.fullmatch(who) or not isinstance(entry, dict) or set(entry) - {"github"} != {"public_keys", "repositories"}:
@@ -95,16 +96,16 @@ def _parse(text: str) -> dict:
             raise ValueError("repository")
         if "github" in entry and not (isinstance(entry["github"], str) and re.fullmatch(LOGIN, entry["github"])):
             raise ValueError("github")
-        if set(repos) & set(second) and "github" not in entry:
+        if {r.casefold() for r in repos} & second and "github" not in entry:
             raise ValueError("github")
         keys = [public_key(k) for k in keys]
         if len(set(keys)) != len(keys) or seen & set(keys):
             raise ValueError("a key is used twice")
         seen |= set(keys)
         people[who] = {"public_keys": keys, "repositories": repos, "github": entry.get("github")}
-    if set(second) - {r for p in people.values() for r in p["repositories"]}:
+    if second - {r.casefold() for p in people.values() for r in p["repositories"]}:
         raise ValueError("second_person")  # a misspelled name would turn the rule off without a word
-    return {"stewards": people, "withdrawn": set(d["withdrawn"]), "second_person": set(second)}
+    return {"stewards": people, "withdrawn": set(d["withdrawn"]), "second_person": second}
 
 
 def _has_acl(listing: str) -> bool:

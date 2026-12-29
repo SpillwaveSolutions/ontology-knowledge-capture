@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import os
 import signal
+import stat
 import struct
 import subprocess
 import sys
@@ -31,14 +32,19 @@ class BadKey(RuntimeError):
 def public(key: Path) -> str:
     """The public key inside the key file, as on the steward list. It is the one that signs, whatever the .pub file says."""
     try:
-        with open(key, "rb") as f:
-            mode, data = os.fstat(f.fileno()).st_mode, f.read(20_000)
+        with open(os.open(key, os.O_RDONLY | os.O_NONBLOCK), "rb") as f:  # a pipe must not make it wait
+            mode = os.fstat(f.fileno()).st_mode
+            if not stat.S_ISREG(mode):
+                raise ValueError("not a file")
+            data = f.read(20_000)
         lines = data.decode("ascii").split("\n")
         raw = base64.b64decode("".join(x for x in lines if not x.startswith("-----")), validate=True)
         if not raw.startswith(MAGIC):
             raise ValueError("not a key file")
         (cipher, _, _), rest = strings(raw[len(MAGIC):], 3)
-        (blob,), _ = strings(rest[4:], 1)  # after the number of keys
+        (blob, private), tail = strings(rest[4:], 2)  # after the number of keys
+        if rest[:4] != struct.pack(">I", 1) or not private or tail:
+            raise ValueError("not a complete key file")
         out = public_key(f"{KEY_TYPE} {base64.b64encode(blob).decode()}")
     except (OSError, ValueError, struct.error):
         raise BadKey("no-key")
@@ -46,11 +52,20 @@ def public(key: Path) -> str:
         raise BadKey("key-has-a-passphrase")
     if mode & 0o077:
         raise BadKey("key-file-not-private")
+    beside = Path(f"{key}.pub")  # ssh-keygen would believe it
+    try:
+        if beside.exists() and public_key(beside.read_text(encoding="utf-8")) != out:
+            raise ValueError("another key")
+    except (OSError, ValueError):
+        raise BadKey("another-key-in-the-pub-file")
     return out
 
 
-def _stop(*_):
-    sys.exit(128 + signal.SIGTERM)
+STOPS = (signal.SIGTERM, signal.SIGHUP)
+
+
+def _stop(number, _frame):
+    sys.exit(128 + number)
 
 
 def sign(message: bytes, key: Path) -> str:
@@ -59,12 +74,12 @@ def sign(message: bytes, key: Path) -> str:
     # No SSH agent, and no question on the terminal: a request for a PIN fails, and then there is no signature.
     env |= {"LC_ALL": "C", "SSH_ASKPASS": "/usr/bin/false", "SSH_ASKPASS_REQUIRE": "force"}
     main = threading.current_thread() is threading.main_thread()
-    before = signal.signal(signal.SIGTERM, _stop) if main else None
+    before = {s: signal.signal(s, _stop) for s in STOPS} if main else {}
     try:
         return _run(message, key, env)
     finally:
-        if main:
-            signal.signal(signal.SIGTERM, before)
+        for s, old in before.items():
+            signal.signal(s, old)
 
 
 def _run(message: bytes, key: Path, env: dict) -> str:

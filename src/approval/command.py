@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import json
+import re
 import unicodedata
 from pathlib import Path
 from urllib.parse import quote
@@ -30,12 +31,13 @@ class Stop(RuntimeError):
         self.code = code
 
 
-BLANK = "\u115f\u1160\u2800\u3164\uffa0"  # Unicode calls them letters or symbols, but they look like spaces
+# Unicode calls these letters, marks or symbols, but they show nothing
+BLANK = re.compile("[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u2800\u3164\ufe00-\ufe0f\uffa0\U000e0100-\U000e01ef]")
 
 
 def _line(text: str, limit: int = 80) -> str:
     """Text from the pull request on one line, without characters that do not show."""
-    text = " ".join("".join(" " if unicodedata.category(c)[0] in "CZ" or c in BLANK else c for c in text).split())
+    text = " ".join("".join(" " if unicodedata.category(c)[0] in "CZ" or BLANK.match(c) else c for c in text).split())
     return text if len(text) <= limit else text[:limit - 1] + "…"
 
 
@@ -73,26 +75,24 @@ def _check_setup(a, pr: dict, digest: str) -> None:
 
 def _tables(snap: dict) -> str:
     """The decision covers the row tables too, and the review document does not name one that no claim cites."""
-    names = sorted(_line(f"{x['pin']['relative_path']}#{x['pin']['anchor']}", 60) for x in snap["rows"].values())
-    return ", ".join(names[:5]) + (f", and {len(names) - 5} more" if len(names) > 5 else "") or "none"
+    return ", ".join(sorted(json.dumps(f"{x['pin']['relative_path']}#{x['pin']['anchor']}") for x in snap["rows"].values())) or "none"
 
 
 def _question(pr: dict, folder: str, snap: dict, cand: dict, steward: str, opened: bool) -> str:
     settled = len(cand["conflicts"])
-    document = _line(f"{folder}/review/ontology.md" if folder else "review/ontology.md", 160)
     return "\n".join([
         "Do you approve this ontology revision?", "",
         f"Repository: {pr['repository']} ({'private' if pr['private'] else 'PUBLIC'})",
         f"Pull request: {pr['pr']}, opened by {pr['author']}{' (draft)' if pr['draft'] else ''}",
         f"Into branch: {_line(pr['base'])}",
-        f"Folder: {_line(folder, 160) or 'the top folder'}",
+        f"Folder: {json.dumps(folder) if folder else 'the top folder'}",  # in full, and with a code for each unusual character
         f"Commit: {pr['head']}",
         f"Fingerprint: {snap['digest']}",
         f"Title: \u201c{_line(pr['title'])}\u201d", "",
         f"{len(cand['claims'])} claims, {settled} conflict{'s' * (settled != 1)} settled, {len(cand['refusals'])} refused.",
         f"Row tables: {_tables(snap)}",
         f"You sign as {steward}.", "",
-        "Read the review document first. " + ("It is open in your browser." if opened else f"Open it in the pull request: {document}"),
+        "Read the review document first. " + ("It is open in your browser." if opened else "Open it in the pull request: review/ontology.md in the folder above."),
         "After Approve or Return for changes, your Mac asks for Touch ID."])
 
 
@@ -124,7 +124,7 @@ def _approve(a) -> dict:
         raise Stop("bad-pull-request")
     if not window.available():
         raise Stop("no-approve-window")
-    if Path(a.state).exists() and Store(Path(a.state)).test:
+    if (Path(a.state) / "TEST-STATE").exists():
         raise Stop("test-state")
     pr = github.pull(a.repository, a.pr)
     snap, cand = _revision(pr, folder, EvidenceScope.from_json(load_json(Path(a.scope))), Path(a.fixture_root))

@@ -94,7 +94,7 @@ CLAIM = {"id", "subject", "predicate", "object", "basis", "status", "scope", "pi
 
 def _settled(record: dict) -> bool:
     claims, given = record["claims"], record["dispositions"]
-    if record["kind"] not in KINDS or not ID_RE.fullmatch(record["id"]) or any(
+    if not isinstance(record["kind"], str) or record["kind"] not in KINDS or not ID_RE.fullmatch(record["id"]) or any(
             set(c) != CLAIM or c["predicate"] not in PREDICATES or not valid_object(c["predicate"], c["object"])
             or c["id"] != claim_id(c["subject"], c["predicate"], c["object"], c["pin"]) for c in claims):
         return False

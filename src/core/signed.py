@@ -138,7 +138,7 @@ def check_steward(st: dict, people: dict) -> dict:
         raise DecisionError("not-a-steward")
     if st["repository"] not in who["repositories"]:
         raise DecisionError("not-a-steward-here")
-    if st["repository"] in people["second_person"] and st["author"].casefold() == who["github"].casefold():
+    if st["repository"].casefold() in people["second_person"] and st["author"].casefold() == who["github"].casefold():
         raise DecisionError("second-person-needed")
     return who
 

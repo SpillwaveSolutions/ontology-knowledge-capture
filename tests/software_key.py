@@ -23,9 +23,9 @@ class SoftwareKey:
         self.blob = _s(TYPE) + _s(b"nistp256") + _s(der[-65:]) + _s(APP)
         self.public = f"{TYPE.decode()} {base64.b64encode(self.blob).decode()}"
 
-    def file(self, cipher: bytes = b"none") -> bytes:
+    def file(self, cipher: bytes = b"none", private: bytes = b"handle") -> bytes:
         """What ssh-keygen writes for a key: the public key, then a part that only ssh-keygen reads."""
-        text = base64.b64encode(b"openssh-key-v1\0" + _s(cipher) + _s(b"none") + _s(b"") + struct.pack(">I", 1) + _s(self.blob) + _s(b"handle"))
+        text = base64.b64encode(b"openssh-key-v1\0" + _s(cipher) + _s(b"none") + _s(b"") + struct.pack(">I", 1) + _s(self.blob) + _s(private))
         return b"-----BEGIN OPENSSH PRIVATE KEY-----\n" + text + b"\n-----END OPENSSH PRIVATE KEY-----\n"
 
     def sign(self, message: bytes, namespace: str = "onkc-approval-v1", flags: int = 1) -> str:

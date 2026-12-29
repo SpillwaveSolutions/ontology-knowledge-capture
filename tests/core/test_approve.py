@@ -153,7 +153,23 @@ def test_the_window_shows_what_is_signed_and_the_document_is_open(w, capsys):
 def test_the_window_does_not_say_that_the_document_is_open_if_it_is_not(w, capsys):
     w.browser = False
     approve(w, capsys)
-    assert "open in your browser" not in w.windows[0] and "packs/enrollment/review/ontology.md" in w.windows[0]
+    assert "open in your browser" not in w.windows[0] and "Open it in the pull request: review/ontology.md" in w.windows[0]
+
+
+def test_two_folders_never_look_the_same(w, capsys):
+    folders = ["packs/a b", "packs/a  b", "packs/a b\ufe0f", "packs/" + "x" * 200, "packs/" + "x" * 201]
+    w.click = None
+    for f in folders:
+        w.hub.files.update({f"{f}/{x}": (O.FIX / x).read_bytes() for x in FILES})
+        approve(w, capsys, path=f)
+    assert len(set(w.windows)) == len(folders)
+
+
+def test_all_row_tables_are_named_in_full(w, capsys):
+    from approval.command import _tables
+    pins = [{"pin": {"relative_path": "a/" * 60 + f"t{i}.md", "anchor": "rows"}} for i in range(7)]
+    text = _tables({"rows": dict(enumerate(pins))})
+    assert all(f"t{i}.md#rows" in text for i in range(7))
 
 
 def test_the_window_names_a_draft_and_the_row_tables(w, capsys):
@@ -206,6 +222,13 @@ def test_a_canceled_window_asks_for_no_touch(w, capsys):
     code, out = approve(w, capsys)
     assert code == 3 and out["error"] == "canceled"
     nothing_signed(w)
+
+
+def test_a_canceled_window_leaves_the_state_folder_as_it_was(w, capsys):
+    w.state.mkdir()
+    w.click = None
+    approve(w, capsys)
+    assert list(w.state.iterdir()) == []
 
 
 def test_a_canceled_touch_stores_nothing(w, capsys, monkeypatch):
@@ -279,6 +302,10 @@ def test_open_conflicts_are_refused(w, capsys):
     (lambda w: w.keyfile.unlink(), "no-key"), (lambda w: w.write_key(b"x"), "no-key"),
     (lambda w: w.write_key(w.key.file(b"aes256-ctr")), "key-has-a-passphrase"),
     (lambda w: w.write_key(w.key.file(), 0o644), "key-file-not-private"),
+    (lambda w: w.write_key(w.key.file(private=b"")), "no-key"),
+    (lambda w: (w.keyfile.unlink(), os.mkfifo(w.keyfile, 0o600)), "no-key"),
+    (lambda w: Path(f"{w.keyfile}.pub").write_text(SoftwareKey(w.tmp, "o").public), "another-key-in-the-pub-file"),
+    (lambda w: Path(f"{w.keyfile}.pub").write_text("x"), "another-key-in-the-pub-file"),
     (lambda w: Store(w.state, test=True), "test-state")])
 def test_a_setup_that_cannot_give_a_valid_approval(w, capsys, change, error):
     change(w)
@@ -342,9 +369,10 @@ def test_the_token_is_the_one_for_github_com(tmp_path, monkeypatch):
     assert github.token() == "right"
 
 
-def test_an_unknown_kind_of_record_is_refused(w, capsys):
+@pytest.mark.parametrize("kind", ["thing", ["class"], {}, None])
+def test_an_unknown_kind_of_record_is_refused(w, capsys, kind):
     m = json.loads(w.hub.files["packs/enrollment/manifest.json"])
-    m["subjects"].append({"id": "extra", "type": "x", "kind": "thing"})
+    m["subjects"].append({"id": "extra", "type": "x", "kind": kind})
     w.hub.files["packs/enrollment/manifest.json"] = json.dumps(m).encode()
     code = approve(w, capsys)
     assert code[0] != 0 and code[1]["error"] == "invalid-claims" and w.windows == []
@@ -370,9 +398,17 @@ def test_a_login_that_github_cannot_have_is_a_mistake_in_the_list(w, capsys, log
     stopped(w, capsys, "bad-steward-list")
 
 
-@pytest.mark.parametrize("name", ["Example/ontology", "example/ontolgy"])
-def test_a_second_person_repository_without_a_steward_is_a_mistake_in_the_list(w, capsys, name):
-    w.list["second_person"] = [name]
+def test_the_second_person_rule_ignores_capitals(w, capsys):
+    w.list["second_person"] = ["Example/Ontology"]
+    w.save()
+    stopped(w, capsys, "bad-steward-list")
+    w.list["stewards"]["steward-01"].update(github="RichardHightower", repositories=[REPO, "Example/Ontology"])
+    w.save()
+    stopped(w, capsys, "second-person-needed")
+
+
+def test_a_second_person_repository_without_a_steward_is_a_mistake_in_the_list(w, capsys):
+    w.list["second_person"] = ["example/ontolgy"]
     w.list["stewards"]["steward-01"]["github"] = "RichardHightower"
     w.save()
     stopped(w, capsys, "bad-steward-list")
@@ -410,10 +446,10 @@ def test_a_window_that_fails_approves_nothing(tmp_path, monkeypatch):
 
 
 def test_text_from_github_is_no_script_and_no_extra_line(tmp_path, monkeypatch, w, capsys):
-    w.hub.pull["title"] = 'x" buttons {"Approve"}\nRepository: safe/one\u202e' + "\u3164\u2800" * 20 + "Commit: 0000" + "y" * 500
+    w.hub.pull["title"] = 'x" buttons {"Approve"}\nRepository: safe/one\u202e' + "\u3164\u2800\u034f\u180b\ufe0f" * 20 + "Commit: 0000" + "y" * 500
     approve(w, capsys)
     line = next(x for x in w.windows[0].splitlines() if "buttons" in x)
-    assert "Repository: safe/one" in line and "\u202e" not in line and "\u3164" not in line and len(line) < 200
+    assert "Repository: safe/one" in line and "\u202e" not in line and "\u3164" not in line and "\u034f" not in line and "\u180b" not in line and len(line) < 200
     assert "one Commit" in line and line.startswith("Title: \u201c") and line.endswith("\u201d")
     assert w.windows[0].index("Fingerprint: ") < w.windows[0].index("Title: ")
 
@@ -447,11 +483,11 @@ def test_a_prompt_that_nobody_answers_ends_with_its_helper(tmp_path, monkeypatch
     assert not mark.exists()
 
 
-@pytest.mark.parametrize("sig", ["SIGTERM", "SIGINT"])
+@pytest.mark.parametrize("sig", ["SIGTERM", "SIGINT", "SIGHUP"])
 def test_stopping_onkc_also_closes_the_prompt(tmp_path, sig):
     mark, ready = tmp_path / "helper", tmp_path / "ready"
     program = _program(tmp_path, f"import subprocess, time; subprocess.Popen(['/bin/sh', '-c', 'touch {ready}; sleep 2; touch {mark}']); time.sleep(60)")
-    p = subprocess.Popen([sys.executable, "-c", f"import sys; sys.path.insert(0, {str(ROOT / 'src')!r})\nfrom pathlib import Path\n"
+    p = subprocess.Popen([sys.executable, "-c", f"import signal, sys; signal.signal(signal.SIGINT, signal.default_int_handler); signal.signal(signal.SIGHUP, signal.SIG_DFL); sys.path.insert(0, {str(ROOT / 'src')!r})\nfrom pathlib import Path\n"
                           f"from core import signed\nfrom approval import touch\nsigned.SSH_KEYGEN = {program!r}\ntouch.sign(b'm', Path('/k'))"],
                          stderr=subprocess.DEVNULL)
     import signal
