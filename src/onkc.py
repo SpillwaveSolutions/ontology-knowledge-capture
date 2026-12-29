@@ -77,7 +77,7 @@ def main(argv=None) -> int:
 
 
 def _main(argv) -> int:
-    if not argv or argv[0] not in ("render", "export", "verify-export"):
+    if not argv or argv[0] not in ("render", "export", "verify-export", "approve"):
         from core.cli import main as core_main
         return core_main(argv)
     ap = argparse.ArgumentParser(prog="onkc")
@@ -97,6 +97,15 @@ def _main(argv) -> int:
     p.add_argument("--export", required=True, help="the export folder")
     p.add_argument("--public-key", required=True, help="the steward's public key file. Get it from the steward, not from the export")
     p.add_argument("--profiles", default=str(DEFAULT_PROFILES))
+    p = sub.add_parser("approve", help="ask the steward to approve the revision in a pull request, in a window and with Touch ID")
+    p.add_argument("--repository", required=True, help="owner/name on GitHub")
+    p.add_argument("--pr", required=True, type=int)
+    p.add_argument("--path", required=True, help="the folder in the repository with manifest.json and review/, or .")
+    p.add_argument("--scope", required=True, help="trusted evidence-scope.json (never from the pack)")
+    p.add_argument("--fixture-root", required=True, help="the local folder with the evidence")
+    p.add_argument("--state", required=True)
+    p.add_argument("--steward", required=True, help="the steward's id on the steward list")
+    p.add_argument("--key", required=True, help="the file that ssh-keygen wrote for the steward's key, with its .pub beside it")
     a = ap.parse_args(argv)
     if a.cmd == "render":
         from core.ingest import check_reviewable, ingest
@@ -118,6 +127,11 @@ def _main(argv) -> int:
             return 2
         _print({"envelope": "onkc.rendered/1", "out": a.out, "approved": False, "refusals": cand["refusals"]})
         return 0
+    if a.cmd == "approve":
+        from approval.command import approve
+        code, out = approve(a)
+        _print(out)
+        return code
     if a.cmd == "verify-export":
         from exports.mapping import load_profile
         from exports.verify import verify_export

@@ -1,0 +1,360 @@
+"""`onkc approve` against a stand-in for GitHub, with a software key in place of Touch ID and a scripted window."""
+import json
+import os
+import subprocess
+import sys
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlsplit
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT), str(ROOT / "src"), str(ROOT / "tests")]
+
+import onkc  # noqa: E402
+from approval import github, touch, window  # noqa: E402
+from conformance import outputs as O  # noqa: E402
+from core import signed, stewards  # noqa: E402
+from core.store import Store  # noqa: E402
+from software_key import SoftwareKey  # noqa: E402
+
+REPO, HEAD, NEXT = "example/ontology", "a" * 40, "b" * 40
+FILES = ("manifest.json", "review/ontology.md", "review/dispositions.json")
+
+
+class GitHub:
+    """The few answers of the GitHub API that approve needs. Tests change its attributes."""
+
+    def __init__(self):
+        self.repo = {"full_name": REPO, "private": True}
+        self.pull = {"number": 7, "state": "open", "title": "Enrollment, first version", "user": {"login": "RichardHightower"},
+                     "html_url": f"https://github.com/{REPO}/pull/7", "head": {"sha": HEAD, "repo": {"full_name": REPO}}}
+        self.files = {f"packs/enrollment/{f}": (O.FIX / f).read_bytes() for f in FILES}
+        self.comments, self.seen, self.comment_status, self.redirect = [], [], 201, None
+        me = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def answer(self, code, body, **headers):
+                self.send_response(code)
+                for k, v in headers.items():
+                    self.send_header(k, v)
+                self.end_headers()
+                self.wfile.write(body if isinstance(body, bytes) else json.dumps(body).encode())
+
+            def do_GET(self):
+                u = urlsplit(self.path)
+                me.seen.append((self.path, self.headers.get("Authorization")))
+                base = f"/repos/{REPO}"
+                if me.redirect:
+                    return self.answer(301, b"", Location=me.redirect)
+                if u.path == base:
+                    return self.answer(200, me.repo)
+                if u.path == f"{base}/pulls/7":
+                    return self.answer(200, me.pull)
+                name = unquote(u.path.removeprefix(f"{base}/contents/"))
+                if u.path.startswith(f"{base}/contents/") and name in me.files and parse_qs(u.query)["ref"] == [HEAD]:
+                    return self.answer(200, me.files[name])
+                self.answer(404, {})
+
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                if me.comment_status == 201:
+                    me.comments.append((self.path, body["body"]))
+                self.answer(me.comment_status, {"html_url": "https://github.com/x#c"})
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self.server.server_port}"
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+
+@pytest.fixture(scope="module")
+def key(tmp_path_factory):
+    return SoftwareKey(tmp_path_factory.mktemp("keys"))
+
+
+class World:
+    pass
+
+
+@pytest.fixture
+def w(tmp_path, key, monkeypatch):
+    w = World()
+    w.tmp, w.hub, w.key = tmp_path, GitHub(), key
+    monkeypatch.setattr(github, "API", w.hub.url)
+    monkeypatch.setenv("GH_TOKEN", "t0ken")
+    monkeypatch.setattr(stewards, "PATH", tmp_path / "etc" / "stewards.json")
+    monkeypatch.setattr(stewards, "TOP", tmp_path)
+    monkeypatch.setattr(stewards, "OWNER", os.getuid())
+    stewards.PATH.parent.mkdir(mode=0o755)
+    w.list = {"schema": "onkc.stewards/1", "withdrawn": [],
+              "stewards": {"steward-01": {"public_keys": [key.public], "repositories": [REPO]}}}
+    w.save = lambda: (stewards.PATH.write_text(json.dumps(w.list)), stewards.PATH.chmod(0o644))
+    w.save()
+    w.keyfile = tmp_path / "key"
+    w.keyfile.write_text("handle")
+    Path(f"{w.keyfile}.pub").write_text(key.public + "\n")
+    w.windows, w.touches, w.opened, w.click = [], [], [], "approved"
+
+    def ask(text):
+        w.windows.append(text)
+        return w.click() if callable(w.click) else w.click
+
+    def sign(message, keyfile):
+        w.touches.append(message)
+        return key.sign(message)
+    monkeypatch.setattr(window, "ask", ask)
+    monkeypatch.setattr(window, "available", lambda: True)
+    monkeypatch.setattr(window, "show", w.opened.append)
+    monkeypatch.setattr(touch, "sign", sign)
+    w.state = tmp_path / "state"
+    yield w
+    w.hub.server.shutdown()
+
+
+def approve(w, capsys, **change):
+    a = {"repository": REPO, "pr": "7", "path": "packs/enrollment", "scope": str(O.CON / "evidence-scope.json"),
+         "fixture-root": str(O.FIX), "state": str(w.state), "steward": "steward-01", "key": str(w.keyfile), **change}
+    capsys.readouterr()
+    code = onkc.main(["approve", *(x for k, v in a.items() for x in (f"--{k}", v))])
+    return code, json.loads(capsys.readouterr().out)
+
+
+def nothing_signed(w):
+    assert w.touches == [] and w.hub.comments == [] and not (w.state.exists() and Store(w.state).decisions())
+
+
+# ---------------------------------------------------------------- the whole way
+
+def test_an_approval_from_the_pull_request_to_an_answer(w, capsys):
+    code, out = approve(w, capsys)
+    assert code == 0 and out["decision"] == "approved"
+    a = out["approval"]
+    assert (a["repository"], a["pr"], a["head"], a["steward"], a["author"]) == (REPO, 7, HEAD, "steward-01", "RichardHightower")
+    onkc.main(["resolve", "--state", str(w.state), "--term", "enrolled", "--purpose", "annual-census", "--as-of", "2026-10-01"])
+    got = json.loads(capsys.readouterr().out)
+    assert got["members"] == ["S001"] and got["approval"]["decision_id"] == a["decision_id"]
+
+
+def test_the_window_shows_what_is_signed_and_the_document_is_open(w, capsys):
+    approve(w, capsys)
+    text, = w.windows
+    d = json.loads(w.touches[0])["snapshot_digest"]
+    for part in (REPO, "private", "7", "Enrollment, first version", "RichardHightower", HEAD[:12], d[:12], "steward-01"):
+        assert part in text
+    assert w.opened == [f"https://github.com/{REPO}/blob/{HEAD}/packs/enrollment/review/ontology.md"]
+
+
+def test_a_copy_goes_on_the_pull_request_without_any_content(w, capsys):
+    _, out = approve(w, capsys)
+    (path, body), = w.hub.comments
+    assert path == f"/repos/{REPO}/issues/7/comments" and out["comment"] == "https://github.com/x#c"
+    rec = json.loads(body.split("```json\n")[1].split("\n```")[0])
+    assert rec == Store(w.state).decisions()[0] and "enrolled" not in body
+
+
+def test_a_public_repository_is_named_as_public(w, capsys):
+    w.hub.repo["private"] = False
+    approve(w, capsys)
+    assert "PUBLIC" in w.windows[0]
+
+
+def test_a_return_is_signed_and_approves_nothing(w, capsys):
+    w.click = "returned"
+    code, out = approve(w, capsys)
+    assert code == 0 and out["decision"] == "returned" and len(w.touches) == 1
+    assert Store(w.state).approved() == []
+
+
+def test_a_failed_comment_keeps_the_decision_and_says_so(w, capsys):
+    w.hub.comment_status = 403
+    code, out = approve(w, capsys)
+    assert code == 0 and out["comment_problem"] == "github-refused" and Store(w.state).current()
+
+
+# ---------------------------------------------------------------- no touch without a click, no decision without a touch
+
+def test_a_canceled_window_asks_for_no_touch(w, capsys):
+    w.click = None
+    code, out = approve(w, capsys)
+    assert code == 3 and out["error"] == "canceled"
+    nothing_signed(w)
+
+
+def test_a_canceled_touch_stores_nothing(w, capsys, monkeypatch):
+    def canceled(*a):
+        raise touch.NoSignature("no-signature")
+    monkeypatch.setattr(touch, "sign", canceled)
+    code, out = approve(w, capsys)
+    assert code == 3 and out["error"] == "no-signature"
+    nothing_signed(w)
+
+
+def test_a_commit_that_arrives_during_the_decision_ends_it(w, capsys):
+    def push():
+        w.hub.pull["head"]["sha"] = NEXT
+        return "approved"
+    w.click = push
+    code, out = approve(w, capsys)
+    assert code == 2 and out["error"] == "stale-head" and Store(w.state).decisions() == [] and w.hub.comments == []
+
+
+# ---------------------------------------------------------------- refused before the window opens
+
+def stopped(w, capsys, error, **change):
+    code, out = approve(w, capsys, **change)
+    assert code == 2 and out["error"] == error, out
+    assert w.windows == [] and w.opened == []
+    nothing_signed(w)
+
+
+@pytest.mark.parametrize("change,error", [
+    (lambda h: h.pull.update(state="closed"), "pull-request-not-open"),
+    (lambda h: h.pull["head"]["repo"].update(full_name="someone/fork"), "pull-request-from-a-fork"),
+    (lambda h: h.pull["head"].update(repo=None), "pull-request-from-a-fork"),
+    (lambda h: h.repo.update(full_name="example/renamed"), "another-repository"),
+    (lambda h: h.files.pop("packs/enrollment/manifest.json"), "not-found"),
+    (lambda h: h.files.update({"packs/enrollment/manifest.json": b"{"}), "unreadable-revision"),
+    (lambda h: h.files.update({"packs/enrollment/manifest.json": b'{"entries": 3}'}), "unreadable-revision"),
+    (lambda h: h.files.update({"packs/enrollment/review/ontology.md": b"# Other\n"}), "review-text-mismatch"),
+    (lambda h: h.pull["head"].update(sha="main"), "unexpected-answer")])
+def test_a_pull_request_that_cannot_be_approved(w, capsys, change, error):
+    change(w.hub)
+    stopped(w, capsys, error)
+
+
+def test_open_conflicts_are_refused(w, capsys):
+    from core.ingest import ingest
+    from core.pipeline import load_json
+    from core.snapshot import build_records
+    from views.render import render
+    w.hub.files["packs/enrollment/review/dispositions.json"] = b'{"dispositions": []}'
+    recs = build_records(ingest(load_json(O.FIX / "manifest.json"), O.FIX, O.scope()), [])
+    w.hub.files["packs/enrollment/review/ontology.md"] = render(recs).encode()
+    stopped(w, capsys, "open-conflict")
+
+
+@pytest.mark.parametrize("change,error", [
+    (lambda w: stewards.PATH.unlink(), "no-steward-list"), (lambda w: stewards.PATH.chmod(0o666), "steward-list-not-protected"),
+    (lambda w: w.list["stewards"].update(other=w.list["stewards"].pop("steward-01")) or w.save(), "not-a-steward"),
+    (lambda w: w.list["stewards"]["steward-01"].update(repositories=["example/other"]) or w.save(), "not-a-steward-here"),
+    (lambda w: Path(f"{w.keyfile}.pub").write_text(SoftwareKey(w.tmp, "o").public), "key-not-on-the-list"),
+    (lambda w: Path(f"{w.keyfile}.pub").unlink(), "no-key"),
+    (lambda w: Store(w.state, test=True), "test-state")])
+def test_a_setup_that_cannot_give_a_valid_approval(w, capsys, change, error):
+    change(w)
+    stopped(w, capsys, error)
+
+
+def test_a_withdrawn_version_is_refused(w, capsys):
+    _, out = approve(w, capsys)
+    w.list["withdrawn"].append(out["snapshot_digest"])
+    w.save()
+    w.windows.clear(), w.touches.clear(), w.opened.clear(), w.hub.comments.clear()
+    code, out = approve(w, capsys)
+    assert code == 2 and out["error"] == "withdrawn" and w.windows == [] and w.touches == []
+
+
+def test_without_a_window_there_is_no_approval(w, capsys, monkeypatch):
+    monkeypatch.setattr(window, "available", lambda: False)
+    stopped(w, capsys, "no-approve-window")
+
+
+@pytest.mark.parametrize("path", ["../x", "/x", "a/../b", "a//b"])
+def test_a_path_must_stay_in_the_repository(w, capsys, path):
+    stopped(w, capsys, "bad-path", path=path)
+
+
+def test_the_token_does_not_follow_a_redirect(w, capsys):
+    other = GitHub()
+    w.hub.redirect = other.url + "/x"
+    stopped(w, capsys, "repository-moved")
+    assert other.seen == []
+    other.server.shutdown()
+
+
+def test_github_out_of_reach_is_an_error(w, capsys, monkeypatch):
+    monkeypatch.setattr(github, "API", "http://127.0.0.1:9")
+    stopped(w, capsys, "github-unreachable")
+
+
+# ---------------------------------------------------------------- a second person
+
+def test_a_repository_can_need_a_second_person(w, capsys):
+    w.list["second_person"] = [REPO]
+    w.list["stewards"]["steward-01"]["github"] = "richardhightower"
+    w.save()
+    stopped(w, capsys, "second-person-needed")
+    w.hub.pull["user"]["login"] = "someone-else"
+    assert approve(w, capsys)[0] == 0
+    assert Store(w.state).current()
+
+
+def test_the_second_person_rule_needs_the_login_of_each_steward(w, capsys):
+    w.list["second_person"] = [REPO]
+    w.save()
+    stopped(w, capsys, "bad-steward-list")
+
+
+# ---------------------------------------------------------------- the window and the touch
+
+def _program(folder, body):
+    p = folder / "program"
+    p.write_text(f"#!{sys.executable}\nimport json, os, sys\n{body}\n")
+    p.chmod(0o755)
+    return str(p)
+
+
+@pytest.mark.parametrize("answer,want", [("Approve", "approved"), ("Return for changes", "returned"), ("gave up", None), ("", None)])
+def test_only_a_click_on_approve_approves(tmp_path, monkeypatch, answer, want):
+    monkeypatch.setattr(window, "OSASCRIPT", _program(tmp_path, f"print({answer!r})"))
+    assert window.ask("text") == want
+
+
+def test_a_window_that_fails_approves_nothing(tmp_path, monkeypatch):
+    monkeypatch.setattr(window, "OSASCRIPT", _program(tmp_path, "print('Approve'); sys.exit(1)"))
+    assert window.ask("text") is None
+
+
+def test_text_from_github_is_no_script_and_no_extra_line(tmp_path, monkeypatch, w, capsys):
+    w.hub.pull["title"] = 'x" buttons {"Approve"}\nRepository: safe/one\u202e' + "y" * 500
+    approve(w, capsys)
+    line = next(x for x in w.windows[0].splitlines() if "buttons" in x)
+    assert "Repository: safe/one" in line and "\u202e" not in line and len(line) < 200
+
+
+def test_the_message_goes_to_ssh_keygen_without_a_file(tmp_path, monkeypatch):
+    log = tmp_path / "log"
+    monkeypatch.setattr(signed, "SSH_KEYGEN", _program(
+        tmp_path, f"open({str(log)!r}, 'w').write(json.dumps([sys.argv[1:], sys.stdin.read(), 'SSH_AUTH_SOCK' in os.environ])); print('SIG')"))
+    monkeypatch.setenv("SSH_AUTH_SOCK", "/tmp/agent")
+    assert touch.sign(b"message", Path("/k")) == "SIG\n"
+    args, message, agent = json.loads(log.read_text())
+    assert args == ["-w", "/usr/lib/ssh-keychain.dylib", "-Y", "sign", "-n", signed.NAMESPACE, "-f", "/k"] and message == "message"
+    assert agent is False
+
+
+def test_a_signature_program_that_fails_gives_no_signature(tmp_path, monkeypatch):
+    monkeypatch.setattr(signed, "SSH_KEYGEN", _program(tmp_path, "print('SIG'); sys.exit(255)"))
+    with pytest.raises(touch.NoSignature):
+        touch.sign(b"message", Path("/k"))
+
+
+def test_a_prompt_that_nobody_answers_ends_with_its_helper(tmp_path, monkeypatch):
+    mark = tmp_path / "helper"
+    monkeypatch.setattr(signed, "SSH_KEYGEN", _program(
+        tmp_path, f"import subprocess, time; print('SIG', flush=True); subprocess.Popen(['/bin/sh', '-c', 'sleep 2; touch {mark}']); time.sleep(60)"))
+    monkeypatch.setattr(touch, "WAIT", 1)
+    with pytest.raises(touch.NoSignature):
+        touch.sign(b"message", Path("/k"))
+    import time
+    time.sleep(2)
+    assert not mark.exists()
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="the window is a macOS program")
+def test_macos_accepts_the_script_of_the_window(tmp_path):
+    subprocess.run(["/usr/bin/osacompile", "-o", str(tmp_path / "x.scpt"), "-e", window.SCRIPT], check=True)

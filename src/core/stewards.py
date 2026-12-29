@@ -6,6 +6,9 @@ another one: a program that runs as the user could then bring its own list.
     {"schema": "onkc.stewards/1",
      "stewards": {"<id>": {"public_keys": ["sk-ecdsa-sha2-nistp256@openssh.com AAAA..."], "repositories": ["owner/name"]}},
      "withdrawn": ["<decision id, or the digest of a version>"]}
+
+Optional: "second_person": ["owner/name"] lists repositories where a steward cannot decide on their own pull request. Each
+steward of such a repository then needs "github": "<login>".
 """
 from __future__ import annotations
 
@@ -73,25 +76,32 @@ def no_duplicates(pairs):
 
 def _parse(text: str) -> dict:
     d = json.loads(text, object_pairs_hook=no_duplicates)
-    if not isinstance(d, dict) or set(d) != {"schema", "stewards", "withdrawn"} or d["schema"] != SCHEMA:
+    if not isinstance(d, dict) or set(d) - {"second_person"} != {"schema", "stewards", "withdrawn"} or d["schema"] != SCHEMA:
         raise ValueError("unknown layout")
     if not isinstance(d["withdrawn"], list) or not all(isinstance(x, str) and HEX64_RE.fullmatch(x) for x in d["withdrawn"]):
         raise ValueError("withdrawn")
+    second = d.get("second_person", [])
+    if not isinstance(second, list) or not all(isinstance(r, str) and REPOSITORY_RE.fullmatch(r) for r in second):
+        raise ValueError("second_person")
     seen, people = set(), {}
     for who, entry in d["stewards"].items():
-        if not ID_RE.fullmatch(who) or not isinstance(entry, dict) or set(entry) != {"public_keys", "repositories"}:
+        if not ID_RE.fullmatch(who) or not isinstance(entry, dict) or set(entry) - {"github"} != {"public_keys", "repositories"}:
             raise ValueError("steward")
         keys, repos = entry["public_keys"], entry["repositories"]
         if not isinstance(keys, list) or not isinstance(repos, list) or not keys or not repos:
             raise ValueError("steward")
         if not all(isinstance(r, str) and REPOSITORY_RE.fullmatch(r) for r in repos):
             raise ValueError("repository")
+        if "github" in entry and not (isinstance(entry["github"], str) and entry["github"]):
+            raise ValueError("github")
+        if set(repos) & set(second) and "github" not in entry:
+            raise ValueError("github")
         keys = [public_key(k) for k in keys]
         if len(set(keys)) != len(keys) or seen & set(keys):
             raise ValueError("a key is used twice")
         seen |= set(keys)
-        people[who] = {"public_keys": keys, "repositories": repos}
-    return {"stewards": people, "withdrawn": set(d["withdrawn"])}
+        people[who] = {"public_keys": keys, "repositories": repos, "github": entry.get("github")}
+    return {"stewards": people, "withdrawn": set(d["withdrawn"]), "second_person": set(second)}
 
 
 def _has_acl(listing: str) -> bool:
@@ -120,7 +130,7 @@ def _protected(path: Path) -> bool:
 
 
 def load() -> dict:
-    """{"stewards": {id: {"public_keys", "repositories"}}, "withdrawn": set}. Raises StewardError if it cannot be trusted."""
+    """{"stewards": {id: {"public_keys", "repositories", "github"}}, "withdrawn": set, "second_person": set}. Raises StewardError if it cannot be trusted."""
     if os.name != "posix":
         raise StewardError("unsupported-system")
     real = Path(os.path.realpath(PATH))

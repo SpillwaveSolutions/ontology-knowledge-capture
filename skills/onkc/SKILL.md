@@ -32,6 +32,8 @@ ONKC="<full path of this plugin>/scripts/onkc"
 # 4. Test only: replay one review event. It works only in a state folder that was made with `seal --test-state`, and
 #    every answer from such a folder has `"approval": {"kind": "test"}`: say that the approval is a test. Never use
 #    --test-state unless the user asks for a test. A real approval needs the signature of a steward.
+#    `"$ONKC" approve` asks for one on a Mac, and `--help` lists its options. Run it only after the steward asked for it and said that they are at the computer: it opens a window and
+#    a Touch ID prompt. Never click or answer for them.
 "$ONKC" review --replay review-events.json --roster steward-roster.json --event <id> --state .onkc
 # 5. Resolve a term. Purpose and date are required; ask the user for either if missing.
 "$ONKC" resolve --state .onkc --term enrolled --purpose advising-outreach --as-of 2026-10-01

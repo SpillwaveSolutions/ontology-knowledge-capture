@@ -64,7 +64,7 @@ but that is an instruction and not a lock. If an agent must not see the content,
 - **Grok Build** failed the last full test it took. It can open the skill for requests that have nothing to do with it: 4 of 10 such runs in a neutral folder, and 7 of 10 in a folder with `onkc` in its path. The changelog has the details.
 - **Term and purpose names** must match an approved name exactly: `active borrower` works, `active-borrower` does not.
 - **Claude Code** in `dontAsk` mode can refuse to write files, and it sometimes reports a wrong number of claims.
-- **No complete route for a real approval yet.** `resolve` and `export` accept a signed approval by a steward, but the command that asks for the signature is still missing. See [docs/approvals.md](docs/approvals.md). The test replay works only in a folder made with `seal --test-state`, and its answers say so.
+- **Real approvals are new.** `onkc approve` asks a steward for a signature with Touch ID, but it has not been used with a real key yet. See [docs/approvals.md](docs/approvals.md). The test replay works only in a folder made with `seal --test-state`, and its answers say so.
 - **Rules can only list allowed statuses.** A rule with another kind of condition, such as an amount or a combination of columns, does not fit.
 - **Sources need heading anchors,** such as `## Rule {#rule}`, and only the first table of a section is read. Put each row table under its own heading.
 - **Date columns that no claim records** are found by their format only (`2026-07-01` or `7/1/2026`). If a table has one and no claim records a date column, there is no member list. If the claims record the wrong date column, such as a birth date, the list uses it: check `members_dated_by`.

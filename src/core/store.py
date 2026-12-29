@@ -129,7 +129,7 @@ class Store:
             people = stewards.load()
         except stewards.StewardError as e:
             return {}, [{"reason": str(e)}]
-        latest, problems, repositories = {}, [], set()
+        latest, problems, by_place = {}, [], {}
         for n, rec in enumerate(lines, 1):
             if rec is None:
                 problems.append({"line": n, "reason": "unreadable-line"})
@@ -144,13 +144,13 @@ class Store:
                     p["decision_id"] = signed.decision_id(rec["statement"])
                 problems.append(p)
                 continue
-            if st["decision"] == "approved":
-                repositories.add(st["repository"])
             rank = (st["decided_at"], st["decision"] != "approved")
+            place = (st["repository"], st["snapshot_digest"])
+            by_place[place] = max(rank, by_place.get(place, rank))
             if st["snapshot_digest"] not in latest or rank > latest[st["snapshot_digest"]][0]:
                 latest[st["snapshot_digest"]] = (rank, rec)
         yes = [r for _, r in sorted(latest.values(), key=lambda x: x[0]) if r["statement"]["decision"] == "approved"]
-        if len(repositories) > 1:
+        if len({repository for (repository, _), (_, no) in by_place.items() if not no}) > 1:
             problems.append({"reason": "several-repositories"})
         return {r["statement"]["snapshot_digest"]: r for r in yes}, problems
 

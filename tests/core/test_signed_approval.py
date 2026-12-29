@@ -60,7 +60,7 @@ class World:
         except StoreError:
             tables = "d" * 64
         st = signed.statement(**{"tables_digest": tables, "decision": "approved", "steward": "steward-01", "snapshot_digest": self.snap["digest"],
-                                 "decided_at": "2026-12-01T10:00:00Z", **WHERE, **change})
+                                 "decided_at": "2026-12-01T10:00:00Z", "author": "someone", **WHERE, **change})
         return signed.record(st, (key or self.key).sign(signed.statement_bytes(st), namespace, flags))
 
     def by_hand(self, *records):
@@ -93,7 +93,7 @@ def test_a_signed_approval_is_read(world):
     world.store.add_signed(rec, WHERE)
     assert world.store.read_approved()["digest"] == world.snap["digest"]
     assert world.store.approval(world.snap["digest"]) == {
-        "kind": "signed", "steward": "steward-01", "decided_at": "2026-12-01T10:00:00Z",
+        "kind": "signed", "steward": "steward-01", "author": "someone", "decided_at": "2026-12-01T10:00:00Z",
         "decision_id": signed.decision_id(rec["statement"]), **WHERE}
     assert world.store.problems() == []
 
@@ -114,7 +114,7 @@ def test_a_line_added_by_hand_does_not_approve(world):
 
 @pytest.mark.parametrize("field,value", [
     ("repository", "example/another"), ("pr", 8), ("head", "b" * 40), ("snapshot_digest", "c" * 64),
-    ("decided_at", "2026-12-01T10:00:01Z"), ("steward", "steward-02"), ("tables_digest", "c" * 64)])
+    ("decided_at", "2026-12-01T10:00:01Z"), ("steward", "steward-02"), ("tables_digest", "c" * 64), ("author", "another")])
 def test_a_signature_copied_to_another_statement_does_not_count(world, field, value):
     entry = world.list["stewards"]["steward-01"]
     entry["repositories"].append("example/another")
@@ -287,6 +287,16 @@ def test_two_repositories_in_one_folder_have_no_current_version(world):
     assert world.store.read_approved(world.snap["digest"])
 
 
+def test_an_approval_that_another_repository_took_back_does_not_count_against_this_one(world):
+    world.list["stewards"]["steward-01"]["repositories"].append("example/another")
+    world.save()
+    b = O.sealed("holdout")
+    world.store.put({k: b[k] for k in KEEP})
+    other = dict(snapshot_digest=b["digest"], repository="example/another")
+    world.by_hand(world.sign(), world.sign(**other), world.sign(**other, decision="rejected", decided_at="2026-12-03T10:00:00Z"))
+    assert world.store.current() == world.snap["digest"]
+
+
 def test_one_version_approved_in_two_repositories_is_not_the_current_one(world):
     world.list["stewards"]["steward-01"]["repositories"].append("example/another")
     world.save()
@@ -457,6 +467,13 @@ def test_a_stored_file_without_its_row_tables_is_refused(world):
     f.write_text(json.dumps(s))
     with pytest.raises(StoreError, match="rows-not-bound"):
         world.store.read_approved(world.snap["digest"])
+
+
+def test_a_claim_with_more_than_onkc_writes_is_not_settled(snap):
+    from core.snapshot import blocked_subjects
+    records = copy.deepcopy(snap["manifest"]["records"])
+    records[0]["claims"][0]["note"] = "x"
+    assert blocked_subjects(records) == {records[0]["id"]}
 
 
 def test_two_records_with_one_id_are_not_settled(snap):
@@ -720,6 +737,17 @@ def test_a_file_that_onkc_did_not_write_is_found(exported, capsys):
     assert code == 4 and out["verdict"] == "unexpected-file" and out["files"] == ["rules.ttl"]
     (exported.out / "rules.ttl").unlink()
     (exported.out / "more").symlink_to(exported.tmp)
+    assert check_export(exported, capsys)[1]["files"] == ["more"]
+
+
+@pytest.mark.skipif(os.getuid() == 0, reason="root can read every folder")
+def test_a_folder_that_cannot_be_read_does_not_pass(exported, capsys):
+    (exported.out / "more").mkdir(mode=0o000)
+    assert check_export(exported, capsys)[1]["verdict"] == "unexpected-file"
+
+
+def test_an_empty_extra_folder_is_found(exported, capsys):
+    (exported.out / "more").mkdir()
     assert check_export(exported, capsys)[1]["files"] == ["more"]
 
 

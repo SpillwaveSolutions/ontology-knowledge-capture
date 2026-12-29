@@ -1,6 +1,23 @@
 # Signed approvals
 
-An approval counts when a steward signed it with a hardware key. ONKC checks the signature again each time it reads a version. This page describes the format. The command that asks for the signature, `onkc approve`, does not exist yet, so there is still no complete route for a real approval.
+An approval counts when a steward signed it with a hardware key. ONKC checks the signature again each time it reads a version. No real approval has been made with it yet: a real Touch ID prompt that is canceled still has to be tested.
+
+## Approve a revision
+
+```bash
+onkc approve --repository owner/name --pr 7 --path packs/enrollment --scope evidence-scope.json \
+  --fixture-root evidence --state .onkc --steward <id> --key <key file>
+```
+
+1. ONKC reads `manifest.json`, `review/dispositions.json` and `review/ontology.md` in `--path` from GitHub, at the latest commit of the pull request. It takes the sources from the local evidence folder, where each must have the hash that the revision names.
+2. It stops here if the review document differs from the claims, a conflict is open, the steward or key is not on the list, or the pull request is closed or comes from a fork.
+3. It opens the review document at that commit in the browser, and a window with the repository, pull request, title, author, commit and fingerprint. The buttons are Cancel (the default), Return for changes, and Approve.
+4. After a click on Approve or Return for changes, macOS asks for Touch ID.
+5. ONKC reads the pull request again. If a new commit arrived, nothing is stored. If not, it stores the signed decision and posts a copy as a comment. The copy has no content of the ontology, only the fingerprints and the names above.
+
+It needs macOS, and a GitHub login: `GH_TOKEN`, `GITHUB_TOKEN`, or the `gh` program. The key file is the one that `ssh-keygen -K` writes for the key, with its `.pub` beside it. For real content, use a private repository: the window says `PUBLIC` if it is not.
+
+Start it only when the steward is at the computer and expects it.
 
 ## What is signed
 
@@ -9,11 +26,13 @@ One decision covers one repository, pull request, commit and digest:
 ```json
 {"envelope": "onkc.signed-decision/1",
  "statement": {"schema": "onkc.decision-statement/1", "repository": "owner/name", "pr": 7, "head": "<commit>",
-               "snapshot_digest": "<digest>", "tables_digest": "<digest>", "decision": "approved", "steward": "<id>", "decided_at": "2026-12-01T10:00:00Z"},
+               "snapshot_digest": "<digest>", "tables_digest": "<digest>", "author": "<GitHub login>", "decision": "approved", "steward": "<id>", "decided_at": "2026-12-01T10:00:00Z"},
  "signature": "-----BEGIN SSH SIGNATURE-----..."}
 ```
 
 `tables_digest` names the row tables, which the snapshot digest does not cover: it is the SHA-256 of the RFC 8785 JSON of each table's name and source pin. If a table is removed or added, the version is refused with `tables-changed`.
+
+`author` is the GitHub login that opened the pull request. An agent that uses your login has your name there.
 
 `decision` is `approved`, `returned` or `rejected`. The signature is made with `ssh-keygen -Y sign -n onkc-approval-v1` over the RFC 8785 JSON of the statement. The decision ID is the SHA-256 of the same bytes.
 
@@ -35,6 +54,7 @@ At each read, ONKC also works out the open conflicts from the sealed claims, and
 - Only keys of the type `sk-ecdsa-sha2-nistp256@openssh.com` are accepted. A Touch ID key has this type. ONKC cannot check that the private half of a key is really in hardware, because a program can make a key of this type too. Make the key yourself, and put only that one on the list. ONKC also needs the touch flag in each signature, because `ssh-keygen -Y verify` accepts a signature without one.
 - To withdraw a version, add its digest to `withdrawn`. This ends each approval of it, also one that comes later. A decision ID ends only that one decision, so another approval of the same version still counts.
 - To stop trusting a key, remove it. Each decision made with it stops counting, also a rejection. If that steward rejected a version that another one approved, add the digest of the version to `withdrawn`.
+- To need a second person, add `"second_person": ["owner/name"]`. A steward then cannot decide on a pull request that their own login opened. Each steward of that repository needs `"github": "<login>"`.
 - A list with a mistake, an unknown field or a repeated name is not used at all, and nothing is approved.
 
 ## Tests
@@ -50,6 +70,7 @@ The sealed content (`receipts/sealed.json`) holds each claim and the path of eac
 ## What this does not protect against
 
 - **A person who touches the sensor for the wrong prompt.** Touch it only for an approval that you expect.
+- **A false window.** A program that runs as you can show a window that looks like this one, or give ONKC a false `gh` or certificate list. Compare the commit in the window with the one on GitHub.
 - **Changed software.** A program that runs as you can change ONKC itself on that computer, and a program that runs as root can change the steward list. Another person can check an export with their own copy.
 - **Lines removed from the log.** A program that can write the state folder can remove a later rejection or the newest approval, and the older approval then counts again. To end an approval for good, use `withdrawn`.
 - **A different project in the folder.** Each answer names the repository of its approval: check it. If the approvals in one folder are for more than one repository, ask for a version by its digest. There is no current one.
@@ -64,8 +85,24 @@ The sealed content (`receipts/sealed.json`) holds each claim and the path of eac
 | --- | --- |
 | `no-steward-list`, `steward-list-not-protected`, `steward-list-unreadable`, `bad-steward-list`, `unsupported-system` | The steward list cannot be used, so nothing counts |
 | `not-signed`, `malformed-decision`, `unreadable-line` | The line is not a signed decision |
-| `not-a-steward`, `not-a-steward-here` | The list does not name this person, or not for this repository |
+| `not-a-steward`, `not-a-steward-here`, `second-person-needed` | The list does not name this person, or not for this repository, or the steward opened the pull request |
 | `bad-signature`, `no-touch` | The signature does not fit the statement and the keys, or was made without a touch |
 | `several-repositories` | The approvals are for more than one repository, so no version is the current one |
 | `withdrawn`, `decided-in-the-future` | The approval was withdrawn, or its time has not come |
 | `cannot-check-signature` | `/usr/bin/ssh-keygen` is missing or did not answer, or the steward has too many keys. Nothing counts until it works |
+
+## Errors of `onkc approve`
+
+With each of these, nothing was approved.
+
+| Error | Meaning |
+| --- | --- |
+| `canceled`, `no-signature` | The steward did not decide, or gave no touch |
+| `stale-head` | A new commit arrived during the decision. Start again |
+| `review-text-mismatch`, `open-conflict`, `unreadable-revision` | The revision is not ready. Correct it in the pull request |
+| `withdrawn` | The steward list withdraws this version |
+| `no-key`, `key-not-on-the-list` | The `.pub` file is missing, or its key is not on the list |
+| `no-approve-window`, `test-state` | This is not a Mac, or the state folder is for tests |
+| `not-found`, `repository-moved`, `another-repository`, `pull-request-not-open`, `pull-request-from-a-fork`, `bad-path`, `bad-pull-request` | The pull request or the path is not usable. `another-repository` also means that capitals differ |
+| `not-signed-in-to-github`, `github-refused`, `github-unreachable`, `unexpected-answer`, `file-too-large` | GitHub did not give the files |
+| A reason from the table above | The steward list or the decision is not valid |
