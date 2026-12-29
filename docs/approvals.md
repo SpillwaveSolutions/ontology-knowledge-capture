@@ -1,6 +1,6 @@
 # Signed approvals
 
-An approval counts when a steward signed it with a hardware key. ONKC checks the signature again each time it reads a version. No real approval has been made with it yet: a real Touch ID prompt that is canceled still has to be tested.
+An approval counts when a steward signed it with a hardware key. ONKC checks the signature again each time it reads a version. No real approval has been made with it yet. With a throwaway key on a Mac, a touch gave a valid signature, and one prompt that nobody touched gave none. A click on Cancel in the Touch ID prompt is not tested.
 
 ## Approve a revision
 
@@ -12,7 +12,7 @@ onkc approve --repository owner/name --pr 7 --path packs/enrollment --scope evid
 1. ONKC reads `manifest.json`, `review/dispositions.json` and `review/ontology.md` in `--path` from GitHub, at the latest commit of the pull request. It takes the sources from the local evidence folder, where each must have the hash that the revision names.
 2. It stops here if the review document differs from the claims, a conflict is open, the steward or key is not on the list, or the pull request is closed or comes from a fork.
 3. It opens the review document at that commit in the browser, and a window with the repository, pull request, author, target branch, folder, full commit, full fingerprint, title and row tables. The buttons are Cancel (the default), Return for changes, and Approve.
-4. After a click on Approve or Return for changes, macOS asks for Touch ID.
+4. After a click on Approve or Return for changes, macOS asks for Touch ID. Without a touch, ONKC stops after two minutes and says that nothing was approved. The Touch ID window can stay open then, because it belongs to macOS. Click Cancel in it.
 5. ONKC checks the signature and reads the pull request again. If a new commit arrived by then, nothing is stored. Otherwise ONKC stores the signed decision and posts a copy as a comment. A commit that arrives a moment later is not seen, but the decision always names the commit that the window showed. The copy has no content of the ontology, only the fingerprints and the names above.
 
 It needs macOS, and a GitHub login: `GH_TOKEN`, `GITHUB_TOKEN`, or the `gh` program. The key file is the one that `ssh-keygen -K` writes for the key. Use `-N ""` with it: a key file with a passphrase cannot be used here. For real content, use a private repository: the window says `PUBLIC` if it is not.
@@ -99,6 +99,7 @@ With each of these, nothing was approved.
 | Error | Meaning |
 | --- | --- |
 | `canceled`, `no-signature` | The steward did not decide, or gave no touch |
+| `prompt-timed-out` | Nobody touched the sensor in two minutes. Click Cancel in the Touch ID window if it is still open |
 | `stale-head` | A new commit arrived during the decision. Start again |
 | `review-text-mismatch`, `open-conflict`, `unreadable-revision`, `invalid-claims`, `no-evidence`, `disposition-mismatch` | The revision is not ready. Correct it in the pull request |
 | `withdrawn` | The steward list withdraws this version |

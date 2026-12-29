@@ -16,6 +16,9 @@ SCRIPT = f'''on run argv
   if gave up of r then return "gave up"
   return button returned of r
 end run'''
+NOTICE = '''on run argv
+  display dialog (item 1 of argv) with title "ONKC approval" buttons {"OK"} default button "OK" with icon caution giving up after 60
+end run'''
 ANSWERS = {"Approve": "approved", "Return for changes": "returned"}
 
 
@@ -36,6 +39,14 @@ def ask(text: str) -> str | None:
     except (OSError, subprocess.TimeoutExpired, UnicodeDecodeError):
         return None
     return ANSWERS.get(r.stdout.strip()) if r.returncode == 0 else None
+
+
+def tell(text: str) -> None:
+    """Show a notice for up to a minute. It decides nothing, so a failure does not matter."""
+    try:
+        subprocess.run([OSASCRIPT, "-e", NOTICE, text], capture_output=True, timeout=90, stdin=subprocess.DEVNULL, env=_env())
+    except (OSError, subprocess.TimeoutExpired):
+        pass
 
 
 def show(url: str) -> bool:

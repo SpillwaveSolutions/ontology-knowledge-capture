@@ -111,6 +111,8 @@ def w(tmp_path, key, monkeypatch):
     monkeypatch.setattr(window, "available", lambda: True)
     monkeypatch.setattr(window, "show", lambda url: w.opened.append(url) or w.browser)
     monkeypatch.setattr(touch, "sign", sign)
+    w.told = []
+    monkeypatch.setattr(window, "tell", w.told.append)
     w.state = tmp_path / "state"
     yield w
     w.hub.server.shutdown()
@@ -236,8 +238,21 @@ def test_a_canceled_touch_stores_nothing(w, capsys, monkeypatch):
         raise touch.NoSignature("no-signature")
     monkeypatch.setattr(touch, "sign", canceled)
     code, out = approve(w, capsys)
-    assert code == 3 and out["error"] == "no-signature"
+    assert code == 3 and out["error"] == "no-signature" and w.told == []
     nothing_signed(w)
+
+
+def test_after_the_time_limit_the_steward_is_told_to_close_the_prompt(w, capsys, monkeypatch):
+    monkeypatch.setattr(touch, "sign", _late)
+    code, out = approve(w, capsys)
+    assert code == 3 and out["error"] == "prompt-timed-out" and "Cancel" in out["note"]
+    text, = w.told
+    assert "Nothing was approved" in text and "click Cancel in it" in text
+    nothing_signed(w)
+
+
+def _late(*a):
+    raise touch.TimedOut("prompt-timed-out")
 
 
 def test_a_commit_that_arrives_during_the_decision_ends_it(w, capsys):
@@ -484,7 +499,7 @@ def test_a_prompt_that_nobody_answers_ends_with_its_helper(tmp_path, monkeypatch
     monkeypatch.setattr(signed, "SSH_KEYGEN", _program(
         tmp_path, f"import subprocess, time; print('SIG', flush=True); subprocess.Popen(['/bin/sh', '-c', 'sleep 2; touch {mark}']); time.sleep(60)"))
     monkeypatch.setattr(touch, "WAIT", 1)
-    with pytest.raises(touch.NoSignature):
+    with pytest.raises(touch.TimedOut):
         touch.sign(b"message", Path("/k"))
     import time
     time.sleep(2)
@@ -510,6 +525,15 @@ def test_stopping_onkc_also_closes_the_prompt(tmp_path, sig):
     assert ready.exists() and not mark.exists()
 
 
+def test_a_notice_has_one_button_and_a_failure_does_not_matter(tmp_path, monkeypatch):
+    log = tmp_path / "log"
+    monkeypatch.setattr(window, "OSASCRIPT", _program(tmp_path, f"open({str(log)!r}, 'w').write(json.dumps(sys.argv[1:])); sys.exit(1)"))
+    window.tell("text")
+    assert json.loads(log.read_text()) == ["-e", window.NOTICE, "text"]
+    monkeypatch.setattr(window, "OSASCRIPT", "/nowhere")
+    window.tell("text")
+
+
 def test_the_window_and_the_browser_do_not_get_the_token(tmp_path, monkeypatch):
     log = tmp_path / "log"
     program = _program(tmp_path, f"open({str(log)!r}, 'a').write(os.environ.get('GH_TOKEN', '-') + os.environ.get('GITHUB_TOKEN', '-')); print('Approve')")
@@ -523,5 +547,6 @@ def test_the_window_and_the_browser_do_not_get_the_token(tmp_path, monkeypatch):
 
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="the window is a macOS program")
-def test_macos_accepts_the_script_of_the_window(tmp_path):
-    subprocess.run(["/usr/bin/osacompile", "-o", str(tmp_path / "x.scpt"), "-e", window.SCRIPT], check=True)
+@pytest.mark.parametrize("name", ["SCRIPT", "NOTICE"])
+def test_macos_accepts_the_scripts_of_the_windows(tmp_path, name):
+    subprocess.run(["/usr/bin/osacompile", "-o", str(tmp_path / "x.scpt"), "-e", getattr(window, name)], check=True)

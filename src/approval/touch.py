@@ -25,6 +25,10 @@ class NoSignature(RuntimeError):
     pass
 
 
+class TimedOut(NoSignature):
+    """Nobody touched the sensor in time. The prompt belongs to macOS and can stay on the screen, but nothing waits for it."""
+
+
 class BadKey(RuntimeError):
     """ssh-keygen could not use this key file. The message is the error code."""
 
@@ -96,11 +100,11 @@ def _run(message: bytes, key: Path, env: dict) -> str:
     try:
         out, _ = p.communicate(message, timeout=WAIT)
     except BaseException as e:  # the time is over, or somebody stops ONKC
-        # A helper program holds the prompt open, so stop the whole group.
+        # Stop the helper programs too. The prompt itself belongs to macOS and can stay open.
         os.killpg(p.pid, signal.SIGKILL)
         p.communicate()
         if isinstance(e, subprocess.TimeoutExpired):
-            raise NoSignature("no-signature")
+            raise TimedOut("prompt-timed-out")
         raise
     if p.returncode != 0:
         raise NoSignature("no-signature")

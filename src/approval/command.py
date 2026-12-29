@@ -111,12 +111,18 @@ def _comment(rec: dict) -> str:
             f"ONKC checks it against its own steward list.\n\n```json\n{json.dumps(rec, indent=1, sort_keys=True)}\n```\n")
 
 
+OPEN_PROMPT = "If a Touch ID window is still open, click Cancel in it. It has no effect any more."
+
+
 def approve(a) -> tuple[int, dict]:
     """Returns (exit code, output)."""
     try:
         return 0, _approve(a)
     except (Stop, StoreError, stewards.StewardError, signed.DecisionError, github.GitHubError, touch.BadKey) as e:
         error, code = str(e), getattr(e, "code", STOPPED)
+    except touch.TimedOut as e:
+        window.tell(f"Nothing was approved, because nobody touched the sensor in time.\n\n{OPEN_PROMPT}")
+        return NOT_DECIDED, {"envelope": "onkc.error/1", "error": str(e), "note": f"Nothing was approved. {OPEN_PROMPT}"}
     except touch.NoSignature as e:
         error, code = str(e), NOT_DECIDED
     return code, {"envelope": "onkc.error/1", "error": error, "note": "Nothing was approved. docs/approvals.md explains each error."}
