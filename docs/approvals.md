@@ -32,7 +32,7 @@ At each read, ONKC also works out the open conflicts from the sealed claims, and
 ```
 
 - The file and its own folder must not be links, and on macOS nothing on the path may have an access control list.
-- Only hardware-backed keys of the type `sk-ecdsa-sha2-nistp256@openssh.com` are accepted. A Touch ID key has this type. ONKC also needs the touch flag in each signature, because `ssh-keygen -Y verify` accepts a signature without one.
+- Only keys of the type `sk-ecdsa-sha2-nistp256@openssh.com` are accepted. A Touch ID key has this type. ONKC cannot check that the private half of a key is really in hardware, because a program can make a key of this type too. Make the key yourself, and put only that one on the list. ONKC also needs the touch flag in each signature, because `ssh-keygen -Y verify` accepts a signature without one.
 - To withdraw a version, add its digest to `withdrawn`. This ends each approval of it, also one that comes later. A decision ID ends only that one decision, so another approval of the same version still counts.
 - To stop trusting a key, remove it. Each decision made with it stops counting, also a rejection. If that steward rejected a version that another one approved, add the digest of the version to `withdrawn`.
 - A list with a mistake, an unknown field or a repeated name is not used at all, and nothing is approved.
@@ -43,7 +43,7 @@ The test replay (`onkc review`) works only in a state folder made with `seal --t
 
 ## Check an export from someone else
 
-`onkc verify-export --export <folder> --public-key <file>` checks the signature, the sealed content, `ontology.md`, the three Turtle files and the approval in `receipts/export.json`. It also finds files that ONKC did not write. It does not check the rest of `receipts/export.json`, such as its member lists, or the reports on each file (`receipts/*.ttl.json`). Get the public key from the steward, not from the export. Use the ONKC version that made the export: another version can write the same content differently, which shows as `changed-file` or `review-text-mismatch`.
+`onkc verify-export --export <folder> --public-key <file>` checks the signature, the sealed content, `ontology.md`, the three Turtle files and the approval in `receipts/export.json`. It also finds files that ONKC did not write, except `.DS_Store`. It does not check the rest of `receipts/export.json`, such as its member lists, or the reports on each file (`receipts/*.ttl.json`). Get the public key from the steward, not from the export. Use the ONKC version that made the export: another version can write the same content differently, which shows as `changed-file` or `review-text-mismatch`.
 
 The sealed content (`receipts/sealed.json`) holds each claim and the path of each source, so share an export only with people who may see those. It does not hold the rows of a table.
 
@@ -54,7 +54,7 @@ The sealed content (`receipts/sealed.json`) holds each claim and the path of eac
 - **Lines removed from the log.** A program that can write the state folder can remove a later rejection or the newest approval, and the older approval then counts again. To end an approval for good, use `withdrawn`.
 - **A different project in the folder.** Each answer names the repository of its approval: check it. If the approvals in one folder are for more than one repository, ask for a version by its digest. There is no current one.
 - **A folder marked as a test.** A program can add `TEST-STATE` to a folder. Its real approvals then stop counting, and its answers say `test`.
-- **A late withdrawal.** A person who holds an earlier export does not see it.
+- **A late withdrawal.** A person who holds an earlier export does not see it, or that a key was removed from the list.
 
 ## Reasons that a line does not count
 

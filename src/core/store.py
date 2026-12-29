@@ -248,7 +248,9 @@ def check_rows(snap: dict) -> None:
     must be one the digest covers, the kept file text must hash to its revision, and
     re-parsing the anchored section must give the stored rows exactly."""
     pins = {jcs(p) for p in snap["manifest"]["pins"]}
-    for name, entry in snap.get("rows", {}).items():
+    if not isinstance(snap.get("rows"), dict):
+        raise StoreError("rows-not-bound")
+    for name, entry in snap["rows"].items():
         pin, text = entry.get("pin"), entry.get("source_text")
         ok = (pin is not None and jcs(pin) in pins and isinstance(text, str)
               and sha256_hex(text.encode("utf-8")) == pin["revision"])

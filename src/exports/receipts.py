@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from core.snapshot import value  # noqa: E402
 from core.period import replaced  # noqa: E402
 
-from .mapping import FILES, PERIOD_NAMES, Profile, period_facts, _status_set, credited_pins, pin_text  # noqa: E402
+from .mapping import FILES, PERIOD_NAMES, Profile, pattern_statuses, period_facts, _status_set, credited_pins, pin_text  # noqa: E402
 from .terms import DCT, IRI, OWL, RDF, RDFS, SH, SKOS, Lit  # noqa: E402
 
 RECEIPT_SCHEMA = "onkc.receipt/1"
@@ -215,7 +215,7 @@ def _rule_probe(facet, g: G, x, rec, shape_of, prof: Profile, records: list) -> 
         pats = set()
         for ps in g.objs(shape_of, SH + "property"):
             pats |= {o.value for o in g.objs(ps, SH + "pattern")}
-        if any(set(p.removeprefix("^(").removesuffix(")$").split("|")) == want for p in pats):
+        if any(pattern_statuses(p) == want for p in pats):
             return _ok("transformed", "sh:pattern on the status path")
         if got or pats:
             return _lost("status set differs from the approved rule")

@@ -17,7 +17,7 @@ from core.members import count, date_column, row_date  # noqa: E402
 from core.period import period, replaced  # noqa: E402
 from core.snapshot import value  # noqa: E402
 
-from .mapping import PERIOD_NAMES, Profile, _status_set, period_facts  # noqa: E402
+from .mapping import PERIOD_NAMES, Profile, _status_set, pattern_statuses, period_facts  # noqa: E402
 from .receipts import G  # noqa: E402
 from .terms import DCT, RDF, SH, XSD, IRI  # noqa: E402
 
@@ -46,7 +46,7 @@ def exported_rule(onto: G, shapes: G, rule_iri: IRI, prof: Profile) -> dict:
     if not statuses:
         for ps in shapes.objs(shape, SH + "property"):
             for pat in shapes.objs(ps, SH + "pattern"):
-                statuses |= set(pat.value.removeprefix("^(").removesuffix(")$").split("|"))
+                statuses |= pattern_statuses(pat.value)
     distinct = one(rule_iri, P + "distinctBy")
     status_by = sorted(onto.objs(rule_iri, P + "statusBy"))
     if not status_by:
@@ -69,7 +69,7 @@ def representations(onto: G, shapes: G, rule_iri: IRI, prof: Profile) -> dict:
     """Every exported representation of a rule's material facts, per file."""
     P = prof.vocab
     shape = IRI(rule_iri + "/shape")
-    patterns = [frozenset(pat.value.removeprefix("^(").removesuffix(")$").split("|"))
+    patterns = [frozenset(pattern_statuses(pat.value))
                 for ps in shapes.objs(shape, SH + "property") for pat in shapes.objs(ps, SH + "pattern")]
     out = {}
     for f, g, s in (("ontology.ttl", onto, rule_iri), ("shapes.ttl", shapes, shape)):

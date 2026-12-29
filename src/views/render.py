@@ -210,7 +210,8 @@ class _Text:
             # Quotes where a comma or a space in one value would read as two values.
             clear = all(isinstance(x, str) and x == _flat(x) and x and not set(x) & set(',"') for x in v)
             return ", ".join(_md(x if clear else _exact(x)) for x in v)
-        return _md(v)
+        # Quotes where a space at an edge, or a second one, would not show.
+        return _md(_exact(v) if isinstance(v, str) and " ".join(v.split()) != v else v)
 
     def cite(self, claims: list[dict]) -> str:
         refs = sorted({(self.number[jcs(c["pin"])], c["basis"]) for c in claims})
@@ -430,8 +431,8 @@ def render(records: list[dict]) -> str:
             out.append("    }")
         out += ["```", ""]
     out += ["## Sources", ""]
-    out += [f"- S{i}: `{_code(p['source_id'])}` ({p['family'].upper()}), file `{_code(p['relative_path'])}`, section `{p['anchor']}`, "
-            f"revision `{p['revision'][:12]}`, " + (f"dated {p['date']} (`{p['date_field']}`)" if "date" in p else "date not stated") for i, p in enumerate(t.pins, 1)] or ["None."]
+    out += [f"- S{i}: `{_code(p['source_id'])}` ({_md(p['family'].upper())}), file `{_code(p['relative_path'])}`, section `{_code(p['anchor'])}`, "
+            f"revision `{_code(p['revision'][:12])}`, " + (f"dated {_md(p['date'])} (`{_code(p['date_field'])}`)" if "date" in p else "date not stated") for i, p in enumerate(t.pins, 1)] or ["None."]
     out.append("")
     return "\n".join(out)
 

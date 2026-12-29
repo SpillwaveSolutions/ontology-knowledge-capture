@@ -360,3 +360,47 @@ def test_a_disposition_must_keep_a_value():
     d[0] = {**d[0], "credited": [], "excluded": d[0]["credited"] + d[0]["excluded"]}
     with pytest.raises(DispositionError):
         build_records(cand, d)
+
+
+@pytest.mark.parametrize("statuses,yes,no", [
+    (["registered", "on.leave"], ["registered", "on.leave"], ["onXleave", "registered|on"]),
+    (["registered", "C++"], ["C++"], ["CCC", "C"]), (["a|b", "(c)"], ["a|b", "(c)"], ["a", "b", "c"]),
+    (["back\\slash", "[x]"], ["back\\slash", "[x]"], ["x", "backslash"])])
+def test_the_exported_shape_accepts_exactly_the_approved_statuses(statuses, yes, no, tmp_path):
+    import pyshacl
+    import rdflib
+    from core.snapshot import seal
+    from exports.export import export
+    m = load_json(O.FIX / "manifest.json")
+    for e in m["entries"]:
+        for a in e["assertions"]:
+            if a["predicate"] == "allowedStatus" and a["subject"] == ADVISING:
+                a["object"] = {"value": statuses}
+    cand = ingest(m, O.FIX, O.scope())
+    left = {g["id"] for g in cand["conflicts"]}
+    recs = build_records(cand, [d for d in load_json(O.FIX / "review" / "dispositions.json")["dispositions"] if d["conflict_group"] in left])
+    export(seal(cand, recs, O.scope(), {"review/ontology.md": render(recs).encode()}), True, tmp_path / "out", O.prof())
+    sh = rdflib.Namespace("http://www.w3.org/ns/shacl#")
+    shapes = rdflib.Graph().parse(tmp_path / "out" / "shapes.ttl")
+    shape = next(s for s in shapes.subjects(sh.property) if ADVISING in str(s))
+    path = next(shapes.value(p, sh.path) for p in shapes.objects(shape, sh.property) if shapes.value(p, sh.pattern))
+    focus = rdflib.URIRef("https://example.org/r")
+    shapes.add((shape, sh.targetNode, focus))
+    for status, ok in [*((x, True) for x in yes), *((x, False) for x in no)]:
+        data = rdflib.Graph()
+        data.add((focus, path, rdflib.Literal(status)))
+        assert pyshacl.validate(data, shacl_graph=shapes)[0] is ok, status
+
+
+def test_spaces_that_would_not_show_are_written_out(pack):
+    add(pack, "roster-path", ADVISING, "alias", {"value": "on  leave"})
+    text = block(render(records(pack)), ADVISING)
+    assert "; on leave" not in text and text.count("u0020") == 1
+
+
+def test_a_source_field_cannot_start_its_own_markdown(pack):
+    recs = records(pack)
+    for r in recs:
+        for c in r["claims"]:
+            c["pin"] = {**c["pin"], "family": "x\n# Fake", "anchor": "a`\n# Fake", "revision": "r\n# Fake"}
+    assert "\n# Fake" not in render(recs)

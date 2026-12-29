@@ -450,6 +450,15 @@ def test_a_row_table_that_was_removed_or_added_is_found(world, change, capsys):
     assert json.loads(capsys.readouterr().out)["verdict"] == "refuse:tables-changed"
 
 
+def test_a_stored_file_without_its_row_tables_is_refused(world):
+    world.store.add_signed(world.sign(), WHERE)
+    f, s = _stored(world)
+    del s["rows"]
+    f.write_text(json.dumps(s))
+    with pytest.raises(StoreError, match="rows-not-bound"):
+        world.store.read_approved(world.snap["digest"])
+
+
 def test_two_records_with_one_id_are_not_settled(snap):
     from core.snapshot import blocked_subjects
     records = snap["manifest"]["records"]

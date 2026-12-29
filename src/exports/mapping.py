@@ -7,6 +7,7 @@ so a caller must preselect focus nodes. Nothing is a universal class axiom.
 """
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -206,8 +207,19 @@ def build_graphs(manifest: dict, digest: str, title: str, prof: Profile, status:
               (ps, IRI(RDF + "type"), IRI(SH + "PropertyShape")),
               (ps, IRI(SH + "path"), R(st)),
               (ps, IRI(SH + "minCount"), one(1)),
-              (ps, IRI(SH + "pattern"), lit("^(" + "|".join(_status_set(rule)) + ")$"))]
+              (ps, IRI(SH + "pattern"), lit("^(" + "|".join(map(literal, _status_set(rule))) + ")$"))]
     return {"ontology.ttl": o, "declarations.ttl": d, "shapes.ttl": s}
+
+
+def literal(status: str) -> str:
+    """A status as part of sh:pattern, which is a regular expression. A status is plain text."""
+    return re.sub(r"([\\.^$|?*+()\[\]{}])", r"\\\1", status)
+
+
+def pattern_statuses(pattern: str) -> set[str]:
+    """The statuses in a pattern that this module wrote. Another pattern stands for itself, so it equals no status set."""
+    parts = re.findall(r"(?:\\.|[^|\\])+", pattern.removeprefix("^(").removesuffix(")$"))
+    return {re.sub(r"\\(.)", r"\1", p) for p in parts} if pattern == "^(" + "|".join(parts) + ")$" else {pattern}
 
 
 def _status_set(rule) -> list[str]:
