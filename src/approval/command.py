@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import json
+import os
 import re
 import unicodedata
 from pathlib import Path
@@ -73,6 +74,13 @@ def _check_setup(a, pr: dict, digest: str) -> None:
         raise Stop("key-not-on-the-list")
 
 
+def _writable(folder: Path) -> bool:
+    """Can ONKC write into this folder, or make it?"""
+    while not os.path.lexists(folder) and folder != folder.parent:
+        folder = folder.parent
+    return folder.is_dir() and os.access(folder, os.W_OK | os.X_OK)
+
+
 def _tables(snap: dict) -> str:
     """The decision covers the row tables too, and the review document does not name one that no claim cites."""
     return ", ".join(sorted(json.dumps(f"{x['pin']['relative_path']}#{x['pin']['anchor']}") for x in snap["rows"].values())) or "none"
@@ -126,6 +134,8 @@ def _approve(a) -> dict:
         raise Stop("no-approve-window")
     if (Path(a.state) / "TEST-STATE").exists():
         raise Stop("test-state")
+    if not _writable(Path(a.state).absolute()):
+        raise Stop("state-folder-not-writable")
     pr = github.pull(a.repository, a.pr)
     snap, cand = _revision(pr, folder, EvidenceScope.from_json(load_json(Path(a.scope))), Path(a.fixture_root))
     _check_setup(a, pr, snap["digest"])

@@ -29,14 +29,19 @@ class BadKey(RuntimeError):
     """ssh-keygen could not use this key file. The message is the error code."""
 
 
+def _read(path: Path) -> tuple[int, bytes]:
+    """The mode and content of a file. A named pipe must not make it wait."""
+    with open(os.open(path, os.O_RDONLY | os.O_NONBLOCK), "rb") as f:
+        mode = os.fstat(f.fileno()).st_mode
+        if not stat.S_ISREG(mode):
+            raise ValueError("not a file")
+        return mode, f.read(20_000)
+
+
 def public(key: Path) -> str:
     """The public key inside the key file, as on the steward list. It is the one that signs, whatever the .pub file says."""
     try:
-        with open(os.open(key, os.O_RDONLY | os.O_NONBLOCK), "rb") as f:  # a pipe must not make it wait
-            mode = os.fstat(f.fileno()).st_mode
-            if not stat.S_ISREG(mode):
-                raise ValueError("not a file")
-            data = f.read(20_000)
+        mode, data = _read(key)
         lines = data.decode("ascii").split("\n")
         raw = base64.b64decode("".join(x for x in lines if not x.startswith("-----")), validate=True)
         if not raw.startswith(MAGIC):
@@ -54,7 +59,7 @@ def public(key: Path) -> str:
         raise BadKey("key-file-not-private")
     beside = Path(f"{key}.pub")  # ssh-keygen would believe it
     try:
-        if beside.exists() and public_key(beside.read_text(encoding="utf-8")) != out:
+        if beside.exists() and public_key(_read(beside)[1].decode("utf-8")) != out:
             raise ValueError("another key")
     except (OSError, ValueError):
         raise BadKey("another-key-in-the-pub-file")

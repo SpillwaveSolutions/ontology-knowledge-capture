@@ -306,10 +306,18 @@ def test_open_conflicts_are_refused(w, capsys):
     (lambda w: (w.keyfile.unlink(), os.mkfifo(w.keyfile, 0o600)), "no-key"),
     (lambda w: Path(f"{w.keyfile}.pub").write_text(SoftwareKey(w.tmp, "o").public), "another-key-in-the-pub-file"),
     (lambda w: Path(f"{w.keyfile}.pub").write_text("x"), "another-key-in-the-pub-file"),
+    (lambda w: os.mkfifo(f"{w.keyfile}.pub", 0o600), "another-key-in-the-pub-file"),
     (lambda w: Store(w.state, test=True), "test-state")])
 def test_a_setup_that_cannot_give_a_valid_approval(w, capsys, change, error):
     change(w)
     stopped(w, capsys, error)
+
+
+@pytest.mark.parametrize("inside", ["", "x", "x/y"])
+def test_a_state_path_that_cannot_be_a_folder_is_refused_before_the_window(w, capsys, inside):
+    w.state.write_text("a file")
+    code, out = approve(w, capsys, state=str(w.state / inside))
+    assert code == 2 and out["error"] == "state-folder-not-writable" and w.windows == [] and w.touches == []
 
 
 def test_a_withdrawn_version_is_refused(w, capsys):

@@ -105,7 +105,7 @@ With each of these, nothing was approved.
 | `no-key`, `key-not-on-the-list` | The key file is missing or not one, or its key is not on the list |
 | `another-key-in-the-pub-file` | The `.pub` file beside the key file is for another key, and `ssh-keygen` would use it. Remove it |
 | `key-has-a-passphrase`, `key-file-not-private` | `ssh-keygen` would not use the key file. Write it again with `-N ""`, or run `chmod 600` on it |
-| `no-approve-window`, `test-state` | This is not a Mac, or the state folder is for tests |
+| `no-approve-window`, `test-state`, `state-folder-not-writable` | This is not a Mac, or the state folder is for tests or cannot be written |
 | `not-found`, `repository-moved`, `another-repository`, `pull-request-not-open`, `pull-request-from-a-fork`, `bad-path`, `bad-pull-request` | The pull request or the path is not usable. `another-repository` also means that capitals differ |
 | `not-signed-in-to-github`, `github-refused`, `github-unreachable`, `unexpected-answer`, `file-too-large` | GitHub did not give the files |
 | A reason from the table above | The steward list or the decision is not valid |
