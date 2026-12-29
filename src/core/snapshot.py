@@ -11,7 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from .canon import digest, jcs, sha256_hex
-from .ingest import ID_RE, PREDICATES, claim_id, conflict_groups, valid_object
+from .ingest import ID_RE, KINDS, PREDICATES, claim_id, conflict_groups, valid_object
 
 
 class DispositionError(ValueError):
@@ -94,7 +94,7 @@ CLAIM = {"id", "subject", "predicate", "object", "basis", "status", "scope", "pi
 
 def _settled(record: dict) -> bool:
     claims, given = record["claims"], record["dispositions"]
-    if not ID_RE.fullmatch(record["id"]) or any(
+    if record["kind"] not in KINDS or not ID_RE.fullmatch(record["id"]) or any(
             set(c) != CLAIM or c["predicate"] not in PREDICATES or not valid_object(c["predicate"], c["object"])
             or c["id"] != claim_id(c["subject"], c["predicate"], c["object"], c["pin"]) for c in claims):
         return False

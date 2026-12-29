@@ -11,11 +11,11 @@ onkc approve --repository owner/name --pr 7 --path packs/enrollment --scope evid
 
 1. ONKC reads `manifest.json`, `review/dispositions.json` and `review/ontology.md` in `--path` from GitHub, at the latest commit of the pull request. It takes the sources from the local evidence folder, where each must have the hash that the revision names.
 2. It stops here if the review document differs from the claims, a conflict is open, the steward or key is not on the list, or the pull request is closed or comes from a fork.
-3. It opens the review document at that commit in the browser, and a window with the repository, pull request, title, author, commit and fingerprint. The buttons are Cancel (the default), Return for changes, and Approve.
+3. It opens the review document at that commit in the browser, and a window with the repository, pull request, author, target branch, folder, full commit, full fingerprint, title and row tables. The buttons are Cancel (the default), Return for changes, and Approve.
 4. After a click on Approve or Return for changes, macOS asks for Touch ID.
-5. ONKC reads the pull request again. If a new commit arrived, nothing is stored. If not, it stores the signed decision and posts a copy as a comment. The copy has no content of the ontology, only the fingerprints and the names above.
+5. ONKC checks the signature and reads the pull request again. If a new commit arrived by then, nothing is stored. A commit that arrives a moment later is not seen, but the decision always names the commit that the window showed. If not, it stores the signed decision and posts a copy as a comment. The copy has no content of the ontology, only the fingerprints and the names above.
 
-It needs macOS, and a GitHub login: `GH_TOKEN`, `GITHUB_TOKEN`, or the `gh` program. The key file is the one that `ssh-keygen -K` writes for the key, with its `.pub` beside it. For real content, use a private repository: the window says `PUBLIC` if it is not.
+It needs macOS, and a GitHub login: `GH_TOKEN`, `GITHUB_TOKEN`, or the `gh` program. The key file is the one that `ssh-keygen -K` writes for the key. Use `-N ""` with it: a key file with a passphrase cannot be used here. For real content, use a private repository: the window says `PUBLIC` if it is not.
 
 Start it only when the steward is at the computer and expects it.
 
@@ -54,7 +54,7 @@ At each read, ONKC also works out the open conflicts from the sealed claims, and
 - Only keys of the type `sk-ecdsa-sha2-nistp256@openssh.com` are accepted. A Touch ID key has this type. ONKC cannot check that the private half of a key is really in hardware, because a program can make a key of this type too. Make the key yourself, and put only that one on the list. ONKC also needs the touch flag in each signature, because `ssh-keygen -Y verify` accepts a signature without one.
 - To withdraw a version, add its digest to `withdrawn`. This ends each approval of it, also one that comes later. A decision ID ends only that one decision, so another approval of the same version still counts.
 - To stop trusting a key, remove it. Each decision made with it stops counting, also a rejection. If that steward rejected a version that another one approved, add the digest of the version to `withdrawn`.
-- To need a second person, add `"second_person": ["owner/name"]`. A steward then cannot decide on a pull request that their own login opened. Each steward of that repository needs `"github": "<login>"`.
+- To need a second person, add `"second_person": ["owner/name"]`. A steward then cannot decide on a pull request that their own login opened. Each steward of that repository needs `"github": "<login>"`. A repository that no steward has is a mistake in the list, but ONKC cannot see a misspelled login. The rule looks at who opened the pull request, not at who wrote its commits, and `verify-export` does not check it.
 - A list with a mistake, an unknown field or a repeated name is not used at all, and nothing is approved.
 
 ## Tests
@@ -70,6 +70,7 @@ The sealed content (`receipts/sealed.json`) holds each claim and the path of eac
 ## What this does not protect against
 
 - **A person who touches the sensor for the wrong prompt.** Touch it only for an approval that you expect.
+- **A prompt from another program.** A signature shows that somebody touched the sensor. It does not show that somebody clicked Approve: another program that runs as you can ask for its own touch at the moment when you expect the one from ONKC, and sign something else with it. If the prompt comes before your click, or twice, cancel it and look at the copy on the pull request.
 - **A false window.** A program that runs as you can show a window that looks like this one, or give ONKC a false `gh` or certificate list. Compare the commit in the window with the one on GitHub.
 - **Changed software.** A program that runs as you can change ONKC itself on that computer, and a program that runs as root can change the steward list. Another person can check an export with their own copy.
 - **Lines removed from the log.** A program that can write the state folder can remove a later rejection or the newest approval, and the older approval then counts again. To end an approval for good, use `withdrawn`.
@@ -99,9 +100,10 @@ With each of these, nothing was approved.
 | --- | --- |
 | `canceled`, `no-signature` | The steward did not decide, or gave no touch |
 | `stale-head` | A new commit arrived during the decision. Start again |
-| `review-text-mismatch`, `open-conflict`, `unreadable-revision` | The revision is not ready. Correct it in the pull request |
+| `review-text-mismatch`, `open-conflict`, `unreadable-revision`, `invalid-claims`, `no-evidence`, `disposition-mismatch` | The revision is not ready. Correct it in the pull request |
 | `withdrawn` | The steward list withdraws this version |
-| `no-key`, `key-not-on-the-list` | The `.pub` file is missing, or its key is not on the list |
+| `no-key`, `key-not-on-the-list` | The key file is missing or not one, or its key is not on the list |
+| `key-has-a-passphrase`, `key-file-not-private` | `ssh-keygen` would not use the key file. Write it again with `-N ""`, or run `chmod 600` on it |
 | `no-approve-window`, `test-state` | This is not a Mac, or the state folder is for tests |
 | `not-found`, `repository-moved`, `another-repository`, `pull-request-not-open`, `pull-request-from-a-fork`, `bad-path`, `bad-pull-request` | The pull request or the path is not usable. `another-repository` also means that capitals differ |
 | `not-signed-in-to-github`, `github-refused`, `github-unreachable`, `unexpected-answer`, `file-too-large` | GitHub did not give the files |

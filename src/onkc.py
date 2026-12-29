@@ -56,7 +56,7 @@ def main(argv=None) -> int:
                 "note": "The manifest has a claim that cannot be used, so nothing was written. An allowedStatus value must be "
                         "a list of text, a transition needs from, to and event, a link to a record needs its id, a date must "
                         "be YYYY-MM-DD, a value must have only the fields that the review document shows, a record id must be used once and hold only "
-                        "letters, digits, - and _, `replaces` must link two rules without a loop, "
+                        "letters, digits, - and _, a record must have a kind that ONKC knows, `replaces` must link two rules without a loop, "
                         "and every predicate must be a known one. Correct the claim, or remove it on purpose."})
         return 2
     except DispositionError as e:
@@ -105,7 +105,7 @@ def _main(argv) -> int:
     p.add_argument("--fixture-root", required=True, help="the local folder with the evidence")
     p.add_argument("--state", required=True)
     p.add_argument("--steward", required=True, help="the steward's id on the steward list")
-    p.add_argument("--key", required=True, help="the file that ssh-keygen wrote for the steward's key, with its .pub beside it")
+    p.add_argument("--key", required=True, help="the file that ssh-keygen wrote for the steward's key")
     a = ap.parse_args(argv)
     if a.cmd == "render":
         from core.ingest import check_reviewable, ingest

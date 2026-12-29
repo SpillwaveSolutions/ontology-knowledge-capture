@@ -16,6 +16,9 @@ SINGLE_VALUED = frozenset({
 PREDICATES = SINGLE_VALUED | {"alias", "relatesTo", "transition", "subClassOf", "subPropertyOf", "deprecated", "replaces"}
 
 
+KINDS = frozenset({"class", "concept", "object", "datatype", "individual", "rule"})
+
+
 def claim_id(subject: str, predicate: str, obj: dict, pin: dict) -> str:
     return "clm_" + digest([subject, predicate, obj, pin])[:24]
 
@@ -174,6 +177,10 @@ def ingest(manifest: dict, fixture_root: Path, scope: EvidenceScope, reader: Sou
     ids = [s["id"] for s in manifest["subjects"]]
     for i in sorted({i for i in ids if ids.count(i) > 1 or not ID_RE.fullmatch(i)}):
         refusals.append({"entry_id": None, "reason": "invalid-value", "predicate": "id", "subject": i, "ref": "ref_" + digest([i, "id"])[:16]})
+    for s in manifest["subjects"]:
+        if s["kind"] not in KINDS:
+            refusals.append({"entry_id": None, "reason": "invalid-value", "predicate": "kind", "subject": s["id"],
+                             "ref": "ref_" + digest([s["id"], "kind"])[:16]})
     for i in loops(claims.values()):
         refusals.append({"entry_id": None, "reason": "replaces-loop", "predicate": "replaces", "subject": i,
                          "ref": "ref_" + digest([i, "replaces"])[:16]})

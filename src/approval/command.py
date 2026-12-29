@@ -30,9 +30,12 @@ class Stop(RuntimeError):
         self.code = code
 
 
+BLANK = "\u115f\u1160\u2800\u3164\uffa0"  # Unicode calls them letters or symbols, but they look like spaces
+
+
 def _line(text: str, limit: int = 80) -> str:
-    """Text from GitHub on one line, without characters that do not show."""
-    text = " ".join("".join(" " if unicodedata.category(c)[0] in "CZ" else c for c in text).split())
+    """Text from the pull request on one line, without characters that do not show."""
+    text = " ".join("".join(" " if unicodedata.category(c)[0] in "CZ" or c in BLANK else c for c in text).split())
     return text if len(text) <= limit else text[:limit - 1] + "…"
 
 
@@ -64,26 +67,32 @@ def _check_setup(a, pr: dict, digest: str) -> None:
     signed.check_steward({"steward": a.steward, "repository": pr["repository"], "author": pr["author"]}, people)
     if digest in people["withdrawn"]:
         raise Stop("withdrawn")
-    try:
-        mine = stewards.public_key(Path(f"{a.key}.pub").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        raise Stop("no-key")
-    if mine not in people["stewards"][a.steward]["public_keys"]:
+    if touch.public(Path(a.key)) not in people["stewards"][a.steward]["public_keys"]:
         raise Stop("key-not-on-the-list")
 
 
-def _question(pr: dict, snap: dict, cand: dict, steward: str) -> str:
+def _tables(snap: dict) -> str:
+    """The decision covers the row tables too, and the review document does not name one that no claim cites."""
+    names = sorted(_line(f"{x['pin']['relative_path']}#{x['pin']['anchor']}", 60) for x in snap["rows"].values())
+    return ", ".join(names[:5]) + (f", and {len(names) - 5} more" if len(names) > 5 else "") or "none"
+
+
+def _question(pr: dict, folder: str, snap: dict, cand: dict, steward: str, opened: bool) -> str:
     settled = len(cand["conflicts"])
+    document = _line(f"{folder}/review/ontology.md" if folder else "review/ontology.md", 160)
     return "\n".join([
         "Do you approve this ontology revision?", "",
         f"Repository: {pr['repository']} ({'private' if pr['private'] else 'PUBLIC'})",
-        f"Pull request: {pr['pr']}, opened by {pr['author']}",
-        f"Title: {_line(pr['title'])}",
-        f"Commit: {pr['head'][:12]}",
-        f"Fingerprint: {snap['digest'][:12]}", "",
+        f"Pull request: {pr['pr']}, opened by {pr['author']}{' (draft)' if pr['draft'] else ''}",
+        f"Into branch: {_line(pr['base'])}",
+        f"Folder: {_line(folder, 160) or 'the top folder'}",
+        f"Commit: {pr['head']}",
+        f"Fingerprint: {snap['digest']}",
+        f"Title: \u201c{_line(pr['title'])}\u201d", "",
         f"{len(cand['claims'])} claims, {settled} conflict{'s' * (settled != 1)} settled, {len(cand['refusals'])} refused.",
+        f"Row tables: {_tables(snap)}",
         f"You sign as {steward}.", "",
-        "Read the review document first. It is open in your browser.",
+        "Read the review document first. " + ("It is open in your browser." if opened else f"Open it in the pull request: {document}"),
         "After Approve or Return for changes, your Mac asks for Touch ID."])
 
 
@@ -98,7 +107,7 @@ def approve(a) -> tuple[int, dict]:
     """Returns (exit code, output)."""
     try:
         return 0, _approve(a)
-    except (Stop, StoreError, stewards.StewardError, signed.DecisionError, github.GitHubError) as e:
+    except (Stop, StoreError, stewards.StewardError, signed.DecisionError, github.GitHubError, touch.BadKey) as e:
         error, code = str(e), getattr(e, "code", STOPPED)
     except touch.NoSignature as e:
         error, code = str(e), NOT_DECIDED
@@ -122,8 +131,8 @@ def _approve(a) -> dict:
     _check_setup(a, pr, snap["digest"])
 
     document = "/".join(x for x in (folder, "review/ontology.md") if x)
-    window.show(f"https://github.com/{pr['repository']}/blob/{pr['head']}/{quote(document)}")
-    decision = window.ask(_question(pr, snap, cand, a.steward))
+    opened = window.show(f"https://github.com/{pr['repository']}/blob/{pr['head']}/{quote(document)}")
+    decision = window.ask(_question(pr, folder, snap, cand, a.steward, opened))
     if decision is None:
         raise Stop("canceled", NOT_DECIDED)
     st = signed.statement(
@@ -132,9 +141,13 @@ def _approve(a) -> dict:
         decided_at=_dt.datetime.now(_dt.timezone.utc).strftime(signed.TIME))
     rec = signed.record(st, touch.sign(signed.statement_bytes(st), Path(a.key)))
 
+    signed.check(rec, stewards.load())
+    now = github.pull(a.repository, a.pr)  # read again: a new commit needs a new decision
+    if now["head"] != pr["head"]:
+        raise Stop("stale-head")
     store = Store(Path(a.state))
     store.put(snap)
-    store.add_signed(rec, github.pull(a.repository, a.pr))  # read again: a new commit needs a new decision
+    store.add_signed(rec, now)
     out = {"envelope": "onkc.approve/1", "decision": decision, "snapshot_digest": snap["digest"], "approval": signed.summary(st),
            "refusals": cand["refusals"]}
     try:

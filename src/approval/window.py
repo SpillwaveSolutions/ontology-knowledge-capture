@@ -2,6 +2,7 @@
 a closed window and no answer count as Cancel."""
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 
@@ -18,6 +19,11 @@ end run'''
 ANSWERS = {"Approve": "approved", "Return for changes": "returned"}
 
 
+def _env() -> dict:
+    """These programs do not need the GitHub token."""
+    return {k: v for k, v in os.environ.items() if not (k.startswith(("GH_", "GITHUB_")) and "TOKEN" in k)}
+
+
 def available() -> bool:
     return sys.platform == "darwin"
 
@@ -25,15 +31,16 @@ def available() -> bool:
 def ask(text: str) -> str | None:
     """"approved", "returned", or None if the steward did not decide."""
     try:
-        r = subprocess.run([OSASCRIPT, "-e", SCRIPT, text], capture_output=True, text=True, timeout=WAIT + 30, stdin=subprocess.DEVNULL)
+        r = subprocess.run([OSASCRIPT, "-e", SCRIPT, text], capture_output=True, text=True, timeout=WAIT + 30,
+                           stdin=subprocess.DEVNULL, env=_env())
     except (OSError, subprocess.TimeoutExpired, UnicodeDecodeError):
         return None
     return ANSWERS.get(r.stdout.strip()) if r.returncode == 0 else None
 
 
-def show(url: str) -> None:
-    """Open the review document in the browser. The steward can also open it from the pull request, so a failure is no error."""
+def show(url: str) -> bool:
+    """Open the review document in the browser. Did it work? If not, the steward can open it from the pull request."""
     try:
-        subprocess.run([OPEN, url], capture_output=True, timeout=30, stdin=subprocess.DEVNULL)
+        return subprocess.run([OPEN, url], capture_output=True, timeout=30, stdin=subprocess.DEVNULL, env=_env()).returncode == 0
     except (OSError, subprocess.TimeoutExpired):
-        pass
+        return False

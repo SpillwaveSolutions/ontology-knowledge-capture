@@ -32,6 +32,7 @@ SCHEMA = "onkc.stewards/1"
 KEY_TYPE = "sk-ecdsa-sha2-nistp256@openssh.com"
 ID_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,62}")
 REPOSITORY_RE = re.compile(r"[A-Za-z0-9-]+/[A-Za-z0-9._-]+")
+LOGIN = r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}"  # a name with an underscore belongs to a managed user
 HEX64_RE = re.compile(r"[0-9a-f]{64}")
 
 
@@ -92,7 +93,7 @@ def _parse(text: str) -> dict:
             raise ValueError("steward")
         if not all(isinstance(r, str) and REPOSITORY_RE.fullmatch(r) for r in repos):
             raise ValueError("repository")
-        if "github" in entry and not (isinstance(entry["github"], str) and entry["github"]):
+        if "github" in entry and not (isinstance(entry["github"], str) and re.fullmatch(LOGIN, entry["github"])):
             raise ValueError("github")
         if set(repos) & set(second) and "github" not in entry:
             raise ValueError("github")
@@ -101,6 +102,8 @@ def _parse(text: str) -> dict:
             raise ValueError("a key is used twice")
         seen |= set(keys)
         people[who] = {"public_keys": keys, "repositories": repos, "github": entry.get("github")}
+    if set(second) - {r for p in people.values() for r in p["repositories"]}:
+        raise ValueError("second_person")  # a misspelled name would turn the rule off without a word
     return {"stewards": people, "withdrawn": set(d["withdrawn"]), "second_person": set(second)}
 
 

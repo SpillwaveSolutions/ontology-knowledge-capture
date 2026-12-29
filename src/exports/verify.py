@@ -69,7 +69,7 @@ def verify_export(folder: Path, key_file: Path, prof: Profile) -> dict:
     changed += [] if same else ["receipts/export.json"]
     if changed:
         return out("changed-file", files=changed)
-    found = {p.relative_to(folder).as_posix() for p in (*Path(folder).iterdir(), *receipts.iterdir()) if p.name != ".DS_Store"} - {"receipts"}
+    found = {p.relative_to(folder).as_posix() for p in (*Path(folder).iterdir(), *receipts.iterdir()) if p.name != ".DS_Store" or p.is_symlink() or not p.is_file()} - {"receipts"}
     if found - WRITTEN:
         return out("unexpected-file", files=sorted(found - WRITTEN))
     return out("ok", approval=signed.summary(st), snapshot_digest=st["snapshot_digest"])

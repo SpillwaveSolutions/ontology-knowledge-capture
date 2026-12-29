@@ -746,6 +746,14 @@ def test_a_folder_that_cannot_be_read_does_not_pass(exported, capsys):
     assert check_export(exported, capsys)[1]["verdict"] == "unexpected-file"
 
 
+def test_only_a_ds_store_file_is_ignored(exported, capsys):
+    (exported.out / ".DS_Store").write_text("x")
+    assert check_export(exported, capsys)[1]["verdict"] == "ok"
+    (exported.out / "receipts" / ".DS_Store").mkdir()
+    (exported.out / "receipts" / ".DS_Store" / "rules.ttl").write_text("# rules\n")
+    assert check_export(exported, capsys)[1]["files"] == ["receipts/.DS_Store"]
+
+
 def test_an_empty_extra_folder_is_found(exported, capsys):
     (exported.out / "more").mkdir()
     assert check_export(exported, capsys)[1]["files"] == ["more"]

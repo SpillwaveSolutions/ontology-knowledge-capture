@@ -14,7 +14,7 @@ import struct
 import subprocess
 
 from .canon import digest, jcs
-from .stewards import HEX64_RE, ID_RE, REPOSITORY_RE, strings
+from .stewards import HEX64_RE, ID_RE, LOGIN, REPOSITORY_RE, strings
 
 ENVELOPE = "onkc.signed-decision/1"
 SCHEMA = "onkc.decision-statement/1"
@@ -23,7 +23,7 @@ SSH_KEYGEN = "/usr/bin/ssh-keygen"  # a fixed path: a program named ssh-keygen e
 DECISIONS = ("approved", "returned", "rejected")
 FIELDS = {"schema", "repository", "pr", "head", "snapshot_digest", "tables_digest", "author", "decision", "steward",
           "decided_at"}
-AUTHOR_RE = re.compile(r"[A-Za-z0-9-]{1,39}(\[bot\])?")
+AUTHOR_RE = re.compile(LOGIN + r"(\[bot\])?")
 HEAD_RE = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 TIME = "%Y-%m-%dT%H:%M:%SZ"
 CLOCK_SLACK = _dt.timedelta(minutes=5)

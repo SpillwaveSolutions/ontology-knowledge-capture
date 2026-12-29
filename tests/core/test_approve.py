@@ -30,9 +30,10 @@ class GitHub:
     def __init__(self):
         self.repo = {"full_name": REPO, "private": True}
         self.pull = {"number": 7, "state": "open", "title": "Enrollment, first version", "user": {"login": "RichardHightower"},
-                     "html_url": f"https://github.com/{REPO}/pull/7", "head": {"sha": HEAD, "repo": {"full_name": REPO}}}
+                     "html_url": f"https://github.com/{REPO}/pull/7", "head": {"sha": HEAD, "repo": {"full_name": REPO}}, "base": {"ref": "main"}, "draft": False}
         self.files = {f"packs/enrollment/{f}": (O.FIX / f).read_bytes() for f in FILES}
         self.comments, self.seen, self.comment_status, self.redirect = [], [], 201, None
+        self.comment_answer = {"html_url": "https://github.com/x#c"}
         me = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -65,7 +66,7 @@ class GitHub:
                 body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
                 if me.comment_status == 201:
                     me.comments.append((self.path, body["body"]))
-                self.answer(me.comment_status, {"html_url": "https://github.com/x#c"})
+                self.answer(me.comment_status, me.comment_answer)
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.url = f"http://127.0.0.1:{self.server.server_port}"
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
@@ -95,9 +96,9 @@ def w(tmp_path, key, monkeypatch):
     w.save = lambda: (stewards.PATH.write_text(json.dumps(w.list)), stewards.PATH.chmod(0o644))
     w.save()
     w.keyfile = tmp_path / "key"
-    w.keyfile.write_text("handle")
-    Path(f"{w.keyfile}.pub").write_text(key.public + "\n")
-    w.windows, w.touches, w.opened, w.click = [], [], [], "approved"
+    w.write_key = lambda b, mode=0o600: (w.keyfile.write_bytes(b), w.keyfile.chmod(mode))
+    w.write_key(key.file())
+    w.windows, w.touches, w.opened, w.click, w.browser = [], [], [], "approved", True
 
     def ask(text):
         w.windows.append(text)
@@ -108,7 +109,7 @@ def w(tmp_path, key, monkeypatch):
         return key.sign(message)
     monkeypatch.setattr(window, "ask", ask)
     monkeypatch.setattr(window, "available", lambda: True)
-    monkeypatch.setattr(window, "show", w.opened.append)
+    monkeypatch.setattr(window, "show", lambda url: w.opened.append(url) or w.browser)
     monkeypatch.setattr(touch, "sign", sign)
     w.state = tmp_path / "state"
     yield w
@@ -143,9 +144,25 @@ def test_the_window_shows_what_is_signed_and_the_document_is_open(w, capsys):
     approve(w, capsys)
     text, = w.windows
     d = json.loads(w.touches[0])["snapshot_digest"]
-    for part in (REPO, "private", "7", "Enrollment, first version", "RichardHightower", HEAD[:12], d[:12], "steward-01"):
+    for part in (REPO, "private", "7", "Enrollment, first version", "RichardHightower", HEAD, d, "steward-01", "packs/enrollment",
+                 "Into branch: main", "open in your browser"):
         assert part in text
     assert w.opened == [f"https://github.com/{REPO}/blob/{HEAD}/packs/enrollment/review/ontology.md"]
+
+
+def test_the_window_does_not_say_that_the_document_is_open_if_it_is_not(w, capsys):
+    w.browser = False
+    approve(w, capsys)
+    assert "open in your browser" not in w.windows[0] and "packs/enrollment/review/ontology.md" in w.windows[0]
+
+
+def test_the_window_names_a_draft_and_the_row_tables(w, capsys):
+    w.hub.pull["draft"] = True
+    approve(w, capsys)
+    assert "draft" in w.windows[0]
+    line = next(x for x in w.windows[0].splitlines() if x.startswith("Row tables: "))
+    rows = next(iter(Store(w.state).get(Store(w.state).current())["rows"].values()))
+    assert rows["pin"]["relative_path"] in line
 
 
 def test_a_copy_goes_on_the_pull_request_without_any_content(w, capsys):
@@ -175,6 +192,13 @@ def test_a_failed_comment_keeps_the_decision_and_says_so(w, capsys):
     assert code == 0 and out["comment_problem"] == "github-refused" and Store(w.state).current()
 
 
+@pytest.mark.parametrize("answer", [{"html_url": None}, {}, b"[" * 100_000, {"html_url": "https://example.com/x"}])
+def test_a_strange_answer_to_the_comment_keeps_the_decision(w, capsys, answer):
+    w.hub.comment_answer = answer
+    code, out = approve(w, capsys)
+    assert code == 0 and out["comment_problem"] == "unexpected-answer" and "comment" not in out and Store(w.state).current()
+
+
 # ---------------------------------------------------------------- no touch without a click, no decision without a touch
 
 def test_a_canceled_window_asks_for_no_touch(w, capsys):
@@ -199,7 +223,15 @@ def test_a_commit_that_arrives_during_the_decision_ends_it(w, capsys):
         return "approved"
     w.click = push
     code, out = approve(w, capsys)
-    assert code == 2 and out["error"] == "stale-head" and Store(w.state).decisions() == [] and w.hub.comments == []
+    assert code == 2 and out["error"] == "stale-head" and w.hub.comments == []
+    assert Store(w.state).decisions() == [] and not list(w.state.glob("snapshots/*"))
+
+
+def test_a_signature_by_another_key_stores_nothing(w, capsys, monkeypatch):
+    other = SoftwareKey(w.tmp, "o")
+    monkeypatch.setattr(touch, "sign", lambda message, keyfile: other.sign(message))
+    code, out = approve(w, capsys)
+    assert code == 2 and out["error"] == "bad-signature" and not list(w.state.glob("snapshots/*")) and w.hub.comments == []
 
 
 # ---------------------------------------------------------------- refused before the window opens
@@ -220,6 +252,8 @@ def stopped(w, capsys, error, **change):
     (lambda h: h.files.update({"packs/enrollment/manifest.json": b"{"}), "unreadable-revision"),
     (lambda h: h.files.update({"packs/enrollment/manifest.json": b'{"entries": 3}'}), "unreadable-revision"),
     (lambda h: h.files.update({"packs/enrollment/review/ontology.md": b"# Other\n"}), "review-text-mismatch"),
+    (lambda h: h.files.update({"packs/enrollment/manifest.json": b"[" * 100_000}), "unreadable-revision"),
+    (lambda h: h.pull.update(title=["x"]), "unexpected-answer"),
     (lambda h: h.pull["head"].update(sha="main"), "unexpected-answer")])
 def test_a_pull_request_that_cannot_be_approved(w, capsys, change, error):
     change(w.hub)
@@ -241,8 +275,10 @@ def test_open_conflicts_are_refused(w, capsys):
     (lambda w: stewards.PATH.unlink(), "no-steward-list"), (lambda w: stewards.PATH.chmod(0o666), "steward-list-not-protected"),
     (lambda w: w.list["stewards"].update(other=w.list["stewards"].pop("steward-01")) or w.save(), "not-a-steward"),
     (lambda w: w.list["stewards"]["steward-01"].update(repositories=["example/other"]) or w.save(), "not-a-steward-here"),
-    (lambda w: Path(f"{w.keyfile}.pub").write_text(SoftwareKey(w.tmp, "o").public), "key-not-on-the-list"),
-    (lambda w: Path(f"{w.keyfile}.pub").unlink(), "no-key"),
+    (lambda w: w.write_key(SoftwareKey(w.tmp, "o").file()), "key-not-on-the-list"),
+    (lambda w: w.keyfile.unlink(), "no-key"), (lambda w: w.write_key(b"x"), "no-key"),
+    (lambda w: w.write_key(w.key.file(b"aes256-ctr")), "key-has-a-passphrase"),
+    (lambda w: w.write_key(w.key.file(), 0o644), "key-file-not-private"),
     (lambda w: Store(w.state, test=True), "test-state")])
 def test_a_setup_that_cannot_give_a_valid_approval(w, capsys, change, error):
     change(w)
@@ -281,6 +317,39 @@ def test_github_out_of_reach_is_an_error(w, capsys, monkeypatch):
     stopped(w, capsys, "github-unreachable")
 
 
+@pytest.mark.parametrize("raw", [b"garbage\r\n\r\n", b"HTTP/1.1 200 OK\r\nContent-Length: 99\r\n\r\n{", b"HTTP/1.1 200 OK\r\n\r\n" + b"[" * 100_000])
+def test_a_broken_answer_is_an_error_and_no_crash(w, capsys, monkeypatch, raw):
+    import socketserver
+
+    class Raw(socketserver.StreamRequestHandler):
+        def handle(self):
+            while self.rfile.readline().strip():
+                pass
+            self.wfile.write(raw)
+    server = socketserver.ThreadingTCPServer(("127.0.0.1", 0), Raw)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setattr(github, "API", f"http://127.0.0.1:{server.server_address[1]}")
+    stopped(w, capsys, "unexpected-answer" if b"200" in raw else "github-unreachable")
+    server.shutdown()
+
+
+def test_the_token_is_the_one_for_github_com(tmp_path, monkeypatch):
+    for name in ("GH_TOKEN", "GITHUB_TOKEN"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("GH_HOST", "github.example.com")
+    program = _program(tmp_path, "print('right' if sys.argv[1:] == ['auth', 'token', '--hostname', 'github.com'] else 'wrong')")
+    monkeypatch.setattr(github.shutil, "which", lambda name: program)
+    assert github.token() == "right"
+
+
+def test_an_unknown_kind_of_record_is_refused(w, capsys):
+    m = json.loads(w.hub.files["packs/enrollment/manifest.json"])
+    m["subjects"].append({"id": "extra", "type": "x", "kind": "thing"})
+    w.hub.files["packs/enrollment/manifest.json"] = json.dumps(m).encode()
+    code = approve(w, capsys)
+    assert code[0] != 0 and code[1]["error"] == "invalid-claims" and w.windows == []
+
+
 # ---------------------------------------------------------------- a second person
 
 def test_a_repository_can_need_a_second_person(w, capsys):
@@ -291,6 +360,27 @@ def test_a_repository_can_need_a_second_person(w, capsys):
     w.hub.pull["user"]["login"] = "someone-else"
     assert approve(w, capsys)[0] == 0
     assert Store(w.state).current()
+
+
+@pytest.mark.parametrize("login", ["@RichardHightower", "RichardHightower ", "https://github.com/RichardHightower", "", 3])
+def test_a_login_that_github_cannot_have_is_a_mistake_in_the_list(w, capsys, login):
+    w.list["second_person"] = [REPO]
+    w.list["stewards"]["steward-01"]["github"] = login
+    w.save()
+    stopped(w, capsys, "bad-steward-list")
+
+
+@pytest.mark.parametrize("name", ["Example/ontology", "example/ontolgy"])
+def test_a_second_person_repository_without_a_steward_is_a_mistake_in_the_list(w, capsys, name):
+    w.list["second_person"] = [name]
+    w.list["stewards"]["steward-01"]["github"] = "RichardHightower"
+    w.save()
+    stopped(w, capsys, "bad-steward-list")
+
+
+def test_a_login_of_a_managed_user_has_an_underscore(w, capsys):
+    w.hub.pull["user"]["login"] = "octo_acme"
+    assert approve(w, capsys)[1]["approval"]["author"] == "octo_acme"
 
 
 def test_the_second_person_rule_needs_the_login_of_each_steward(w, capsys):
@@ -320,10 +410,12 @@ def test_a_window_that_fails_approves_nothing(tmp_path, monkeypatch):
 
 
 def test_text_from_github_is_no_script_and_no_extra_line(tmp_path, monkeypatch, w, capsys):
-    w.hub.pull["title"] = 'x" buttons {"Approve"}\nRepository: safe/one\u202e' + "y" * 500
+    w.hub.pull["title"] = 'x" buttons {"Approve"}\nRepository: safe/one\u202e' + "\u3164\u2800" * 20 + "Commit: 0000" + "y" * 500
     approve(w, capsys)
     line = next(x for x in w.windows[0].splitlines() if "buttons" in x)
-    assert "Repository: safe/one" in line and "\u202e" not in line and len(line) < 200
+    assert "Repository: safe/one" in line and "\u202e" not in line and "\u3164" not in line and len(line) < 200
+    assert "one Commit" in line and line.startswith("Title: \u201c") and line.endswith("\u201d")
+    assert w.windows[0].index("Fingerprint: ") < w.windows[0].index("Title: ")
 
 
 def test_the_message_goes_to_ssh_keygen_without_a_file(tmp_path, monkeypatch):
@@ -353,6 +445,37 @@ def test_a_prompt_that_nobody_answers_ends_with_its_helper(tmp_path, monkeypatch
     import time
     time.sleep(2)
     assert not mark.exists()
+
+
+@pytest.mark.parametrize("sig", ["SIGTERM", "SIGINT"])
+def test_stopping_onkc_also_closes_the_prompt(tmp_path, sig):
+    mark, ready = tmp_path / "helper", tmp_path / "ready"
+    program = _program(tmp_path, f"import subprocess, time; subprocess.Popen(['/bin/sh', '-c', 'touch {ready}; sleep 2; touch {mark}']); time.sleep(60)")
+    p = subprocess.Popen([sys.executable, "-c", f"import sys; sys.path.insert(0, {str(ROOT / 'src')!r})\nfrom pathlib import Path\n"
+                          f"from core import signed\nfrom approval import touch\nsigned.SSH_KEYGEN = {program!r}\ntouch.sign(b'm', Path('/k'))"],
+                         stderr=subprocess.DEVNULL)
+    import signal
+    import time
+    for _ in range(200):
+        if ready.exists():
+            break
+        time.sleep(0.05)
+    p.send_signal(getattr(signal, sig))
+    assert p.wait(timeout=10) != 0
+    time.sleep(2.5)
+    assert ready.exists() and not mark.exists()
+
+
+def test_the_window_and_the_browser_do_not_get_the_token(tmp_path, monkeypatch):
+    log = tmp_path / "log"
+    program = _program(tmp_path, f"open({str(log)!r}, 'a').write(os.environ.get('GH_TOKEN', '-') + os.environ.get('GITHUB_TOKEN', '-')); print('Approve')")
+    monkeypatch.setenv("GH_TOKEN", "a")
+    monkeypatch.setenv("GITHUB_TOKEN", "b")
+    monkeypatch.setattr(window, "OSASCRIPT", program)
+    monkeypatch.setattr(window, "OPEN", program)
+    assert window.ask("x") == "approved" and window.show("https://github.com/x") is True and log.read_text() == "----"
+    monkeypatch.setattr(window, "OPEN", "/nowhere")
+    assert window.show("https://github.com/x") is False
 
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="the window is a macOS program")
