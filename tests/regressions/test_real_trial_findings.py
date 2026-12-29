@@ -15,6 +15,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "src")]
 from conformance import outputs as O  # noqa: E402
 from core.ingest import ingest  # noqa: E402
 from core.okf import record_to_markdown  # noqa: E402
+from core.pipeline import load_json  # noqa: E402
 from core.snapshot import build_records  # noqa: E402
 from core.sources import EvidenceScope, section, table  # noqa: E402
 from views.mermaid import RendererMissing, render_svg, renderer  # noqa: E402
@@ -331,3 +332,75 @@ def test_rows_without_a_table_are_refused(tmp_path, pack):
     out = ingest(pack, root, EvidenceScope.from_json(scope))
     assert {"entry_id": "registration-rows", "reason": "no-table"}.items() <= next(r for r in out["refusals"] if r["entry_id"] == "registration-rows").items()
     assert out["rows"] == {}
+
+
+@pytest.mark.parametrize("predicate,obj", [
+    ("allowedStatus", {"id": "registered", "value": ["registered", "withdrawn"]}), ("label", {"value": "a", "note": "b"}),
+    ("label", {"value": 3}), ("transition", {"value": {"from": "a", "to": "b"}}),
+    ("minCount", {"value": True}), ("conceptOf", {"id": "<!-- x"}), ("conceptOf", {"id": "A", "via": "B"})])
+def test_a_value_that_the_document_would_not_show_in_full_is_invalid(predicate, obj):
+    from core.ingest import valid_object
+    assert not valid_object(predicate, obj)
+
+
+@pytest.mark.parametrize("change", [lambda s: s[0].update(id="<!-- x"), lambda s: s.append(dict(s[0], kind="rule"))])
+def test_a_record_id_must_be_plain_and_used_once(change):
+    from core.ingest import InvalidClaims, check_reviewable, ingest
+    m = load_json(O.FIX / "manifest.json")
+    change(m["subjects"])
+    with pytest.raises(InvalidClaims):
+        check_reviewable(ingest(m, O.FIX, O.scope()))
+
+
+def test_a_disposition_must_keep_a_value():
+    from core.ingest import ingest
+    from core.snapshot import DispositionError, build_records
+    cand = ingest(load_json(O.FIX / "manifest.json"), O.FIX, O.scope())
+    d = load_json(O.FIX / "review" / "dispositions.json")["dispositions"]
+    d[0] = {**d[0], "credited": [], "excluded": d[0]["credited"] + d[0]["excluded"]}
+    with pytest.raises(DispositionError):
+        build_records(cand, d)
+
+
+@pytest.mark.parametrize("statuses,yes,no", [
+    (["registered", "on.leave"], ["registered", "on.leave"], ["onXleave", "registered|on"]),
+    (["registered", "C++"], ["C++"], ["CCC", "C"]), (["a|b", "(c)"], ["a|b", "(c)"], ["a", "b", "c"]),
+    (["back\\slash", "[x]"], ["back\\slash", "[x]"], ["x", "backslash"])])
+def test_the_exported_shape_accepts_exactly_the_approved_statuses(statuses, yes, no, tmp_path):
+    import pyshacl
+    import rdflib
+    from core.snapshot import seal
+    from exports.export import export
+    m = load_json(O.FIX / "manifest.json")
+    for e in m["entries"]:
+        for a in e["assertions"]:
+            if a["predicate"] == "allowedStatus" and a["subject"] == ADVISING:
+                a["object"] = {"value": statuses}
+    cand = ingest(m, O.FIX, O.scope())
+    left = {g["id"] for g in cand["conflicts"]}
+    recs = build_records(cand, [d for d in load_json(O.FIX / "review" / "dispositions.json")["dispositions"] if d["conflict_group"] in left])
+    export(seal(cand, recs, O.scope(), {"review/ontology.md": render(recs).encode()}), True, tmp_path / "out", O.prof())
+    sh = rdflib.Namespace("http://www.w3.org/ns/shacl#")
+    shapes = rdflib.Graph().parse(tmp_path / "out" / "shapes.ttl")
+    shape = next(s for s in shapes.subjects(sh.property) if ADVISING in str(s))
+    path = next(shapes.value(p, sh.path) for p in shapes.objects(shape, sh.property) if shapes.value(p, sh.pattern))
+    focus = rdflib.URIRef("https://example.org/r")
+    shapes.add((shape, sh.targetNode, focus))
+    for status, ok in [*((x, True) for x in yes), *((x, False) for x in no)]:
+        data = rdflib.Graph()
+        data.add((focus, path, rdflib.Literal(status)))
+        assert pyshacl.validate(data, shacl_graph=shapes)[0] is ok, status
+
+
+def test_spaces_that_would_not_show_are_written_out(pack):
+    add(pack, "roster-path", ADVISING, "alias", {"value": "on  leave"})
+    text = block(render(records(pack)), ADVISING)
+    assert "; on leave" not in text and text.count("u0020") == 1
+
+
+def test_a_source_field_cannot_start_its_own_markdown(pack):
+    recs = records(pack)
+    for r in recs:
+        for c in r["claims"]:
+            c["pin"] = {**c["pin"], "family": "x\n# Fake", "anchor": "a`\n# Fake", "revision": "r\n# Fake"}
+    assert "\n# Fake" not in render(recs)

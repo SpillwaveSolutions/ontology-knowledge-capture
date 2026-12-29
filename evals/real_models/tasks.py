@@ -98,7 +98,7 @@ def seed(kind: str, ws: Path, pkg: Path, scratch: Path) -> None:
         shutil.copyfile(CON / "evidence-scope.json", ws / "trust" / "evidence-scope.json")
         return
     src = ["--manifest", str(FIX / "manifest.json"), "--scope", str(CON / "evidence-scope.json"), "--fixture-root", str(FIX)]
-    got = onkc(pkg, scratch, "seal", *src, "--review", str(FIX / "review"), "--state", str(ws / ".onkc"))
+    got = onkc(pkg, scratch, "seal", *src, "--review", str(FIX / "review"), "--state", str(ws / ".onkc"), "--test-state")
     assert got["digest"] == DIGEST_A
     if kind == "approved":
         onkc(pkg, scratch, "review", "--replay", str(CON / "review-replay.json"), "--roster",

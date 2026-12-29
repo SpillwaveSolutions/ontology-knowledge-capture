@@ -2,7 +2,8 @@
 
 The event comes from a trusted review source (the test-only replay adapter in the
 offline pilot). Nothing an ontology file or a caller says can stand in for it:
-there is no parameter here that means "approved".
+there is no parameter here that means "approved". A replay counts only in a state
+folder made for tests. Real approvals are signed: see core/signed.py.
 """
 from __future__ import annotations
 

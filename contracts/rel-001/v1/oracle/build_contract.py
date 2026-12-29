@@ -662,7 +662,7 @@ def build_graphs(records: list, digest: str, pins_by_subject: dict) -> dict:
     o += [f"{iri(ont)} {iri(RDF+'type')} {iri(SKOS+'ConceptScheme')}",
           f"{iri(ont)} {iri(SKOS+'prefLabel')} {lit('Enrollment ontology', lang='en')}",
           f"{iri(ont)} {iri(P+'approvedDigest')} {lit(digest)}",
-          f"{iri(ont)} {iri(P+'approvalStatus')} {lit('approved')}",
+          f"{iri(ont)} {iri(P+'approvalStatus')} {lit('test-approved')}",
           f"{iri(ont)} {iri(P+'profile')} {lit(PROFILE_ID)}"]
 
     def sources(sym, out):
@@ -677,7 +677,7 @@ def build_graphs(records: list, digest: str, pins_by_subject: dict) -> dict:
               f"{R(sym)} {iri(SKOS+'prefLabel')} {lit(v(sym, 'label')['value'], lang='en')}",
               f"{R(sym)} {iri(SKOS+'definition')} {lit(v(sym, 'definition')['value'], lang='en')}",
               f"{R(sym)} {iri(P+'conceptOf')} {iri(N + cls)}",
-              f"{R(sym)} {iri(P+'approvalStatus')} {lit('approved')}"]
+              f"{R(sym)} {iri(P+'approvalStatus')} {lit('test-approved')}"]
         sources(sym, o)
     o.append(f"{R('STUDENT_CONCEPT')} {R('REGISTERS_FOR')} {R('REGISTRATION_CONCEPT')}")
     for sym in ("STUDENT_CLASS", "REGISTRATION_CLASS"):
@@ -686,7 +686,7 @@ def build_graphs(records: list, digest: str, pins_by_subject: dict) -> dict:
     for sym in ("STUDENT_ID", "STATUS", "EFFECTIVE_DATE", "REGISTERS_FOR"):
         o += [f"{R(sym)} {iri(RDF+'type')} {iri(RDF+'Property')}",
               f"{R(sym)} {iri(RDFS+'label')} {lit(v(sym, 'label')['value'], lang='en')}",
-              f"{R(sym)} {iri(P+'approvalStatus')} {lit('approved')}"]
+              f"{R(sym)} {iri(P+'approvalStatus')} {lit('test-approved')}"]
         if sym != "REGISTERS_FOR":
             o.append(f"{R(sym)} {iri(P+'field')} {lit(v(sym, 'field')['value'])}")
         sources(sym, o)
@@ -702,7 +702,7 @@ def build_graphs(records: list, digest: str, pins_by_subject: dict) -> dict:
               f"{R(sym)} {iri(P+'distinctBy')} {iri(N + v(sym, 'distinctBy')['id'])}",
               f"{R(sym)} {iri(P+'statusBy')} {iri(N + v(sym, 'statusBy')['id'])}",
               f"{R(sym)} {iri(P+'appliesTo')} {iri(N + v(sym, 'appliesTo')['id'])}",
-              f"{R(sym)} {iri(P+'approvalStatus')} {lit('approved')}"]
+              f"{R(sym)} {iri(P+'approvalStatus')} {lit('test-approved')}"]
         for st in v(sym, "allowedStatus")["value"]:
             o.append(f"{R(sym)} {iri(P+'allowedStatus')} {lit(st)}")
         sources(sym, o)

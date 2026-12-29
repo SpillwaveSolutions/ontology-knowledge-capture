@@ -351,7 +351,7 @@ def plan(expected: Path = EXPECTED) -> dict:
 
     def seal(rel, state):
         d = f"pack/{rel}" if rel else "pack"
-        return f"{on} seal --manifest {d}/manifest.json {src} --review {d}/review --state {state}"
+        return f"{on} seal --manifest {d}/manifest.json {src} --review {d}/review --state {state} --test-state"
 
     capture = [
         ("render-a", f"{on} render --manifest pack/manifest.json {src} --dispositions pack/review/dispositions.json --out ontology.md"),

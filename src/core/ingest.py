@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as _dt
+import re
 from pathlib import Path
 
 from .canon import digest, jcs
@@ -56,19 +57,28 @@ def check_reviewable(candidates: dict) -> None:
 
 def valid_transition(obj: dict) -> bool:
     v = obj.get("value")
-    return isinstance(v, dict) and all(isinstance(v.get(k), str) for k in ("from", "to", "event"))
+    return isinstance(v, dict) and all(isinstance(v.get(k), str) for k in ("from", "to", "event"))  # the document shows other parts too
 
 
 ID_VALUED = frozenset({"conceptOf", "subClassOf", "subPropertyOf", "appliesTo", "statusBy", "distinctBy", "domain", "range",
                        "instanceOf", "relatesTo", "replaces"})
 
 
+ID_RE = re.compile(r"[A-Za-z0-9_-]{1,64}")
+
+
 def valid_object(predicate: str, obj) -> bool:
+    """Only the fields that the review document shows. Another one could change an answer without the reviewer seeing it."""
     if not isinstance(obj, dict):
         return False
     if predicate in ID_VALUED:
-        return isinstance(obj.get("id"), str)
-    return "value" in obj and VALID.get(predicate, bool)(obj)
+        names = {"id", "via"} if predicate == "relatesTo" and "via" in obj else {"id"}
+        return set(obj) == names and all(isinstance(v, str) and ID_RE.fullmatch(v) for v in obj.values())
+    return set(obj) == {"value"} and VALID.get(predicate, valid_text)(obj)
+
+
+def valid_text(obj: dict) -> bool:
+    return isinstance(obj["value"], str) and bool(obj["value"])
 
 
 def valid_date(obj: dict) -> bool:
@@ -78,7 +88,9 @@ def valid_date(obj: dict) -> bool:
         return False
 
 
-VALID = {"allowedStatus": valid_status_set, "transition": valid_transition, "validFrom": valid_date, "validTo": valid_date}
+VALID = {"allowedStatus": valid_status_set, "transition": valid_transition, "validFrom": valid_date, "validTo": valid_date,
+         "minCount": lambda o: type(o["value"]) is int, "maxCount": lambda o: type(o["value"]) is int,
+         "deprecated": lambda o: isinstance(o["value"], (bool, str))}
 
 
 def loops(claims) -> set[str]:
@@ -98,6 +110,15 @@ def loops(claims) -> set[str]:
         if start in seen:
             out.add(start)
     return out
+
+
+def conflict_groups(claims) -> list[dict]:
+    """Claims that give one subject more than one value where only one can hold."""
+    groups: dict = {}
+    for c in claims:
+        groups.setdefault((c["subject"], c["predicate"]), []).append(c)
+    return [{"id": conflict_group_id(s, p), "subject": s, "predicate": p, "claims": sorted(c["id"] for c in cs)}
+            for (s, p), cs in sorted(groups.items()) if p in SINGLE_VALUED and len({jcs(c["object"]) for c in cs}) > 1]
 
 
 def ingest(manifest: dict, fixture_root: Path, scope: EvidenceScope, reader: SourceReader | None = None,
@@ -150,19 +171,16 @@ def ingest(manifest: dict, fixture_root: Path, scope: EvidenceScope, reader: Sou
                 "basis": a["basis"], "status": "candidate", "scope": entry["requested_scope"], "pin": pin,
                 "drafted_by": drafted_by, "conflict_group": None,
             }
+    ids = [s["id"] for s in manifest["subjects"]]
+    for i in sorted({i for i in ids if ids.count(i) > 1 or not ID_RE.fullmatch(i)}):
+        refusals.append({"entry_id": None, "reason": "invalid-value", "predicate": "id", "subject": i, "ref": "ref_" + digest([i, "id"])[:16]})
     for i in loops(claims.values()):
         refusals.append({"entry_id": None, "reason": "replaces-loop", "predicate": "replaces", "subject": i,
                          "ref": "ref_" + digest([i, "replaces"])[:16]})
-    groups: dict = {}
+    conflicts = conflict_groups(claims.values())
+    group_of = {i: g["id"] for g in conflicts for i in g["claims"]}
     for c in claims.values():
-        groups.setdefault((c["subject"], c["predicate"]), []).append(c)
-    conflicts = []
-    for (s, p), cs in sorted(groups.items()):
-        if p in SINGLE_VALUED and len({jcs(c["object"]) for c in cs}) > 1:
-            gid = conflict_group_id(s, p)
-            for c in cs:
-                c["conflict_group"] = gid
-            conflicts.append({"id": gid, "subject": s, "predicate": p, "claims": sorted(c["id"] for c in cs)})
+        c["conflict_group"] = group_of.get(c["id"])
     if len(scopes) > 1:
         raise ValueError("one ingest must use one requested scope")
     return {

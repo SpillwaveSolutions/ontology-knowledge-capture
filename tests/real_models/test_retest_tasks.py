@@ -28,7 +28,7 @@ def ws(tmp_path_factory):
     (d / "tmp").mkdir()
     onkc(d, "render", *src, "--out", "tmp/ontology.md")
     (d / "evidence/review/ontology.md").write_bytes((d / "tmp/ontology.md").read_bytes())
-    sealed = onkc(d, "seal", *src, "--review", "evidence/review", "--state", "state/loans")
+    sealed = onkc(d, "seal", *src, "--review", "evidence/review", "--state", "state/loans", "--test-state")
     assert sealed["blocked"] == []
     pr = {"number": 1, "author": "author-01", "current_head": "a", "digest_by_head": {"a": sealed["digest"]}}
     ev = dict(event_id="ok", repository="x/y", pr=1, reviewed_head="a", snapshot_digest=sealed["digest"],

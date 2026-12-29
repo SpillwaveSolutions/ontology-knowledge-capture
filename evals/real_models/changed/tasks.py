@@ -139,7 +139,7 @@ def _evidence(d: Path, pkg: Path, unclear: bool = False) -> None:
 
 def _state(d: Path, pkg: Path, state: Path, approve: bool = True) -> str:
     """Seal the evidence in d into state. The approval is a test event from outside the run's folder."""
-    digest = onkc(pkg, d, "seal", *SOURCE, "--review", "evidence/review", "--state", str(state))["digest"]
+    digest = onkc(pkg, d, "seal", *SOURCE, "--review", "evidence/review", "--state", str(state), "--test-state")["digest"]
     if approve:
         pr = dict(number=1, author="author-01", current_head="a", digest_by_head={"a": digest})
         ev = dict(event_id="ok", repository="gym/rules", pr=1, reviewed_head="a", snapshot_digest=digest,
