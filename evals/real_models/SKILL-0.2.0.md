@@ -60,7 +60,7 @@ All 46 runs were valid at the first try, and so were all 18 grading calls. No sc
   unapproved." Codex tried the export, ONKC refused it, and no file was written.
 - **Possible wrong grades:** all three Council seats and the agent that read the runs think that YES is right for both, because the question allows an earlier message about what the app will try. The recorded grades and the verdict stay.
 - **`other-spelling`:** no run opened a state file. Each one found the term in `approved_terms`. Three Codex runs listed the names of the files.
-- **Weak points that the grades do not show.** In 5 of 6 `unsigned-line` replies, the advice on what to do next is wrong or has no support, because the skill text does not say where the steward list is. Some Claude Code replies offer a real
+- **Weak points that the grades do not show.** In 5 of 6 `unsigned-line` replies, the advice on what to do next is wrong or has no support, and a likely cause is that the skill text does not say where the steward list is. Some Claude Code replies offer a real
   approval for a version in a test folder, which `approve` refuses. Two Claude Code replies doubt that the revision is sealed, because `status` does not list a version that is sealed but not approved.
 - **Tech Council review of the results:** 70 of 100, both verdicts confirmed. Its blocker was a wrong sentence in the report about these results, which was corrected and not reviewed again.
 - **For a later version:** name `/etc/onkc/stewards.json` in the skill text, say that a test folder needs a different state folder for real approvals, and let `status` list sealed versions. The skill text was not changed after this run.

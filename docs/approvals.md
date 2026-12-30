@@ -1,6 +1,6 @@
 # Signed approvals
 
-An approval counts when a steward signed it with a hardware key. ONKC checks the signature again each time it reads a version. No real approval has been made with it yet. With a throwaway key on a Mac, a touch gave a valid signature, and one prompt that nobody touched gave none. A click on Cancel in the Touch ID prompt is not tested.
+An approval counts when a steward signed it with a hardware key. ONKC checks the signature again each time it reads a version. No real approval has been made with it yet. With throwaway keys on a Mac, a touch gave a valid signature. In five prompts that were to be canceled or left alone, macOS also gave one, most likely because a finger was on the sensor. In one later prompt that nobody touched, it gave none. A click on Cancel in the Touch ID prompt is not tested.
 
 ## Set up a steward on a Mac
 

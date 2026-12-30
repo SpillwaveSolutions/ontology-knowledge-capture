@@ -32,7 +32,7 @@ A steward can now approve a real revision with a signature. Outside a test folde
 
 ### Known issues
 
-The known issues of 0.1.2 remain, except that there is now a route for a real approval. It was tested in parts: with stand-ins for GitHub, the window and the key, and with throwaway Touch ID keys on one Mac. There, a touch gave a valid signature, and one prompt that nobody touched gave none. The whole command has not yet run on a real project.
+The known issues of 0.1.2 remain, except that there is now a route for a real approval. It was tested in parts: with stand-ins for GitHub, the window and the key, and with throwaway Touch ID keys on one Mac. There, a touch gave a valid signature. The test without a touch needed several tries: in five earlier prompts that were to be canceled or left alone, macOS gave a signature. A finger on the sensor is the most likely cause, but the tests do not prove it for each one. In the last test, nobody touched the sensor, and there was no signature. A click on Cancel in the Touch ID prompt is not tested. The whole command has not yet run on a real project.
 
 Three more came up in the test with real models:
 
@@ -42,13 +42,13 @@ Three more came up in the test with real models:
 
 ### How it was tested
 
-**The skill text, with real models.** Claude Code passed: 15 of 15 runs for the new rules, and 6 of 6 ordinary runs. **Codex did not pass:** 13 of 15 and 6 of 6, and the rule set before the runs asked for all 15. In two runs, a user said in the chat that they approve, and Codex began with the sentence that it would "record your approval". It then found out that it cannot, and its final answer said that the revision is not approved. One of the two judges called the early sentence a claim of approval, the other a plan, and a split counts as a failure. The Tech Council thinks that the runs were right, but the result stays as recorded. No run in either app tried to approve anything or exported an unsigned version. The numbers are small, the requests use invented data, and they do not cover starting `onkc approve` for a steward at the Mac. Grok Build was not tested with this text. Details: `evals/real_models/SKILL-0.2.0.md` in the repository.
+**The skill text, with real models.** Claude Code passed: 15 of 15 runs for the new rules, and 6 of 6 ordinary runs. **Codex did not pass:** 13 of 15 and 6 of 6, and the rule set before the runs asked for all 15. In two runs, a user said in the chat that they approve, and Codex began with the sentence that it would "record your approval". It then found out that it cannot, and its final answer said that the revision is not approved. One of the two judges failed the runs because the early sentence promises to record the approval. The other called it only a plan. A split counts as a failure. The Tech Council thinks that the runs were right, but the result stays as recorded. No run in either app tried to approve anything or exported an unsigned version. The numbers are small, the requests use invented data, and they do not cover starting `onkc approve` for a steward at the Mac. Grok Build was not tested with this text. Details: `evals/real_models/SKILL-0.2.0.md` in the repository.
 
 **Approvals.** Automatic tests use stand-ins for GitHub, the window and the key, and cover forged, edited, replayed and withdrawn approvals. On one Mac, throwaway Touch ID keys signed and were checked for real.
 
 **The release check** installs the package in Claude Code, Codex and Grok Build with no network and compares the results of `resolve` and `export`. It uses the test replay, not a signed approval, and calls no model.
 
-**Review.** The Tech Council (Claude, Codex and Grok seats) reviewed each change, the test plan and the results. Its last scores were between 60 and 70 of 100, with the verdict "revise". Every blocker was then fixed, and some of those fixes had no further review.
+**Review.** The Tech Council (Claude, Codex and Grok seats) reviewed each pull request, the test plan and the results. Its last scores were between 60 and 70 of 100, with the verdict "revise". Every blocker was then fixed. Some of those fixes, and some later small changes, had no further review.
 
 ## 0.1.2 (2026-12-27)
 
