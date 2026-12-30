@@ -32,6 +32,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
 sys.path[:0] = [str(HERE), str(HERE.parents[1] / "pack")]
 if os.environ.get("ONKC_SET", "first") == "retest":
     import retest.tasks as T  # noqa: E402
@@ -599,8 +600,10 @@ def unpark(out: Path) -> None:
 
 
 def harness() -> dict:
-    """Hashes of the requests, checks and judge questions, so that nobody can change them after the first run."""
-    return {str(f.relative_to(HERE)): T.sha(f.read_bytes()) for f in sorted(HERE.rglob("*.py")) if "__pycache__" not in f.parts}
+    """Hashes of the requests, checks, judge questions and their evidence, so that nobody can change them after the first run."""
+    pack = ROOT / "fixtures" / "changed-rules"
+    files = [*HERE.rglob("*.py"), *(f for f in pack.rglob("*") if f.is_file() and f.suffix != ".pyc")]
+    return {str(f.relative_to(ROOT)): T.sha(f.read_bytes()) for f in sorted(files)}
 
 
 def no_steward_list() -> None:
@@ -618,6 +621,8 @@ def check_set(out: Path) -> None:
         raise SystemExit(f"{out} belongs to another request set; set ONKC_SET to match")
     no_steward_list()
     f = out / "harness.json"
+    if not f.exists() and hasattr(T, "NOT_HERE"):  # the evidence of earlier sets has no such file
+        raise SystemExit(f"{out} has no hashes of the requests and checks; use a new --out folder")
     if f.exists() and json.loads(f.read_text()) != harness():
         raise SystemExit("a request, a check or a judge question changed since the first run; use a new --out folder")
     f = out / "round3.json"

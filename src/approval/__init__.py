@@ -13,9 +13,9 @@ def _stop(number, _frame):
 
 @contextmanager
 def closing_when_stopped():
-    """Let a signal that stops ONKC first close the window or prompt that is open, like Ctrl-C does."""
+    """Let a signal that stops ONKC first close the window or prompt that is open, like Ctrl-C does. A signal that is ignored, as under nohup, stays ignored."""
     main = threading.current_thread() is threading.main_thread()
-    before = {s: signal.signal(s, _stop) for s in STOPS} if main else {}
+    before = {s: signal.signal(s, _stop) for s in STOPS if signal.getsignal(s) != signal.SIG_IGN} if main else {}
     try:
         yield
     finally:

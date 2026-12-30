@@ -53,7 +53,8 @@ def ask(text: str) -> str | None:
 def tell(text: str) -> None:
     """Show a notice for up to a minute. It decides nothing, so a failure does not matter."""
     try:
-        subprocess.run([OSASCRIPT, "-e", NOTICE, text], capture_output=True, timeout=90, stdin=subprocess.DEVNULL, env=_env())
+        with closing_when_stopped():
+            subprocess.run([OSASCRIPT, "-e", NOTICE, text], capture_output=True, timeout=90, stdin=subprocess.DEVNULL, env=_env())
     except (OSError, subprocess.TimeoutExpired):
         pass
 

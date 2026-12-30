@@ -11,7 +11,7 @@ A steward can now approve a real revision with a signature. Outside a test folde
 ### Real approvals
 
 - **An approval needs a signature.** `resolve` and `export` accept a version only if a steward on the list in `/etc/onkc/stewards.json` signed an approval with a key of the type that Touch ID and hardware keys use. They check the signature, the touch and the withdrawals at every read. Before, any line in the decision log that said `approved` was enough.
-- **`onkc approve` asks for it** on a Mac with Touch ID. It reads the revision at the latest commit of its pull request, refuses what is not ready, and shows a window with the repository, folder, commit and fingerprint. Only a click there leads to the Touch ID prompt. It stores the signed decision and posts a copy on the pull request.
+- **`onkc approve` asks for it** on a Mac with Touch ID. It reads the revision at the latest commit of its pull request, refuses what is not ready, and shows a window with the repository, folder, commit and fingerprint. Only a click there leads to the Touch ID prompt. It stores the signed decision and tries to post a copy on the pull request.
 - **A repository can need a second person,** so that a steward cannot approve a pull request that their own login opened. It does not look at who wrote the commits.
 - **The test replay works only in a test folder.** Every answer and export from it says that its approval is a test, and its `ontology.ttl` has the status `test-approved`.
 - **An export carries its signed decision and the sealed content,** and `verify-export` checks them with the steward's public key.

@@ -17,7 +17,7 @@ You need macOS with Touch ID. Do these steps yourself, not through an agent.
 
    ```bash
    sc_auth list-ctk-identities
-   mkdir -m 700 ~/.onkc && cd ~/.onkc
+   mkdir -m 700 ~/.onkc && cd ~/.onkc &&
    KEYCHAIN_CERTIFICATES=<hash> /usr/bin/ssh-keygen -K -w /usr/lib/ssh-keychain.dylib -N ""
    ```
 

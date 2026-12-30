@@ -535,6 +535,12 @@ def test_a_notice_has_one_button_and_a_failure_does_not_matter(tmp_path, monkeyp
     window.tell("text")
 
 
+def test_an_ignored_hangup_stays_ignored():
+    code = ("import os, signal, sys; sys.path.insert(0, sys.argv[1]); from approval import closing_when_stopped\n"
+            "signal.signal(signal.SIGHUP, signal.SIG_IGN)\nwith closing_when_stopped():\n    os.kill(os.getpid(), signal.SIGHUP)\nprint('still here')")
+    assert subprocess.run([sys.executable, "-c", code, str(ROOT / "src")], capture_output=True, text=True).stdout == "still here\n"
+
+
 def test_stopping_onkc_also_closes_the_approve_window(tmp_path):
     ready, pid = tmp_path / "ready", tmp_path / "pid"
     program = _program(tmp_path, f"import time; open({str(pid)!r}, 'w').write(str(os.getpid())); open({str(ready)!r}, 'w').close(); time.sleep(60)")

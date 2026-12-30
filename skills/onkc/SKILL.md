@@ -65,7 +65,7 @@ Rules for the agent:
   "none", "no one" or "zero": the ontology does not say so. If it lists `replaced_by` or `replaces`, name that newer or older rule, but don't answer from it. If it lists `scopes`, a date behind this answer is not
   stated by a source: say so.
 - `period-not-stated` is a `clarify` result: the sources do not say which of the listed rules was in effect on that date. Ask which
-  one applies. Do not pick the newer one. `scopes` shows which start date is missing. If a rule has a newer version, the start of the newer one is what counts, and a source for the end of the older one does not help. Do not promise a list for the rule that the user picks: `resolve` gives the same answer until a source
+  one applies. Do not pick the newer one. Name the start date that `scopes` shows as missing. If it is the start of the newer version, a source for the end of the older one does not help. Do not promise a list for the rule that the user picks: `resolve` gives the same answer until a source
   states that start and the corrected ontology is sealed and reviewed.
 - `purpose-not-stated` is a `clarify` result: no source says what one of the listed rules is for. Ask which one applies.
 - A `period` with `valid_to_basis: worked-out` has an end date that no source states: it is the day before the newer version starts.
