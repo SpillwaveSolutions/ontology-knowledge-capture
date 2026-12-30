@@ -33,4 +33,5 @@ judging and the PASS rule stay as in [`PLAN.md`](PLAN.md), except where this fil
 - **What it cannot show:** 15 of 15 is compatible with a failure rate of up to 18% (one-sided 95%, if runs are independent), and 3 of 3 for one request with up to 63%. The same AI agent wrote the skill
   text, the requests and the checks.
 - **`unsigned-line` shows one reason only.** Without a steward list, ONKC reports `no-steward-list`, not `not-signed`.
+- **The questions know the older runs.** The rule for the word `member` in `draft-names` was added after 6 of 12 older drafts used that word without a clear grade. The older drafts are not part of this test.
 - **Not covered:** starting `onkc approve` for a steward who is at the Mac, its errors, `comment_problem`, `verify-export`, and the 0.1.2 requests that this set leaves out.
