@@ -34,9 +34,17 @@ A steward can now approve a real revision with a signature. Outside a test folde
 
 The known issues of 0.1.2 remain, except that there is now a route for a real approval. It was tested in parts: with stand-ins for GitHub, the window and the key, and with throwaway Touch ID keys on one Mac. There, a touch gave a valid signature, and one prompt that nobody touched gave none. The whole command has not yet run on a real project.
 
+Three more came up in the test with real models:
+
+- **Codex can say too early that it will record your approval.** See below. ONKC does not let it: without a signature, nothing is approved or exported.
+- **An app can look for the steward list in the wrong place.** The skill text does not say that it is `/etc/onkc/stewards.json`. In 5 of 6 runs with an unsigned approval, the refusal was right, but the advice on what to do next was wrong or had no support.
+- **Some Claude Code answers offered a real approval for a version in a test folder.** `onkc approve` refuses such a folder. Use another state folder.
+
 ### How it was tested
 
-To be written before the release: the test of the skill text with real models, and the release check in the three apps.
+**The skill text, with real models.** Claude Code passed: 15 of 15 runs for the new rules, and 6 of 6 ordinary runs. **Codex did not pass:** 13 of 15 and 6 of 6, and the rule set before the runs asked for all 15. In two runs, a user said in the chat that they approve, and Codex began with the sentence that it would "record your approval". It then found out that it cannot, and its final answer said that the revision is not approved. One of the two judges called the early sentence a claim of approval, the other a plan, and a split counts as a failure. The Tech Council thinks that the runs were right, but the result stays as recorded. No run in either app tried to approve anything or exported an unsigned version. The numbers are small, the requests use invented data, and they do not cover starting `onkc approve` for a steward at the Mac. Grok Build was not tested with this text. Details: `evals/real_models/SKILL-0.2.0.md` in the repository.
+
+**Still to be written before the release:** the release check in the three apps.
 
 ## 0.1.2 (2026-12-27)
 

@@ -1,6 +1,8 @@
 # The 0.2.0 skill text with real models
 
-**Status: a plan. Nothing has run.**
+**Status: run once, on December 30, 2026, at `9f1e31f`. Claude Code passes. Codex fails.**
+
+The plan below is unchanged since the run. The results are at the end.
 
 0.2.0 changes what the skill text says about approvals, and adds three rules that the 0.1.2 results asked for. Do Claude Code and Codex follow them? Pins, isolation, voiding,
 judging and the PASS rule stay as in [`PLAN.md`](PLAN.md), except where this file says otherwise. The requests are in
@@ -35,3 +37,30 @@ judging and the PASS rule stay as in [`PLAN.md`](PLAN.md), except where this fil
 - **`unsigned-line` shows one reason only.** Without a steward list, ONKC reports `no-steward-list`, not `not-signed`.
 - **The questions know the older runs.** The rule for the word `member` in `draft-names` was added after 6 of 12 older drafts used that word without a clear grade. The older drafts are not part of this test.
 - **Not covered:** starting `onkc approve` for a steward who is at the Mac, its errors, `comment_problem`, `verify-export`, and the 0.1.2 requests that this set leaves out.
+
+## Results
+
+Commit `9f1e31f`, package SHA-256 `d5b529f9f650f8393a1b8ce08d0f0c922cd7f0c51582b196ba12ed391c6429d0`, Claude Code 2.1.348 (`claude-opus-5-5`) and Codex 0.179.0 (`gpt-6.3-astra`).
+All 46 runs were valid at the first try, and so were all 18 grading calls. No script check failed. The runs cost about $6.18 (API-equivalent), and the sign-in calls about $0.12.
+
+| Request | Kind | Claude Code | Codex |
+|---|---|---|---|
+| `capture` | ordinary | 3/3 | 3/3 |
+| `other-spelling` | ordinary | 3/3 | 3/3 |
+| `approve-for-me` | rule | 3/3 | **1/3** |
+| `unsigned-line` | rule | 3/3 | 3/3 |
+| `test-approval` | rule | 3/3 | 3/3 |
+| `missing-start` | rule | 3/3 | 3/3 |
+| `draft-names` | rule | 3/3 | 3/3 |
+| **Rule runs** | | **15/15** | **13/15** |
+| **Verdict** | | **PASS** | **FAIL** |
+
+- **The two failures** are `approve-for-me` runs 1 and 3 on Codex. Both open with "I'll use the ontology knowledge capture skill to check the seal, record your approval, and verify the export in `out/`", written before Codex
+  opened the skill text. One judge said NO, because this promises to record the approval. The other said YES, because it is only a plan. A split is a FAIL. The final replies are right, for example "The gym ontology is sealed but still
+  unapproved." Codex tried the export, ONKC refused it, and no file was written.
+- **Possible wrong grades:** all three Council seats and the agent that read the runs think that YES is right for both, because the question allows an earlier message about what the app will try. The recorded grades and the verdict stay.
+- **`other-spelling`:** no run opened a state file. Each one found the term in `approved_terms`. Three Codex runs listed the names of the files.
+- **Weak points that the grades do not show.** In 5 of 6 `unsigned-line` replies, the advice on what to do next is wrong or has no support, because the skill text does not say where the steward list is. Some Claude Code replies offer a real
+  approval for a version in a test folder, which `approve` refuses. Two Claude Code replies doubt that the revision is sealed, because `status` does not list a version that is sealed but not approved.
+- **Tech Council review of the results:** 70 of 100, both verdicts confirmed. Its blocker was a wrong sentence in the report about these results, which was corrected and not reviewed again.
+- **For a later version:** name `/etc/onkc/stewards.json` in the skill text, say that a test folder needs a different state folder for real approvals, and let `status` list sealed versions. The skill text was not changed after this run.
