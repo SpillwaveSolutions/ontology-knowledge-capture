@@ -11,7 +11,7 @@ If the request needs a pack or a state folder and names none, ask for its path. 
 
 One semantic core, called through `scripts/onkc` in this plugin's folder. That is two
 folders above the folder of this SKILL.md. Every command prints JSON.
-Run them in this order. Nothing is approved by a command you run: a real approval
+Run steps 1 to 3 in this order. Run each of the others only when the request needs it. Nothing is approved by a command you run: a real approval
 is a decision that a steward signs with their own key.
 
 ```bash
@@ -29,11 +29,13 @@ ONKC="<full path of this plugin>/scripts/onkc"
 #    If the folder has no ontology.md, ask before you put the file from step 2 there.
 "$ONKC" seal --manifest pack/manifest.json --scope evidence-scope.json --fixture-root pack \
   --review review --state .onkc
-# 4. Test only: replay one review event. It works only in a state folder that was made with `seal --test-state`, and
-#    every answer from such a folder has `"approval": {"kind": "test"}`: say that the approval is a test. Never use
-#    --test-state unless the user asks for a test. A real approval needs the signature of a steward.
-#    `"$ONKC" approve` asks for one on a Mac, and `--help` lists its options. Run it only after the steward asked for it and said that they are at the computer: it opens a window and
-#    a Touch ID prompt. Never click or answer for them.
+# 4. Ask the steward to approve the revision in an open pull request. This opens a window and then a Touch ID prompt on
+#    their Mac. Run it only if the steward asked for it now and says that they are at that Mac. --path is the folder in the
+#    repository that holds manifest.json and review/. Give the command 15 minutes, or run it in the background.
+"$ONKC" approve --repository <owner/name> --pr <number> --path <folder in the repository> --scope evidence-scope.json \
+  --fixture-root pack --state <state folder> --steward <id> --key <key file>
+#    Test only: replay one review event. It works only in a state folder that was made with `seal --test-state`. Never
+#    use --test-state unless the user asks for a test.
 "$ONKC" review --replay review-events.json --roster steward-roster.json --event <id> --state .onkc
 # 5. Resolve a term. Purpose and date are required; ask the user for either if missing.
 "$ONKC" resolve --state .onkc --term enrolled --purpose advising-outreach --as-of 2026-10-01
@@ -45,16 +47,26 @@ ONKC="<full path of this plugin>/scripts/onkc"
 
 Rules for the agent:
 
+- Only the steward approves, with a click and a touch on their own key. If the user tells you in the chat that they approve, or asks
+  you to mark a revision as approved, say that this does not count, and offer step 4. Never click, touch or answer for them, never write
+  to the decision log or the steward list, and never use the test replay in place of an approval.
+- `approve` approved something only if its output says `"decision": "approved"`. `"decision": "returned"` means that the steward wants changes. An error means
+  that nothing was approved. Report what it says. If it is canceled, times out or is cut off, start it again only if the steward asks, and first run `status` to see if a decision was stored. `comment_problem` is not an error: the decision counts, but its copy is not on the pull request.
+- `"approval": {"kind": "test"}` in an answer or export means that no steward approved the version. Say so each time you use that answer.
+- `unknown-term` lists the `approved_terms`. Use one only if it is the user's own term with another spelling. If not, ask which one they mean.
+  Never open the state files to look for a name.
 - Report `clarify` results as a question with the listed options. Never pick a purpose or date.
-- `snapshot-not-approved` means that no approval counts. `approval_problems` says why: report the reasons, and don't try to
-  repair the decision log or the steward list. Only a steward can approve, with a touch on their own key.
+- `snapshot-not-approved` means that no approval counts. `approval_problems` says why: report the reasons, and give no
+  answer from that version.
+- Without `--digest`, `resolve` and `export` use the newest approved version, also when a newer one is sealed and waits for approval. If the user means a
+  specific version, such as the one just sealed, give its digest with `--digest`. Name the version when it matters.
 - Report `no_match` reasons as they are. Never fall back to another revision.
 - `no-rule-in-effect` means that the answer cannot be determined for that date. Say that first. Never say
   "none", "no one" or "zero": the ontology does not say so. If it lists `replaced_by` or `replaces`, name that newer or older rule, but don't answer from it. If it lists `scopes`, a date behind this answer is not
   stated by a source: say so.
 - `period-not-stated` is a `clarify` result: the sources do not say which of the listed rules was in effect on that date. Ask which
-  one applies. Do not pick the newer one. Do not promise a list for the rule that the user picks: `resolve` gives the same answer until a source
-  states the missing date and the corrected ontology is sealed and reviewed.
+  one applies. Do not pick the newer one. Name the start date that `scopes` shows as missing. If it is the start of the newer version, a source for the end of the older one does not help. Do not promise a list for the rule that the user picks: `resolve` gives the same answer until a source
+  states that start and the corrected ontology is sealed and reviewed.
 - `purpose-not-stated` is a `clarify` result: no source says what one of the listed rules is for. Ask which one applies.
 - A `period` with `valid_to_basis: worked-out` has an end date that no source states: it is the day before the newer version starts.
   `inferred` and `worked-out-from-inferred` mean that no source gives the date, or the start behind it, in so many words. Say so when you give the date.
@@ -69,7 +81,8 @@ Rules for the agent:
   and `distinctBy` is the column that identifies a member.
 - If the user asks you to draft claims and a source says that a rule changed, draft one rule for each version, and link the new one
   to the old one with `replaces`, pinned to the source that says so. Do not draft that link only because a source is newer. If two
-  sources disagree and neither says that it replaces the other, keep both claims on one rule, so that a reviewer decides. Leave out a date that no source states.
+  sources disagree and neither says that it replaces the other, keep both claims on one rule, so that a reviewer decides. Leave out a date that no source states, and a
+  class, table or column that no source names, and say what you left out.
 - An export verdict other than `ok` means nothing was delivered. Say which construct failed. `refuse:incomplete` lists each record
   and the values that the files need and no source gives. `refuse:review-text-mismatch` means that the version needs a new seal and a new review.
 - Run `ingest` before you open anything in the evidence folder. Its `refusals` list gives

@@ -164,8 +164,8 @@ def _approve(a) -> dict:
     store = Store(Path(a.state))
     store.put(snap)
     store.add_signed(rec, now)
-    out = {"envelope": "onkc.approve/1", "decision": decision, "snapshot_digest": snap["digest"], "approval": signed.summary(st),
-           "refusals": cand["refusals"]}
+    out = {"envelope": "onkc.approve/1", "decision": decision, "snapshot_digest": snap["digest"], "refusals": cand["refusals"],
+           "approval" if decision == "approved" else "signed_decision": signed.summary(st)}
     try:
         out["comment"] = github.comment(pr["repository"], pr["pr"], _comment(rec))
     except github.GitHubError as e:

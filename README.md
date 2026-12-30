@@ -2,7 +2,7 @@
 
 ONKC is a Second Brain ContentPack. It turns project evidence from Data Engineering Knowledge Capture (DEKC) and Project Knowledge Capture (PKC) into a reviewed, versioned ontology in OKF, the knowledge graph format of the [OKF plugin](https://github.com/SpillwaveSolutions/okf-plugin). It makes Mermaid review views and exports RDF Turtle, OWL declarations and SHACL. Use it to record what a project's terms mean, get those definitions reviewed, answer questions for one purpose and date, and export the approved result.
 
-Status: version 0.1.2, the REL-001 pilot. See the [changelog](https://github.com/SpillwaveSolutions/ontology-knowledge-capture/blob/main/CHANGELOG.md) for what was tested and the known issues. Requirements live in [`docs/prd/`](docs/prd/prd.md) (PRD 0.3.0), with the enrollment contract in [`docs/prd/appendix/rel-001-contract.md`](docs/prd/appendix/rel-001-contract.md) and the work plan in [`docs/prd/appendix/rel-001-plan.md`](docs/prd/appendix/rel-001-plan.md).
+Status: version 0.2.0, the REL-001 pilot. See the [changelog](https://github.com/SpillwaveSolutions/ontology-knowledge-capture/blob/main/CHANGELOG.md) for what was tested and the known issues. Requirements live in [`docs/prd/`](docs/prd/prd.md) (PRD 0.3.1), with the enrollment contract in [`docs/prd/appendix/rel-001-contract.md`](docs/prd/appendix/rel-001-contract.md) and the work plan in [`docs/prd/appendix/rel-001-plan.md`](docs/prd/appendix/rel-001-plan.md).
 
 ## Requirements
 
@@ -16,10 +16,10 @@ From a clone of this repository, build and unpack the package:
 
 ```bash
 python3 pack/build.py
-python3 pack/install.py dist/onkc-0.1.2.tgz <dir>
+python3 pack/install.py dist/onkc-0.2.0.tgz <dir>
 ```
 
-Then use the commands for your app. `<path>` is the full path of `<dir>/onkc-0.1.2`.
+Then use the commands for your app. `<path>` is the full path of `<dir>/onkc-0.2.0`.
 
 ```bash
 # Claude Code
@@ -50,6 +50,15 @@ F=fixtures/enrollment/v1; C=contracts/rel-001/v1
 ./scripts/onkc export --state .onkc --out out/                            # Turtle, OWL, SHACL + receipts
 ```
 
+The two commands in the middle make a test approval, and every answer from that folder says so. For real work, use a new state folder: a test folder stays one. Seal into it without `--test-state` and let a steward sign the revision in its pull request:
+
+```bash
+./scripts/onkc approve --repository owner/name --pr 7 --path packs/enrollment --scope evidence-scope.json \
+  --fixture-root evidence --state .onkc-real --steward <id> --key <key file>
+```
+
+It shows the revision in a window on the steward's Mac and asks for Touch ID. `resolve` and `export` check the signature each time. [Signed approvals](docs/approvals.md) explains the setup, the checks and the limits.
+
 `render` never writes inside the evidence folder (`--fixture-root`) and never replaces a file that holds something else.
 
 **Rules that change over time.** Draft one rule for each version, and link the new one to the old one with a sourced `replaces` claim. The end date is optional: the older rule ends the day before the
@@ -62,9 +71,9 @@ but that is an instruction and not a lock. If an agent must not see the content,
 **Known issues**
 
 - **Grok Build** failed the last full test it took. It can open the skill for requests that have nothing to do with it: 4 of 10 such runs in a neutral folder, and 7 of 10 in a folder with `onkc` in its path. The changelog has the details.
-- **Term and purpose names** must match an approved name exactly: `active borrower` works, `active-borrower` does not.
+- **Term and purpose names** must match an approved name exactly: `active borrower` works, `active-borrower` does not. For an unknown term, `resolve` lists the approved ones.
 - **Claude Code** in `dontAsk` mode can refuse to write files, and it sometimes reports a wrong number of claims.
-- **Real approvals are new.** `onkc approve` asks a steward for a signature with Touch ID, but it has not been used with a real key yet. See [docs/approvals.md](docs/approvals.md). The test replay works only in a folder made with `seal --test-state`, and its answers say so.
+- **Real approvals are new, and only for a Mac with Touch ID.** `onkc approve` was tested in parts, with stand-ins and throwaway keys, but not yet from start to finish on a real project. Its limits are in [docs/approvals.md](docs/approvals.md).
 - **Rules can only list allowed statuses.** A rule with another kind of condition, such as an amount or a combination of columns, does not fit.
 - **Sources need heading anchors,** such as `## Rule {#rule}`, and only the first table of a section is read. Put each row table under its own heading.
 - **Date columns that no claim records** are found by their format only (`2026-07-01` or `7/1/2026`). If a table has one and no claim records a date column, there is no member list. If the claims record the wrong date column, such as a birth date, the list uses it: check `members_dated_by`.

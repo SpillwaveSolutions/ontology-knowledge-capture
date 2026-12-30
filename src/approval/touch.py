@@ -7,12 +7,12 @@ import signal
 import stat
 import struct
 import subprocess
-import sys
-import threading
 from pathlib import Path
 
 from core import signed
 from core.stewards import KEY_TYPE, public_key, strings
+
+from . import closing_when_stopped
 
 PROVIDER = "/usr/lib/ssh-keychain.dylib"  # the part of macOS that lets ssh-keygen use a key behind Touch ID
 WAIT = 120  # seconds
@@ -70,25 +70,13 @@ def public(key: Path) -> str:
     return out
 
 
-STOPS = (signal.SIGTERM, signal.SIGHUP)
-
-
-def _stop(number, _frame):
-    sys.exit(128 + number)
-
-
 def sign(message: bytes, key: Path) -> str:
     """The signature of the message. It goes to ssh-keygen without a file, so that nobody can change it on the way."""
     env = {k: os.environ[k] for k in ("HOME", "USER", "LOGNAME", "TMPDIR") if k in os.environ}
     # No SSH agent, and no question on the terminal: a request for a PIN fails, and then there is no signature.
     env |= {"LC_ALL": "C", "SSH_ASKPASS": "/usr/bin/false", "SSH_ASKPASS_REQUIRE": "force"}
-    main = threading.current_thread() is threading.main_thread()
-    before = {s: signal.signal(s, _stop) for s in STOPS} if main else {}
-    try:
+    with closing_when_stopped():
         return _run(message, key, env)
-    finally:
-        for s, old in before.items():
-            signal.signal(s, old)
 
 
 def _run(message: bytes, key: Path, env: dict) -> str:

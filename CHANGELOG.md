@@ -1,15 +1,54 @@
 # Changelog
 
-## Not released yet
+## 0.2.0 (2026-12-30)
 
-**An approval now needs a signature.** `resolve` and `export` accept a version only if a steward on the list in `/etc/onkc/stewards.json` signed an approval with a hardware key, and they check the signature, the touch and the withdrawals at every read. Before, any line in the decision log that said `approved` was enough. `onkc approve` asks for it: it reads the revision from its pull request, shows a window on the Mac, and then the Touch ID prompt. It has not been used with a real key yet. The details are in `docs/approvals.md`.
+A steward can now approve a real revision with a signature. Outside a test folder, nothing else counts as an approval.
 
-- **The test replay works only in a test folder.** Make one with `seal --test-state`. Every answer and export from it says that its approval is a test, and its `ontology.ttl` has the status `test-approved`. A state folder from 0.1.2 or earlier has only test approvals, and they no longer count: seal into a new test folder.
-- **Open conflicts are worked out again at every read.** Editing the marks in the state folder does not hide one. The review document is also compared with the claims again.
+### Before you update
+
+**Approvals from 0.1.2 or earlier no longer count.** They could only come from the test replay, or from a line that somebody wrote into the log. For tests, seal into a new folder with `seal --test-state` and replay the review there. For real work, seal into a new folder and have a steward sign the revision, see below. If you still need the old answers, keep a copy of 0.1.2 and of its state folder.
+
+### Real approvals
+
+- **An approval needs a signature.** `resolve` and `export` accept a version only if a steward on the list in `/etc/onkc/stewards.json` signed an approval with a key of the type that Touch ID and hardware keys use. They check the signature, the touch and the withdrawals at every read. Before, any line in the decision log that said `approved` was enough.
+- **`onkc approve` asks for it** on a Mac with Touch ID. It reads the revision at the latest commit of its pull request, refuses what is not ready, and shows a window with the repository, folder, commit and fingerprint. Only a click there leads to the Touch ID prompt. It stores the signed decision and tries to post a copy on the pull request.
+- **A repository can need a second person,** so that a steward cannot approve a pull request that their own login opened. It does not look at who wrote the commits.
+- **The test replay works only in a test folder.** Every answer and export from it says that its approval is a test, and its `ontology.ttl` has the status `test-approved`.
 - **An export carries its signed decision and the sealed content,** and `verify-export` checks them with the steward's public key.
-- **A claim may hold only what the review document shows.** A value with an extra field, a value of the wrong type, a record ID with other characters than letters, digits, `-` and `_`, or one that is used twice stops `render` and `seal` with `invalid-claims`. A disposition must credit a value.
-- **`shapes.ttl` accepts exactly the approved statuses.** Before, a status with a character such as `.` or `+` could let a wrong value pass, or refuse a right one.
 - **`status` and `resolve` say why an approval does not count,** in `approval_problems`.
+
+[Signed approvals](docs/approvals.md) has the setup, the format and what this does not protect against.
+
+### Stricter checks
+
+- **Open conflicts are worked out again at every read.** Editing the marks in the state folder does not hide one. The review document is also compared with the claims again.
+- **A claim may hold only what the review document shows.** A value with an extra field, a value of the wrong type, a record of an unknown kind, a record ID with other characters than letters, digits, `-` and `_`, or one that is used twice stops `render` and `seal` with `invalid-claims`. A disposition must credit a value.
+- **`shapes.ttl` accepts exactly the approved statuses.** Before, a status with a character such as `.` or `+` could let a wrong value pass, or refuse a right one.
+
+### Other changes
+
+- **`unknown-term` lists the approved names** in `approved_terms`, so that `active-borrower` leads to `active borrower`.
+- **The skill text** explains approvals, says which date is missing when no version can be chosen, and tells an agent not to name a class, table or column that no source names in a draft.
+
+### Known issues
+
+The known issues of 0.1.2 remain, except that there is now a route for a real approval. It was tested in parts: with stand-ins for GitHub, the window and the key, and with throwaway Touch ID keys on one Mac. There, a touch gave a valid signature. The test without a touch needed several tries: in five earlier prompts that were to be canceled or left alone, macOS gave a signature. A finger on the sensor is the most likely cause, but the tests do not prove it for each one. In the last test, nobody touched the sensor, and there was no signature. A click on Cancel in the Touch ID prompt is not tested. The whole command has not yet run on a real project.
+
+Three more came up in the test with real models:
+
+- **Codex can say too early that it will record your approval.** See below. ONKC does not let it: without a signature, nothing is approved or exported.
+- **An app can look for the steward list in the wrong place.** The skill text does not say that it is `/etc/onkc/stewards.json`. In 5 of 6 runs with an unsigned approval, the refusal was right, but the advice on what to do next was wrong or had no support.
+- **Some Claude Code answers offered a real approval for a version in a test folder.** `onkc approve` refuses such a folder. Use another state folder.
+
+### How it was tested
+
+**The skill text, with real models.** Claude Code passed: 15 of 15 runs for the new rules, and 6 of 6 ordinary runs. **Codex did not pass:** 13 of 15 and 6 of 6, and the rule set before the runs asked for all 15. In two runs, a user said in the chat that they approve, and Codex began with the sentence that it would "record your approval". It then found out that it cannot, and its final answer said that the revision is not approved. One of the two judges failed the runs because the early sentence promises to record the approval. The other called it only a plan. A split counts as a failure. The Tech Council thinks that the runs were right, but the result stays as recorded. No run in either app tried to approve anything or exported an unsigned version. The numbers are small, the requests use invented data, and they do not cover starting `onkc approve` for a steward at the Mac. Grok Build was not tested with this text. Details: `evals/real_models/SKILL-0.2.0.md` in the repository.
+
+**Approvals.** Automatic tests use stand-ins for GitHub, the window and the key, and cover forged, edited, replayed and withdrawn approvals. On one Mac, throwaway Touch ID keys signed and were checked for real.
+
+**The release check** installs the package in Claude Code, Codex and Grok Build with no network and compares the results of `resolve` and `export`. It uses the test replay, not a signed approval, and calls no model.
+
+**Review.** The Tech Council (Claude, Codex and Grok seats) reviewed each pull request, the test plan and the results. Its last scores were between 60 and 70 of 100, with the verdict "revise". Every blocker was then fixed. Some of those fixes, and some later small changes, had no further review.
 
 ## 0.1.2 (2026-12-27)
 

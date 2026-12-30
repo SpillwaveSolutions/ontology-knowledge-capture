@@ -201,6 +201,7 @@ def test_a_return_is_signed_and_approves_nothing(w, capsys):
     w.click = "returned"
     code, out = approve(w, capsys)
     assert code == 0 and out["decision"] == "returned" and len(w.touches) == 1
+    assert "approval" not in out and out["signed_decision"]["steward"] == "steward-01"
     assert Store(w.state).approved() == []
 
 
@@ -532,6 +533,28 @@ def test_a_notice_has_one_button_and_a_failure_does_not_matter(tmp_path, monkeyp
     assert json.loads(log.read_text()) == ["-e", window.NOTICE, "text"]
     monkeypatch.setattr(window, "OSASCRIPT", "/nowhere")
     window.tell("text")
+
+
+def test_an_ignored_hangup_stays_ignored():
+    code = ("import os, signal, sys; sys.path.insert(0, sys.argv[1]); from approval import closing_when_stopped\n"
+            "signal.signal(signal.SIGHUP, signal.SIG_IGN)\nwith closing_when_stopped():\n    os.kill(os.getpid(), signal.SIGHUP)\nprint('still here')")
+    assert subprocess.run([sys.executable, "-c", code, str(ROOT / "src")], capture_output=True, text=True).stdout == "still here\n"
+
+
+def test_stopping_onkc_also_closes_the_approve_window(tmp_path):
+    ready, pid = tmp_path / "ready", tmp_path / "pid"
+    program = _program(tmp_path, f"import time; open({str(pid)!r}, 'w').write(str(os.getpid())); open({str(ready)!r}, 'w').close(); time.sleep(60)")
+    p = subprocess.Popen([sys.executable, "-c", f"import sys; sys.path.insert(0, {str(ROOT / 'src')!r})\n"
+                          f"from approval import window\nwindow.OSASCRIPT = {program!r}\nwindow.ask('x')"], stderr=subprocess.DEVNULL)
+    import time
+    for _ in range(200):
+        if ready.exists():
+            break
+        time.sleep(0.05)
+    p.terminate()
+    assert p.wait(timeout=10) == 143
+    with pytest.raises(ProcessLookupError):
+        os.kill(int(pid.read_text()), 0)
 
 
 def test_the_window_and_the_browser_do_not_get_the_token(tmp_path, monkeypatch):
