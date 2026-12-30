@@ -1,15 +1,42 @@
 # Changelog
 
-## Not released yet
+## 0.2.0 (not released yet)
 
-**An approval now needs a signature.** `resolve` and `export` accept a version only if a steward on the list in `/etc/onkc/stewards.json` signed an approval with a hardware key, and they check the signature, the touch and the withdrawals at every read. Before, any line in the decision log that said `approved` was enough. `onkc approve` asks for it: it reads the revision from its pull request, shows a window on the Mac, and then the Touch ID prompt. It has not been used with a real key yet. The details are in `docs/approvals.md`.
+A steward can now approve a real revision, and nothing else counts as an approval.
 
-- **The test replay works only in a test folder.** Make one with `seal --test-state`. Every answer and export from it says that its approval is a test, and its `ontology.ttl` has the status `test-approved`. A state folder from 0.1.2 or earlier has only test approvals, and they no longer count: seal into a new test folder.
-- **Open conflicts are worked out again at every read.** Editing the marks in the state folder does not hide one. The review document is also compared with the claims again.
+### Before you update
+
+**Approvals from 0.1.2 or earlier no longer count.** They all came from the test replay. For tests, seal into a new folder with `seal --test-state` and replay the review there. For real work, seal into a new folder and have a steward sign the revision, see below. If you still need the old answers, keep a copy of 0.1.2 and of its state folder.
+
+### Real approvals
+
+- **An approval needs a signature.** `resolve` and `export` accept a version only if a steward on the list in `/etc/onkc/stewards.json` signed an approval with a hardware key. They check the signature, the touch and the withdrawals at every read. Before, any line in the decision log that said `approved` was enough.
+- **`onkc approve` asks for it** on a Mac with Touch ID. It reads the revision at the latest commit of its pull request, refuses what is not ready, and shows a window with the repository, folder, commit and fingerprint. Only a click there leads to the Touch ID prompt. It stores the signed decision and posts a copy on the pull request.
+- **A repository can need a second person,** so that nobody approves a pull request that their own login opened.
+- **The test replay works only in a test folder.** Every answer and export from it says that its approval is a test, and its `ontology.ttl` has the status `test-approved`.
 - **An export carries its signed decision and the sealed content,** and `verify-export` checks them with the steward's public key.
-- **A claim may hold only what the review document shows.** A value with an extra field, a value of the wrong type, a record ID with other characters than letters, digits, `-` and `_`, or one that is used twice stops `render` and `seal` with `invalid-claims`. A disposition must credit a value.
-- **`shapes.ttl` accepts exactly the approved statuses.** Before, a status with a character such as `.` or `+` could let a wrong value pass, or refuse a right one.
 - **`status` and `resolve` say why an approval does not count,** in `approval_problems`.
+
+[Signed approvals](docs/approvals.md) has the setup, the format and what this does not protect against.
+
+### Stricter checks
+
+- **Open conflicts are worked out again at every read.** Editing the marks in the state folder does not hide one. The review document is also compared with the claims again.
+- **A claim may hold only what the review document shows.** A value with an extra field, a value of the wrong type, a record of an unknown kind, a record ID with other characters than letters, digits, `-` and `_`, or one that is used twice stops `render` and `seal` with `invalid-claims`. A disposition must credit a value.
+- **`shapes.ttl` accepts exactly the approved statuses.** Before, a status with a character such as `.` or `+` could let a wrong value pass, or refuse a right one.
+
+### Other changes
+
+- **`unknown-term` lists the approved names** in `approved_terms`, so that `active-borrower` leads to `active borrower`.
+- **The skill text** explains approvals, says which date is missing when no version can be chosen, and tells an agent not to name a class, table or column that no source names in a draft.
+
+### Known issues
+
+The known issues of 0.1.2 remain, except that there is now a route for a real approval. It was tested in parts: with stand-ins for GitHub, the window and the key, and with throwaway Touch ID keys on one Mac. There, a touch gave a valid signature, and one prompt that nobody touched gave none. The whole command has not yet run on a real project.
+
+### How it was tested
+
+To be written before the release: the test of the skill text with real models, and the release check in the three apps.
 
 ## 0.1.2 (2026-12-27)
 

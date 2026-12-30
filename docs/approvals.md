@@ -2,6 +2,34 @@
 
 An approval counts when a steward signed it with a hardware key. ONKC checks the signature again each time it reads a version. No real approval has been made with it yet. With a throwaway key on a Mac, a touch gave a valid signature, and one prompt that nobody touched gave none. A click on Cancel in the Touch ID prompt is not tested.
 
+## Set up a steward on a Mac
+
+You need macOS with Touch ID. Do these steps yourself, not through an agent.
+
+1. In System Settings, look at the enrolled fingerprints. Each finger that is enrolled for your account can sign, so remove those that are not yours.
+2. Make the key. The private half stays in the Mac's Secure Enclave.
+
+   ```bash
+   sc_auth create-ctk-identity -l onkc -k p-256-ne -t bio
+   ```
+
+3. Write the key file into a private folder. When it asks for a PIN, press Return.
+
+   ```bash
+   mkdir -m 700 -p ~/.onkc && cd ~/.onkc
+   ssh-keygen -K -w /usr/lib/ssh-keychain.dylib -N ""
+   ```
+
+   This writes `id_ecdsa_sk_rk` and `id_ecdsa_sk_rk.pub`. The first one only points to the key in the Mac. Give its path to `--key`.
+4. Write `stewards.json` as described under "The steward list" below, with the first two parts of the `.pub` file as the public key. Check it, and then install it:
+
+   ```bash
+   sudo mkdir -p -m 755 /etc/onkc
+   sudo install -o root -g wheel -m 644 stewards.json /etc/onkc/stewards.json
+   ```
+
+If the Mac is lost, remove the key from the list on each computer that has one. The key cannot be copied to another Mac: make a new one there.
+
 ## Approve a revision
 
 ```bash
@@ -17,7 +45,7 @@ onkc approve --repository owner/name --pr 7 --path packs/enrollment --scope evid
 
 It needs macOS, and a GitHub login: `GH_TOKEN`, `GITHUB_TOKEN`, or the `gh` program. The key file is the one that `ssh-keygen -K` writes for the key. Use `-N ""` with it: a key file with a passphrase cannot be used here. For real content, use a private repository: the window says `PUBLIC` if it is not.
 
-Start it only when the steward is at the computer and expects it.
+Start it only when the steward is at the computer and expects it. The window waits ten minutes, and the Touch ID prompt two.
 
 ## What is signed
 

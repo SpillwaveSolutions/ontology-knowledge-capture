@@ -64,7 +64,8 @@ def resolve(snapshot: dict | None, term: str, purpose: str | None, as_of: str | 
     base["snapshot_digest"] = snapshot["digest"]
     named = [r for r in _rules(snapshot) if term.casefold() in _names(r)]
     if not named:
-        return res("no_match", "unknown-term")
+        return res("no_match", "unknown-term", approved_terms=sorted({n for r in _rules(snapshot) for n in _names(r)}),
+                   note="Names must match exactly. Use a listed one only if it is the user's own term with another spelling. If not, ask.")
     records = snapshot["manifest"]["records"]
     periods = {r["id"]: period(r, records) for r in records if r["kind"] == "rule"}
 

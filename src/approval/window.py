@@ -11,12 +11,14 @@ OPEN = "/usr/bin/open"
 WAIT = 600  # seconds
 # The text comes in as an argument, so nothing in it can act as a script.
 SCRIPT = f'''on run argv
+  activate
   set r to display dialog (item 1 of argv) with title "ONKC approval" buttons {{"Cancel", "Return for changes", "Approve"}} ¬
     default button "Cancel" cancel button "Cancel" with icon caution giving up after {WAIT}
   if gave up of r then return "gave up"
   return button returned of r
 end run'''
 NOTICE = '''on run argv
+  activate
   display dialog (item 1 of argv) with title "ONKC approval" buttons {"OK"} default button "OK" with icon caution giving up after 60
 end run'''
 ANSWERS = {"Approve": "approved", "Return for changes": "returned"}
