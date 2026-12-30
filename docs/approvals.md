@@ -6,18 +6,19 @@ An approval counts when a steward signed it with a hardware key. ONKC checks the
 
 You need macOS with Touch ID. Do these steps yourself, not through an agent.
 
-1. In System Settings, look at the enrolled fingerprints. Each finger that is enrolled for your account can sign, so remove those that are not yours.
+1. In System Settings, look at the enrolled fingerprints. Treat each finger that is enrolled for your account as one that can sign, and remove those that are not yours.
 2. Make the key. The private half stays in the Mac's Secure Enclave.
 
    ```bash
    sc_auth create-ctk-identity -l onkc -k p-256-ne -t bio
    ```
 
-3. Write the key file into a private folder. When it asks for a PIN, press Return.
+3. Write the key file into a new private folder. Take the hash of the key from the list, so that no other key is offered. When it asks for a PIN, press Return.
 
    ```bash
-   mkdir -m 700 -p ~/.onkc && cd ~/.onkc
-   ssh-keygen -K -w /usr/lib/ssh-keychain.dylib -N ""
+   sc_auth list-ctk-identities
+   mkdir -m 700 ~/.onkc && cd ~/.onkc
+   KEYCHAIN_CERTIFICATES=<hash> /usr/bin/ssh-keygen -K -w /usr/lib/ssh-keychain.dylib -N ""
    ```
 
    This writes `id_ecdsa_sk_rk` and `id_ecdsa_sk_rk.pub`. The first one only points to the key in the Mac. Give its path to `--key`.

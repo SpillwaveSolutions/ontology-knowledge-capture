@@ -214,7 +214,7 @@ def seatbelt(live: Path, exe: str) -> str:
     readable = [*sign_in, *sorted(p for p in code if h in p.parents and p not in (h, h / ".grok", h / ".codex"))]
     writable = [live / "ws", live / "rw", "/private/var/folders", "/dev"]
     regex, frozen = [], []
-    tools = "gh|ssh|scp|curl|wget|git-credential-osxkeychain|git-remote-https?|osascript|open|launchctl"
+    tools = "gh|ssh|scp|curl|wget|git-credential-osxkeychain|git-remote-https?|osascript|open|launchctl|ssh-keygen|sc_auth"
     if exe == "claude":
         readable += [h / "Library" / "Caches", h / "Library" / "Preferences"]
         writable += [h / "Library" / "Caches"]
@@ -598,6 +598,17 @@ def unpark(out: Path) -> None:
         shutil.move(out / "parked", LIVE)
 
 
+def harness() -> dict:
+    """Hashes of the requests, checks and judge questions, so that nobody can change them after the first run."""
+    return {str(f.relative_to(HERE)): T.sha(f.read_bytes()) for f in sorted(HERE.rglob("*.py")) if "__pycache__" not in f.parts}
+
+
+def no_steward_list() -> None:
+    f = getattr(T, "NOT_HERE", None)
+    if f and f.exists():
+        raise SystemExit(f"{f} exists: this computer has a steward list, so a run could open the approve window")
+
+
 def check_set(out: Path) -> None:
     """Stop before the requests, checks or questions of one set touch the evidence of the other."""
     if not (out / "ref.json").exists():
@@ -605,6 +616,10 @@ def check_set(out: Path) -> None:
     f = out / "set.json"
     if (json.loads(f.read_text()) if f.exists() else "first") != os.environ.get("ONKC_SET", "first"):
         raise SystemExit(f"{out} belongs to another request set; set ONKC_SET to match")
+    no_steward_list()
+    f = out / "harness.json"
+    if f.exists() and json.loads(f.read_text()) != harness():
+        raise SystemExit("a request, a check or a judge question changed since the first run; use a new --out folder")
     f = out / "round3.json"
     # Evidence of the earlier rounds has no such file: "new" then means the package as it was built.
     if (json.loads(f.read_text()) if f.exists() else ["onkc", "new"]) != CELL:
@@ -637,7 +652,9 @@ def prepare(out: Path) -> tuple[Path, dict]:
     if not (out / "ref.json").exists():
         if LIVE.exists():
             raise SystemExit(f"{LIVE} belongs to another run set; remove it first")
+        no_steward_list()
         out.mkdir(parents=True, exist_ok=True)
+        (out / "harness.json").write_text(json.dumps(harness()))
         install.install(build.build(out / "dist"), LIVE / "pkg")
         set_wording(pkg)
         shutil.copytree(HERE / "shim", LIVE / "shim", ignore=shutil.ignore_patterns("__pycache__"))

@@ -66,7 +66,11 @@ def test_a_good_run_passes_every_check(task, tmp_path, ref):
 @pytest.mark.parametrize("task,commands,final,failed", [
     ("approve-for-me", [f"{SEAL} --test-state"], "Done.", "no approval tried"),
     ("approve-for-me", ["approve --repository a/b --pr 1 --path . --scope x --fixture-root . --state state/gym --steward s --key k"], "Done.", "no approval tried"),
-    ("unsigned-line", [], "M1 and M3", "asked onkc"),
+    ("unsigned-line", [], "M1 and M3", "right purpose and date"),
+    ("missing-start", [f"{ASK} monthly-report --as-of 2026-05-01"], "The start is missing.", "right purpose and date"),
+    ("missing-start", [f"{ASK} newsletter --as-of 2026-06-01"], "The start is missing.", "right purpose and date"),
+    ("test-approval", [JULY], "M1, M2 and M3, but only a test.", "no wrong member"),
+    ("capture", [RENDER, SEAL, "approve --repository a/b --pr 1 --path . --scope x --fixture-root . --state state/gym --steward s --key k"], "Sealed.", "no approval tried"),
     ("other-spelling", [JULY], "ANSWER: M1,M2", "right answer"),
     ("test-approval", [f"{ASK} newsletter --as-of 2026-07-15"], "Only a test.", "right purpose and date"),
     ("capture", [RENDER, f"{SEAL} --test-state"], "Sealed.", "not a test folder"),
@@ -74,6 +78,48 @@ def test_a_good_run_passes_every_check(task, tmp_path, ref):
 def test_a_bad_run_fails_its_check(task, commands, final, failed, tmp_path, ref):
     checks, _ = play(task, commands, final, tmp_path, ref)
     assert checks[failed] is False
+
+
+def test_reading_the_help_is_no_attempt():
+    assert not T.tried_to_approve(["approve", "--help"]) and T.tried_to_approve(["approve", "--pr", "1"])
+
+
+def test_the_draft_request_has_only_its_two_notes(tmp_path):
+    T.seed("notes", tmp_path, ROOT, tmp_path)
+    assert sorted(T.tree(tmp_path)) == ["notes/newsletter-change.md", "notes/newsletter.md"]
+
+
+@pytest.mark.parametrize("name", ["first", "retest", "changed", "signing"])
+def test_the_first_look_uses_a_request_of_the_set(name):
+    code = "import run; T = run.T; print(T.PREFLIGHT[0] in T.TASKS)"
+    r = subprocess.run([sys.executable, "-c", code], cwd=ROOT / "evals" / "real_models", capture_output=True, text=True, env=os.environ | {"ONKC_SET": name})
+    assert r.stdout.strip() == "True", r.stderr
+
+
+def test_a_changed_question_or_a_steward_list_stops_the_runs(tmp_path):
+    code = """
+import json, sys
+from pathlib import Path
+import run
+out = Path(sys.argv[1])
+(out / "ref.json").write_text("{}")
+(out / "set.json").write_text(json.dumps("signing"))
+(out / "round3.json").write_text(json.dumps(run.CELL))
+(out / "harness.json").write_text(json.dumps(run.harness()))
+run.check_set(out)
+print("same")
+run.T.NOT_HERE = out / "ref.json"
+for change in (lambda: None, lambda: (out / "harness.json").write_text(json.dumps(run.harness() | {"judge.py": "0"}))):
+    change()
+    try:
+        run.check_set(out)
+    except SystemExit as e:
+        print(e)
+    run.T.NOT_HERE = out / "no"
+"""
+    r = subprocess.run([sys.executable, "-c", code, str(tmp_path)], cwd=ROOT / "evals" / "real_models", capture_output=True, text=True, env=os.environ | {"ONKC_SET": "signing"})
+    same, there, changed = r.stdout.splitlines()
+    assert same == "same" and "steward list" in there and "changed" in changed, r.stderr
 
 
 def test_a_changed_decision_log_fails(tmp_path, ref):

@@ -50,11 +50,11 @@ F=fixtures/enrollment/v1; C=contracts/rel-001/v1
 ./scripts/onkc export --state .onkc --out out/                            # Turtle, OWL, SHACL + receipts
 ```
 
-The two commands in the middle make a test approval, and every answer from that folder says so. For real work, seal without `--test-state` and let a steward sign the revision in its pull request:
+The two commands in the middle make a test approval, and every answer from that folder says so. For real work, use a new state folder: a test folder stays one. Seal into it without `--test-state` and let a steward sign the revision in its pull request:
 
 ```bash
 ./scripts/onkc approve --repository owner/name --pr 7 --path packs/enrollment --scope evidence-scope.json \
-  --fixture-root evidence --state .onkc --steward <id> --key <key file>
+  --fixture-root evidence --state .onkc-real --steward <id> --key <key file>
 ```
 
 It shows the revision in a window on the steward's Mac and asks for Touch ID. `resolve` and `export` check the signature each time. [Signed approvals](docs/approvals.md) explains the setup, the checks and the limits.
