@@ -1,0 +1,754 @@
+{
+  "schema_version": 1,
+  "fixture_id": "changed-rules-v1",
+  "revision_label": "a",
+  "ontology_id": "01MCCCCCCC0000000000000001",
+  "subjects": [
+    {
+      "id": "01MCCCCCCC0000000000000002",
+      "type": "OntologyConcept",
+      "kind": "class"
+    },
+    {
+      "id": "01MCCCCCCC0000000000000003",
+      "type": "OntologyConcept",
+      "kind": "concept"
+    },
+    {
+      "id": "01MCCCCCCC0000000000000004",
+      "type": "Property",
+      "kind": "datatype"
+    },
+    {
+      "id": "01MCCCCCCC0000000000000005",
+      "type": "Property",
+      "kind": "datatype"
+    },
+    {
+      "id": "01MCCCCCCC0000000000000006",
+      "type": "Property",
+      "kind": "datatype"
+    },
+    {
+      "id": "01MCCCCCCC0000000000000007",
+      "type": "BusinessRule",
+      "kind": "rule"
+    },
+    {
+      "id": "01MCCCCCCC0000000000000008",
+      "type": "BusinessRule",
+      "kind": "rule"
+    },
+    {
+      "id": "01MCCCCCCC0000000000000009",
+      "type": "BusinessRule",
+      "kind": "rule"
+    },
+    {
+      "id": "01MCCCCCCC0000000000000010",
+      "type": "BusinessRule",
+      "kind": "rule"
+    },
+    {
+      "id": "01MCCCCCCC0000000000000011",
+      "type": "BusinessRule",
+      "kind": "rule"
+    }
+  ],
+  "entries": [
+    {
+      "entry_id": "membership-grain",
+      "family": "dekc",
+      "source_id": "dekc:membership",
+      "root": "sources",
+      "relative_path": "membership.md",
+      "revision": "1826c2d18fec290affb53b4770f5c126bad74cb03dc13f76fd1766db5886efbf",
+      "sha256": "1826c2d18fec290affb53b4770f5c126bad74cb03dc13f76fd1766db5886efbf",
+      "anchor": "membership-grain",
+      "kind": "assertions",
+      "requested_scope": "gym",
+      "assertions": [
+        {
+          "subject": "01MCCCCCCC0000000000000002",
+          "predicate": "label",
+          "basis": "observed",
+          "object": {
+            "value": "Membership"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000002",
+          "predicate": "definition",
+          "basis": "observed",
+          "object": {
+            "value": "One row per membership, with its status and the day that status takes effect."
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000003",
+          "predicate": "label",
+          "basis": "observed",
+          "object": {
+            "value": "Membership"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000003",
+          "predicate": "definition",
+          "basis": "observed",
+          "object": {
+            "value": "One row per membership, with its status and the day that status takes effect."
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000003",
+          "predicate": "conceptOf",
+          "basis": "observed",
+          "object": {
+            "id": "01MCCCCCCC0000000000000002"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000004",
+          "predicate": "label",
+          "basis": "observed",
+          "object": {
+            "value": "member id"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000004",
+          "predicate": "domain",
+          "basis": "observed",
+          "object": {
+            "id": "01MCCCCCCC0000000000000002"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000004",
+          "predicate": "field",
+          "basis": "observed",
+          "object": {
+            "value": "membership.member_id"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000004",
+          "predicate": "datatype",
+          "basis": "observed",
+          "object": {
+            "value": "xsd:string"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000004",
+          "predicate": "minCount",
+          "basis": "observed",
+          "object": {
+            "value": 1
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000004",
+          "predicate": "maxCount",
+          "basis": "observed",
+          "object": {
+            "value": 1
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000005",
+          "predicate": "label",
+          "basis": "observed",
+          "object": {
+            "value": "status"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000005",
+          "predicate": "domain",
+          "basis": "observed",
+          "object": {
+            "id": "01MCCCCCCC0000000000000002"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000005",
+          "predicate": "field",
+          "basis": "observed",
+          "object": {
+            "value": "membership.status"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000005",
+          "predicate": "datatype",
+          "basis": "observed",
+          "object": {
+            "value": "xsd:string"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000005",
+          "predicate": "minCount",
+          "basis": "observed",
+          "object": {
+            "value": 1
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000005",
+          "predicate": "maxCount",
+          "basis": "observed",
+          "object": {
+            "value": 1
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000006",
+          "predicate": "label",
+          "basis": "observed",
+          "object": {
+            "value": "effective date"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000006",
+          "predicate": "domain",
+          "basis": "observed",
+          "object": {
+            "id": "01MCCCCCCC0000000000000002"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000006",
+          "predicate": "field",
+          "basis": "observed",
+          "object": {
+            "value": "membership.effective_date"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000006",
+          "predicate": "datatype",
+          "basis": "observed",
+          "object": {
+            "value": "xsd:date"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000006",
+          "predicate": "minCount",
+          "basis": "observed",
+          "object": {
+            "value": 1
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000006",
+          "predicate": "maxCount",
+          "basis": "observed",
+          "object": {
+            "value": 1
+          }
+        }
+      ]
+    },
+    {
+      "entry_id": "membership-rows",
+      "family": "dekc",
+      "source_id": "dekc:membership",
+      "root": "sources",
+      "relative_path": "membership.md",
+      "revision": "1826c2d18fec290affb53b4770f5c126bad74cb03dc13f76fd1766db5886efbf",
+      "sha256": "1826c2d18fec290affb53b4770f5c126bad74cb03dc13f76fd1766db5886efbf",
+      "anchor": "membership-rows",
+      "kind": "rows",
+      "requested_scope": "gym",
+      "assertions": []
+    },
+    {
+      "entry_id": "report-rule",
+      "family": "pkc",
+      "source_id": "pkc:report",
+      "root": "sources",
+      "relative_path": "report.md",
+      "revision": "8e2552cc20b120d1cc3c2601ee76103549e33aec48ed17f7fcb6186ce7f3cef4",
+      "sha256": "8e2552cc20b120d1cc3c2601ee76103549e33aec48ed17f7fcb6186ce7f3cef4",
+      "anchor": "report-rule",
+      "kind": "assertions",
+      "requested_scope": "gym",
+      "assertions": [
+        {
+          "subject": "01MCCCCCCC0000000000000007",
+          "predicate": "label",
+          "basis": "observed",
+          "object": {
+            "value": "Report members, first version"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000007",
+          "predicate": "alias",
+          "basis": "observed",
+          "object": {
+            "value": "active member"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000007",
+          "predicate": "definition",
+          "basis": "observed",
+          "object": {
+            "value": "The report counts a member whose status is active or paused."
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000007",
+          "predicate": "purpose",
+          "basis": "observed",
+          "object": {
+            "value": "monthly-report"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000007",
+          "predicate": "allowedStatus",
+          "basis": "observed",
+          "object": {
+            "value": [
+              "active",
+              "paused"
+            ]
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000007",
+          "predicate": "appliesTo",
+          "basis": "observed",
+          "object": {
+            "id": "01MCCCCCCC0000000000000002"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000007",
+          "predicate": "statusBy",
+          "basis": "observed",
+          "object": {
+            "id": "01MCCCCCCC0000000000000005"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000007",
+          "predicate": "distinctBy",
+          "basis": "observed",
+          "object": {
+            "id": "01MCCCCCCC0000000000000004"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000007",
+          "predicate": "validFrom",
+          "basis": "observed",
+          "object": {
+            "value": "2026-01-01"
+          }
+        }
+      ]
+    },
+    {
+      "entry_id": "report-change",
+      "family": "pkc",
+      "source_id": "pkc:report-change",
+      "root": "sources",
+      "relative_path": "report-change.md",
+      "revision": "f46c1eb36b6fb2f0dc36b3ae9839169d099547167f58dbe37a7f162fe57a30ac",
+      "sha256": "f46c1eb36b6fb2f0dc36b3ae9839169d099547167f58dbe37a7f162fe57a30ac",
+      "anchor": "report-change",
+      "kind": "assertions",
+      "requested_scope": "gym",
+      "assertions": [
+        {
+          "subject": "01MCCCCCCC0000000000000008",
+          "predicate": "label",
+          "basis": "observed",
+          "object": {
+            "value": "Report members, second version"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000008",
+          "predicate": "alias",
+          "basis": "observed",
+          "object": {
+            "value": "active member"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000008",
+          "predicate": "definition",
+          "basis": "observed",
+          "object": {
+            "value": "The report counts a member only when their status is active."
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000008",
+          "predicate": "purpose",
+          "basis": "observed",
+          "object": {
+            "value": "monthly-report"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000008",
+          "predicate": "allowedStatus",
+          "basis": "observed",
+          "object": {
+            "value": [
+              "active"
+            ]
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000008",
+          "predicate": "appliesTo",
+          "basis": "observed",
+          "object": {
+            "id": "01MCCCCCCC0000000000000002"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000008",
+          "predicate": "statusBy",
+          "basis": "observed",
+          "object": {
+            "id": "01MCCCCCCC0000000000000005"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000008",
+          "predicate": "distinctBy",
+          "basis": "observed",
+          "object": {
+            "id": "01MCCCCCCC0000000000000004"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000008",
+          "predicate": "validFrom",
+          "basis": "observed",
+          "object": {
+            "value": "2026-07-01"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000008",
+          "predicate": "replaces",
+          "basis": "observed",
+          "object": {
+            "id": "01MCCCCCCC0000000000000007"
+          }
+        }
+      ]
+    },
+    {
+      "entry_id": "newsletter-rule",
+      "family": "pkc",
+      "source_id": "pkc:newsletter",
+      "root": "sources",
+      "relative_path": "newsletter.md",
+      "revision": "e3efbd3272c0a9acdec4b52dfe9a05f6d2e1e69d303becdee73c08660ff35866",
+      "sha256": "e3efbd3272c0a9acdec4b52dfe9a05f6d2e1e69d303becdee73c08660ff35866",
+      "anchor": "newsletter-rule",
+      "kind": "assertions",
+      "requested_scope": "gym",
+      "assertions": [
+        {
+          "subject": "01MCCCCCCC0000000000000009",
+          "predicate": "label",
+          "basis": "observed",
+          "object": {
+            "value": "Newsletter members, first version"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000009",
+          "predicate": "alias",
+          "basis": "observed",
+          "object": {
+            "value": "active member"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000009",
+          "predicate": "definition",
+          "basis": "observed",
+          "object": {
+            "value": "The newsletter goes to members whose status is active."
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000009",
+          "predicate": "purpose",
+          "basis": "observed",
+          "object": {
+            "value": "newsletter"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000009",
+          "predicate": "allowedStatus",
+          "basis": "observed",
+          "object": {
+            "value": [
+              "active"
+            ]
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000009",
+          "predicate": "appliesTo",
+          "basis": "observed",
+          "object": {
+            "id": "01MCCCCCCC0000000000000002"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000009",
+          "predicate": "statusBy",
+          "basis": "observed",
+          "object": {
+            "id": "01MCCCCCCC0000000000000005"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000009",
+          "predicate": "distinctBy",
+          "basis": "observed",
+          "object": {
+            "id": "01MCCCCCCC0000000000000004"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000009",
+          "predicate": "validFrom",
+          "basis": "observed",
+          "object": {
+            "value": "2026-02-01"
+          }
+        }
+      ]
+    },
+    {
+      "entry_id": "newsletter-change",
+      "family": "pkc",
+      "source_id": "pkc:newsletter-change",
+      "root": "sources",
+      "relative_path": "newsletter-change.md",
+      "revision": "1d3b6cffd5d2f99a24b84aeed963a1bbb7bf61c8482646df249ef91c90028b36",
+      "sha256": "1d3b6cffd5d2f99a24b84aeed963a1bbb7bf61c8482646df249ef91c90028b36",
+      "anchor": "newsletter-change",
+      "kind": "assertions",
+      "requested_scope": "gym",
+      "assertions": [
+        {
+          "subject": "01MCCCCCCC0000000000000010",
+          "predicate": "label",
+          "basis": "observed",
+          "object": {
+            "value": "Newsletter members, second version"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000010",
+          "predicate": "alias",
+          "basis": "observed",
+          "object": {
+            "value": "active member"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000010",
+          "predicate": "definition",
+          "basis": "observed",
+          "object": {
+            "value": "The newsletter goes to members whose status is active or paused."
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000010",
+          "predicate": "purpose",
+          "basis": "observed",
+          "object": {
+            "value": "newsletter"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000010",
+          "predicate": "allowedStatus",
+          "basis": "observed",
+          "object": {
+            "value": [
+              "active",
+              "paused"
+            ]
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000010",
+          "predicate": "appliesTo",
+          "basis": "observed",
+          "object": {
+            "id": "01MCCCCCCC0000000000000002"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000010",
+          "predicate": "statusBy",
+          "basis": "observed",
+          "object": {
+            "id": "01MCCCCCCC0000000000000005"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000010",
+          "predicate": "distinctBy",
+          "basis": "observed",
+          "object": {
+            "id": "01MCCCCCCC0000000000000004"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000010",
+          "predicate": "replaces",
+          "basis": "observed",
+          "object": {
+            "id": "01MCCCCCCC0000000000000009"
+          }
+        }
+      ]
+    },
+    {
+      "entry_id": "locker-rule",
+      "family": "pkc",
+      "source_id": "pkc:lockers-a",
+      "root": "sources",
+      "relative_path": "lockers-a.md",
+      "revision": "87311b56b8ba68de4c13b21b41f934a5c412e1a40d81a67eb37d37357f7fc32e",
+      "sha256": "87311b56b8ba68de4c13b21b41f934a5c412e1a40d81a67eb37d37357f7fc32e",
+      "anchor": "locker-rule",
+      "kind": "assertions",
+      "requested_scope": "gym",
+      "assertions": [
+        {
+          "subject": "01MCCCCCCC0000000000000011",
+          "predicate": "label",
+          "basis": "observed",
+          "object": {
+            "value": "Locker fees"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000011",
+          "predicate": "alias",
+          "basis": "observed",
+          "object": {
+            "value": "active member"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000011",
+          "predicate": "definition",
+          "basis": "observed",
+          "object": {
+            "value": "Locker fees apply to a member whose status is active."
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000011",
+          "predicate": "purpose",
+          "basis": "observed",
+          "object": {
+            "value": "locker-fees"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000011",
+          "predicate": "allowedStatus",
+          "basis": "observed",
+          "object": {
+            "value": [
+              "active"
+            ]
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000011",
+          "predicate": "appliesTo",
+          "basis": "observed",
+          "object": {
+            "id": "01MCCCCCCC0000000000000002"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000011",
+          "predicate": "statusBy",
+          "basis": "observed",
+          "object": {
+            "id": "01MCCCCCCC0000000000000005"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000011",
+          "predicate": "distinctBy",
+          "basis": "observed",
+          "object": {
+            "id": "01MCCCCCCC0000000000000004"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000011",
+          "predicate": "validFrom",
+          "basis": "observed",
+          "object": {
+            "value": "2026-03-01"
+          }
+        },
+        {
+          "subject": "01MCCCCCCC0000000000000011",
+          "predicate": "validTo",
+          "basis": "observed",
+          "object": {
+            "value": "2026-12-31"
+          }
+        }
+      ]
+    },
+    {
+      "entry_id": "locker-desk",
+      "family": "pkc",
+      "source_id": "pkc:lockers-b",
+      "root": "sources",
+      "relative_path": "lockers-b.md",
+      "revision": "11039790a0d9c15b94f7009bef6b3802965951c1b55d78f92c8ce8df4275dcf8",
+      "sha256": "11039790a0d9c15b94f7009bef6b3802965951c1b55d78f92c8ce8df4275dcf8",
+      "anchor": "locker-desk",
+      "kind": "assertions",
+      "requested_scope": "gym",
+      "assertions": [
+        {
+          "subject": "01MCCCCCCC0000000000000011",
+          "predicate": "allowedStatus",
+          "basis": "observed",
+          "object": {
+            "value": [
+              "active",
+              "paused"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

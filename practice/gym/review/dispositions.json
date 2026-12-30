@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "revision_label": "a",
+  "dispositions": [
+    {
+      "subject": "01MCCCCCCC0000000000000011",
+      "conflict_group": "cg_6c46d139c3eeddf9",
+      "predicate": "allowedStatus",
+      "credited": [
+        "clm_03291e9e69871a2ef9e84150"
+      ],
+      "excluded": [
+        "clm_cfd9d007404b49529699aaf2"
+      ],
+      "rationale": "The decision is the policy. The front desk note is a habit."
+    }
+  ]
+}
