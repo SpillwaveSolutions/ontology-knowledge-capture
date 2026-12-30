@@ -2,7 +2,7 @@
 
 ## Not released yet
 
-**An approval now needs a signature.** `resolve` and `export` accept a version only if a steward on the list in `/etc/onkc/stewards.json` signed an approval with a hardware key, and they check the signature, the touch and the withdrawals at every read. Before, any line in the decision log that said `approved` was enough. The command that asks for the signature is not there yet. The details are in `docs/approvals.md`.
+**An approval now needs a signature.** `resolve` and `export` accept a version only if a steward on the list in `/etc/onkc/stewards.json` signed an approval with a hardware key, and they check the signature, the touch and the withdrawals at every read. Before, any line in the decision log that said `approved` was enough. `onkc approve` asks for it: it reads the revision from its pull request, shows a window on the Mac, and then the Touch ID prompt. It has not been used with a real key yet. The details are in `docs/approvals.md`.
 
 - **The test replay works only in a test folder.** Make one with `seal --test-state`. Every answer and export from it says that its approval is a test, and its `ontology.ttl` has the status `test-approved`. A state folder from 0.1.2 or earlier has only test approvals, and they no longer count: seal into a new test folder.
 - **Open conflicts are worked out again at every read.** Editing the marks in the state folder does not hide one. The review document is also compared with the claims again.

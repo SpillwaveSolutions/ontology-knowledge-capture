@@ -43,7 +43,7 @@ def verify_export(folder: Path, key_file: Path, prof: Profile) -> dict:
         manifest = read("sealed.json")
         st = rec["statement"]
         st = signed.check(rec, {"stewards": {st["steward"]: {"public_keys": [key], "repositories": [st["repository"]]}},
-                                "withdrawn": set()})
+                                "withdrawn": set(), "second_person": set()})
         if st["decision"] != "approved":
             return out("not-approved")
         if digest(manifest) != st["snapshot_digest"]:
@@ -69,7 +69,7 @@ def verify_export(folder: Path, key_file: Path, prof: Profile) -> dict:
     changed += [] if same else ["receipts/export.json"]
     if changed:
         return out("changed-file", files=changed)
-    found = {p.relative_to(folder).as_posix() for p in Path(folder).rglob("*") if (p.is_symlink() or not p.is_dir()) and p.name != ".DS_Store"}
+    found = {p.relative_to(folder).as_posix() for p in (*Path(folder).iterdir(), *receipts.iterdir()) if p.name != ".DS_Store" or p.is_symlink() or not p.is_file()} - {"receipts"}
     if found - WRITTEN:
         return out("unexpected-file", files=sorted(found - WRITTEN))
     return out("ok", approval=signed.summary(st), snapshot_digest=st["snapshot_digest"])

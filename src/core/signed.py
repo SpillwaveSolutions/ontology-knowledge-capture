@@ -14,14 +14,16 @@ import struct
 import subprocess
 
 from .canon import digest, jcs
-from .stewards import HEX64_RE, ID_RE, REPOSITORY_RE, strings
+from .stewards import HEX64_RE, ID_RE, LOGIN, REPOSITORY_RE, strings
 
 ENVELOPE = "onkc.signed-decision/1"
 SCHEMA = "onkc.decision-statement/1"
 NAMESPACE = "onkc-approval-v1"
 SSH_KEYGEN = "/usr/bin/ssh-keygen"  # a fixed path: a program named ssh-keygen earlier on PATH could accept anything
 DECISIONS = ("approved", "returned", "rejected")
-FIELDS = {"schema", "repository", "pr", "head", "snapshot_digest", "tables_digest", "decision", "steward", "decided_at"}
+FIELDS = {"schema", "repository", "pr", "head", "snapshot_digest", "tables_digest", "author", "decision", "steward",
+          "decided_at"}
+AUTHOR_RE = re.compile(LOGIN + r"(\[bot\])?")
 HEAD_RE = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 TIME = "%Y-%m-%dT%H:%M:%SZ"
 CLOCK_SLACK = _dt.timedelta(minutes=5)
@@ -36,9 +38,9 @@ class DecisionError(ValueError):
     """The decision does not count. The message is the reason code."""
 
 
-def statement(*, repository: str, pr: int, head: str, snapshot_digest: str, tables_digest: str, decision: str,
+def statement(*, repository: str, pr: int, head: str, author: str, snapshot_digest: str, tables_digest: str, decision: str,
               steward: str, decided_at: str) -> dict:
-    return {"schema": SCHEMA, "repository": repository, "pr": pr, "head": head, "snapshot_digest": snapshot_digest,
+    return {"schema": SCHEMA, "repository": repository, "pr": pr, "head": head, "author": author, "snapshot_digest": snapshot_digest,
             "tables_digest": tables_digest,
             "decision": decision, "steward": steward, "decided_at": decided_at}
 
@@ -83,7 +85,7 @@ def _well_formed(rec) -> bool:
         return False
     return bool(st["decision"] in DECISIONS and REPOSITORY_RE.fullmatch(st["repository"]) and HEAD_RE.fullmatch(st["head"])
                 and HEX64_RE.fullmatch(st["snapshot_digest"]) and HEX64_RE.fullmatch(st["tables_digest"])
-                and len(rec["signature"]) <= MAX_SIGNATURE and ID_RE.fullmatch(st["steward"]) and st["pr"] < 2**53)
+                and len(rec["signature"]) <= MAX_SIGNATURE and ID_RE.fullmatch(st["steward"]) and AUTHOR_RE.fullmatch(st["author"]) and st["pr"] < 2**53)
 
 
 def _open(signature: str) -> tuple[str, bool]:
@@ -129,6 +131,18 @@ def _verify(message: bytes, armored: str, who: str, keys: list[str]) -> bool:
     return done.returncode == GOOD
 
 
+def check_steward(st: dict, people: dict) -> dict:
+    """The list's entry for this steward. Raise DecisionError if the steward cannot decide on this pull request."""
+    who = people["stewards"].get(st["steward"])
+    if who is None:
+        raise DecisionError("not-a-steward")
+    if st["repository"] not in who["repositories"]:
+        raise DecisionError("not-a-steward-here")
+    if st["repository"].casefold() in people["second_person"] and st["author"].casefold() == who["github"].casefold():
+        raise DecisionError("second-person-needed")
+    return who
+
+
 def check(rec, people: dict) -> dict:
     """Return the statement if the decision counts under this steward list. Raise DecisionError if not.
 
@@ -143,11 +157,7 @@ def check(rec, people: dict) -> dict:
         armored, touched = _open(rec["signature"])
     except (ValueError, struct.error):
         raise DecisionError("malformed-decision")
-    who = people["stewards"].get(st["steward"])
-    if who is None:
-        raise DecisionError("not-a-steward")
-    if st["repository"] not in who["repositories"]:
-        raise DecisionError("not-a-steward-here")
+    who = check_steward(st, people)
     if {decision_id(st), st["snapshot_digest"]} & people["withdrawn"]:
         raise DecisionError("withdrawn")
     if not _verify(statement_bytes(st), armored, st["steward"], who["public_keys"]):
@@ -162,4 +172,4 @@ def check(rec, people: dict) -> dict:
 def summary(st: dict) -> dict:
     """What an answer or an export says about its approval."""
     return {"kind": "signed", "decision_id": decision_id(st),
-            **{k: st[k] for k in ("steward", "repository", "pr", "head", "decided_at")}}
+            **{k: st[k] for k in ("steward", "repository", "pr", "head", "author", "decided_at")}}
