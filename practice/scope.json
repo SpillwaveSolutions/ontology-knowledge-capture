@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "scope_id": "gym-v1",
+  "actor": "tester",
+  "grants": [
+    {
+      "family": "dekc",
+      "source_id": "dekc:membership",
+      "root": "sources",
+      "relative_path": "membership.md",
+      "revision": "1826c2d18fec290affb53b4770f5c126bad74cb03dc13f76fd1766db5886efbf",
+      "anchor": "membership-grain"
+    },
+    {
+      "family": "dekc",
+      "source_id": "dekc:membership",
+      "root": "sources",
+      "relative_path": "membership.md",
+      "revision": "1826c2d18fec290affb53b4770f5c126bad74cb03dc13f76fd1766db5886efbf",
+      "anchor": "membership-rows"
+    },
+    {
+      "family": "pkc",
+      "source_id": "pkc:report",
+      "root": "sources",
+      "relative_path": "report.md",
+      "revision": "8e2552cc20b120d1cc3c2601ee76103549e33aec48ed17f7fcb6186ce7f3cef4",
+      "anchor": "report-rule"
+    },
+    {
+      "family": "pkc",
+      "source_id": "pkc:report-change",
+      "root": "sources",
+      "relative_path": "report-change.md",
+      "revision": "f46c1eb36b6fb2f0dc36b3ae9839169d099547167f58dbe37a7f162fe57a30ac",
+      "anchor": "report-change"
+    },
+    {
+      "family": "pkc",
+      "source_id": "pkc:newsletter",
+      "root": "sources",
+      "relative_path": "newsletter.md",
+      "revision": "e3efbd3272c0a9acdec4b52dfe9a05f6d2e1e69d303becdee73c08660ff35866",
+      "anchor": "newsletter-rule"
+    },
+    {
+      "family": "pkc",
+      "source_id": "pkc:newsletter-change",
+      "root": "sources",
+      "relative_path": "newsletter-change.md",
+      "revision": "1d3b6cffd5d2f99a24b84aeed963a1bbb7bf61c8482646df249ef91c90028b36",
+      "anchor": "newsletter-change"
+    },
+    {
+      "family": "pkc",
+      "source_id": "pkc:lockers-a",
+      "root": "sources",
+      "relative_path": "lockers-a.md",
+      "revision": "87311b56b8ba68de4c13b21b41f934a5c412e1a40d81a67eb37d37357f7fc32e",
+      "anchor": "locker-rule"
+    },
+    {
+      "family": "pkc",
+      "source_id": "pkc:lockers-b",
+      "root": "sources",
+      "relative_path": "lockers-b.md",
+      "revision": "11039790a0d9c15b94f7009bef6b3802965951c1b55d78f92c8ce8df4275dcf8",
+      "anchor": "locker-desk"
+    }
+  ]
+}
