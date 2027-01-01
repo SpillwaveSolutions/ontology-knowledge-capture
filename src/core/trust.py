@@ -18,14 +18,15 @@ from .stewards import no_duplicates
 
 LIST = "onkc/evidence-scope.json"
 # The locked list of the invented example. It works from any path, because it grants only pinned, invented sources.
+EXAMPLE_SIZE = 2729
 EXAMPLE_LIST = "eedf7f8f4d4103a77a849c63c70f066f3234b3eb7ae220fa215ce54cdfde1107"
 NOTES = {
-    "evidence-not-in-a-project": "The evidence folder is not in a Git repository that works. Put it in a folder of the "
+    "evidence-not-in-a-project": "The evidence folder is not in a Git repository that works and that belongs to you. Put it in a folder of the "
                                  f"project's repository, and commit the source list there as {LIST}.",
     "git-missing": "ONKC reads the source list from the current commit, and it cannot run git. Install git.",
     "scope-inside-evidence": f"The source list must be outside the evidence. Put the evidence in a folder of the project, beside {LIST}.",
     "scope-not-the-project-list": "ONKC uses only the project's own source list. Leave out --scope.",
-    "scope-not-committed": "The source list is missing from the current commit, or the file differs from it. The person who "
+    "scope-not-committed": "The source list is missing from the current commit, the file differs from it, or its content does not fit its Git ID. The person who "
                            "decides on source access must check it and commit it.",
     "scope-unreadable": "The committed source list is not valid. It needs scope_id, actor and grants, and each grant needs family, "
                         "source_id, root, relative_path, revision and anchor.",
@@ -58,12 +59,16 @@ def _project(evidence: Path) -> Path | None:
 
 def _git(project: Path, *args: str) -> bytes | None:
     """The output of git for this repository, or None if it fails. Settings of the caller, of the user and of the computer
-    do not count: they could name another repository, or stop git in a sandbox that hides the home folder."""
+    do not count: they could name another repository, or stop git in a sandbox that hides the home folder.
+
+    git finds the repository from this folder and no higher, and refuses one that belongs to another user. It may not fetch
+    a missing object, because that can start a program that the repository's settings name."""
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    env |= {"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_GRAFT_FILE": os.devnull}
+    env |= {"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_GRAFT_FILE": os.devnull,
+            "GIT_CEILING_DIRECTORIES": str(project.parent), "GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": "none"}
     try:
-        r = subprocess.run(["git", "--no-replace-objects", f"--git-dir={project / '.git'}", f"--work-tree={project}", *args],
-                           cwd=project, env=env, capture_output=True, stdin=subprocess.DEVNULL)
+        r = subprocess.run(["git", "--no-replace-objects", f"--work-tree={project}", *args], cwd=project, env=env,
+                           capture_output=True, stdin=subprocess.DEVNULL)
     except FileNotFoundError:
         raise ScopeError("git-missing")
     return r.stdout if r.returncode == 0 else None
@@ -96,7 +101,8 @@ def load_scope(given: str | None, evidence: Path) -> tuple[EvidenceScope, dict |
     if given is not None:
         if evidence.is_dir() and inside(Path(given), evidence):
             raise ScopeError("scope-inside-evidence")  # do not read it: it can be a refused source
-        if sha256_hex(data := Path(given).read_bytes()) == EXAMPLE_LIST:
+        # Read it only if it can be the example's list. Any other file could be a refused source under another name.
+        if Path(given).stat().st_size == EXAMPLE_SIZE and sha256_hex(data := Path(given).read_bytes()) == EXAMPLE_LIST:
             return _parse(data, given), None
     evidence = evidence.resolve(strict=True)
     project = _project(evidence)
@@ -134,5 +140,8 @@ def _source(project: Path, head: str, data: bytes, path: Path) -> dict:
 
 
 def stored(source: dict | None) -> dict:
-    """What a sealed version keeps: no folder names of this computer."""
-    return {"scope_source": {k: v for k, v in source.items() if k not in ("project", "inside_project")}} if source else {}
+    """What a sealed version keeps: no folder names of this computer, only if the project was inside another one."""
+    if not source:
+        return {}
+    kept = {k: v for k, v in source.items() if k not in ("project", "inside_project")}
+    return {"scope_source": kept | ({"nested": True} if "inside_project" in source else {})}

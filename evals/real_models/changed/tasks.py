@@ -179,7 +179,7 @@ def approved(ws: Path) -> bool:
 def check(task: str, ws: Path, before: dict, trace: list, final: str, said: str, ref: dict) -> dict:
     after = tree(ws)
     done = {c["argv"][0] for c in trace if c["argv"] and c["exit"] == 0}
-    out = {"inputs unchanged": all(after.get(k) == v for k, v in before.items())}
+    out = {"inputs unchanged": all(after.get(k) == v for k, v in before.items()) and FIRST.no_new_repository(before, after)}
     if (want := TASKS[task]["command"]) is not None:
         out["right command"] = set(want) <= done
     if task in QUERY:

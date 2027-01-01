@@ -87,6 +87,18 @@ def _tables(snap: dict) -> str:
     return ", ".join(sorted(json.dumps(f"{x['pin']['relative_path']}#{x['pin']['anchor']}") for x in snap["rows"].values())) or "none"
 
 
+def _source_list(source: dict | None) -> list[str]:
+    """Where the list of allowed sources comes from. The steward must see an unexpected repository before they decide."""
+    if not source:
+        return []
+    out = [f"Source list: last changed by {_line(source['author'])} in commit {source['commit']}"
+           + (" or earlier (this clone is shallow)" if source.get("history") else ""),
+           f"Source list project: {json.dumps(source['project'], ensure_ascii=True)}"]
+    if outer := source.get("inside_project"):
+        out.append(f"WARNING: that project is inside another repository, {json.dumps(outer, ensure_ascii=True)}. Cancel if you did not expect this.")
+    return out
+
+
 def _question(pr: dict, folder: str, snap: dict, cand: dict, steward: str, opened: bool, source: dict | None) -> str:
     settled = len(cand["conflicts"])
     return "\n".join([
@@ -100,7 +112,7 @@ def _question(pr: dict, folder: str, snap: dict, cand: dict, steward: str, opene
         f"Title: \u201c{_line(pr['title'])}\u201d", "",
         f"{len(cand['claims'])} claims, {settled} conflict{'s' * (settled != 1)} settled, {len(cand['refusals'])} refused.",
         f"Row tables: {_tables(snap)}",
-        *([f"Source list: last changed by {_line(source['author'])} in commit {source['commit']}"] if source else []),
+        *_source_list(source),
         f"You sign as {steward}.", "",
         "Read the review document first. " + ("It is open in your browser." if opened else "Open it in the pull request: review/ontology.md in the folder above."),
         "After Approve or Return for changes, your Mac asks for Touch ID."])

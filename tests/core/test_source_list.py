@@ -177,6 +177,7 @@ def test_line_endings_of_the_working_copy_do_not_count(project):
 
 def test_only_the_exact_locked_list_of_the_invented_example_works_from_any_path(tmp_path):
     """The REL-001 gate runs without a repository. Its list grants only pinned, invented sources."""
+    assert trust.EXAMPLE_SIZE == (O.CON / "evidence-scope.json").stat().st_size
     assert trust.EXAMPLE_LIST == json.loads((O.CON / "lock.json").read_text())["inventory"]["contracts/rel-001/v1/evidence-scope.json"]
     shutil.copytree(O.FIX, tmp_path / "pack")
     shutil.copyfile(O.CON / "evidence-scope.json", tmp_path / "list.json")
@@ -262,3 +263,44 @@ def test_a_linked_worktree_uses_its_own_commit(project, tmp_path):
     git(project, "commit", "-q", "-m", "evidence")
     git(project, "worktree", "add", "-q", str(tmp_path / "linked"))
     assert run(tmp_path / "linked", "ingest")[1]["scope_source"]["project"] == str((tmp_path / "linked").resolve())
+    git(tmp_path / "linked", "commit", "-q", "--allow-empty", "-m", "other")
+    commit_list(tmp_path / "linked", dict(LOCKED, scope_id="linked"))
+    assert run(tmp_path / "linked", "ingest")[1]["scope_source"]["commit"] == git(tmp_path / "linked", "rev-parse", "HEAD")
+    assert run(project, "ingest")[1]["scope_source"]["commit"] != git(tmp_path / "linked", "rev-parse", "HEAD")
+
+
+def test_a_repository_of_another_user_is_refused(project, monkeypatch):
+    real = subprocess.run
+    # git's own test switch: it treats every repository as the property of somebody else.
+    monkeypatch.setattr(trust.subprocess, "run", lambda *a, env, **k: real(*a, env=env | {"GIT_TEST_ASSUME_DIFFERENT_OWNER": "1"}, **k))
+    with pytest.raises(trust.ScopeError, match="evidence-not-in-a-project"):
+        trust.load_scope(None, project / "pack")
+
+
+def test_a_missing_object_starts_no_program_of_the_repository(project, tmp_path):
+    blob = git(project, "rev-parse", f"HEAD:{LIST.as_posix()}")
+    (project / ".git/objects" / blob[:2] / blob[2:]).unlink()
+    for k, v in {"core.repositoryformatversion": "1", "extensions.partialClone": "x", "remote.x.promisor": "true",
+                 "remote.x.url": str(tmp_path), "remote.x.uploadpack": f"touch {tmp_path / 'ran'}; false"}.items():
+        git(project, "config", k, v)
+    refused(run(project, "ingest"), "scope-not-committed")
+    assert not (tmp_path / "ran").exists()
+
+
+def test_a_hard_link_to_a_refused_source_is_not_opened(project, monkeypatch):
+    os.link(project / "pack/sources/pkc/decisions/restricted.md", project / "notes.md")
+    read, opened = Path.read_bytes, []
+    monkeypatch.setattr(Path, "read_bytes", lambda p: opened.append(p.name) or read(p))
+    with pytest.raises(trust.ScopeError, match="scope-not-the-project-list"):
+        trust.load_scope(str(project / "notes.md"), project / "pack")
+    assert opened == []
+
+
+def test_the_note_of_a_decided_version_stays(project):
+    digest = run(project, "seal", "--review", "pack/review", "--state", "state")[1]["digest"]
+    f = project / "state/snapshots" / f"{digest}.json"
+    seen = f.read_bytes()
+    (project / "state/decisions.jsonl").write_text(json.dumps({"statement": {"snapshot_digest": digest}}) + "\n")
+    git(project, "commit", "-q", "--amend", "-m", "squashed")
+    assert run(project, "seal", "--review", "pack/review", "--state", "state")[0] == 0
+    assert f.read_bytes() == seen

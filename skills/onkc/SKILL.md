@@ -98,9 +98,9 @@ Rules for the agent:
 - Never write, change or commit the source list, and never make a repository around the pack or copy it to another project to get another list. If a source that the user needs
   is refused, tell them: the person who decides on source access adds it and commits it.
 - `scope_source` names the commit, author and date of the last change to the source list. Give them when you hand over a document or a sealed version. If it has
-  `inside_project`, the list is from a repository inside another one: say so, and name both folders.
+  `inside_project`, the list is from a repository inside another one: name both folders, and stop until the user says that this is expected.
 - Error `scope-not-the-project-list`: run the command again without `--scope`. Other errors that start with `scope-`, `evidence-not-in-a-project` and
-  `git-missing`: there is no source list that counts, and no source was opened. Report the `note` and the `expected` path, and stop.
+  `git-missing`: there is no source list that counts, and no source was opened. Report the `note`, and the `expected` path if it has one, and stop.
 - Error `no-evidence`, or exit code 3 from `ingest`: no claim was admitted. Report the refusals. There is no document.
 - Error `invalid-claims`: the manifest has a claim that ONKC cannot use. Report the predicate and the entry. A loop has no entry: report the rule in `subject`. Do not change or
   remove the claim unless the user agrees.

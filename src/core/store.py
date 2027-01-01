@@ -2,7 +2,7 @@
 
 Layout under the state directory:
 
-    snapshots/<digest>.json   sealed snapshots (written once, never changed)
+    snapshots/<digest>.json   sealed snapshots (the content never changes; `scope_source` is a note)
     decisions.jsonl           one decision per line, append only
     TEST-STATE                only in a folder made for tests
 
@@ -58,14 +58,19 @@ class Store:
         if p.exists():
             if not _same(p.read_text(encoding="utf-8"), data):
                 raise StoreError("a sealed snapshot is immutable")
-            if snap.get("scope_source"):
-                # The commit of the source list is a note, not content: a squash or a rebase changes it. Keep the newest.
-                new = p.with_suffix(f".{os.getpid()}.tmp")
-                new.write_text(data, encoding="utf-8")
-                os.replace(new, p)
-            return d
-        p.write_text(data, encoding="utf-8")
+            # The commit of the source list is a note, not content: a squash or a rebase changes it. Keep the newest, until
+            # somebody decides on this version. From then on, keep the one that they saw.
+            if not snap.get("scope_source") or self._decided(d):
+                return d
+        new = p.with_suffix(f".{os.getpid()}.tmp")  # a crash must not leave half a version under its name
+        new.write_text(data, encoding="utf-8")
+        os.replace(new, p)
         return d
+
+    def _decided(self, d: str) -> bool:
+        """Is there any decision on this version in the log, signed or from the test replay?"""
+        return any(d in (r.get("snapshot_digest"), st.get("snapshot_digest") if isinstance(st := r.get("statement"), dict) else None)
+                   for r in self.decisions())
 
     def get(self, d: str) -> dict:
         if not isinstance(d, str) or not DIGEST_RE.match(d):

@@ -142,6 +142,17 @@ def test_a_real_project_uses_its_committed_list_and_the_steward_sees_who_changed
     assert f"Source list: last changed by Dana Example in commit {commit}" in w.windows[0]
 
 
+def test_the_steward_sees_a_repository_inside_the_project(w, capsys):
+    where = in_a_project(w)
+    (w.tmp / "project/data").mkdir()
+    shutil.move(w.tmp / "project/pack", w.tmp / "project/data/pack")
+    commit_list(w.tmp / "project/data", dict(json.loads((O.CON / "evidence-scope.json").read_text()), scope_id="inner"))
+    w.click = None
+    approve(w, capsys, **where | {"fixture-root": str(w.tmp / "project/data/pack")})
+    text, = w.windows
+    assert "WARNING: that project is inside another repository" in text and str((w.tmp / "project/data").resolve()) in text
+
+
 def test_a_list_that_is_not_committed_stops_before_github_and_the_window(w, capsys, monkeypatch):
     where = in_a_project(w)
     (w.tmp / "project" / LIST).write_text("{}")

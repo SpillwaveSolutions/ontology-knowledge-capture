@@ -39,7 +39,7 @@ Each of these stops the command with exit code 2, before any source is opened.
 | `scope-not-the-project-list` | `--scope` names another file |
 | `scope-not-committed` | The list is missing from the current commit, the file differs from it, or its content does not fit its Git ID. Staging a change is not enough |
 | `scope-inside-evidence` | `--scope` names a file in the evidence folder, or the list itself is there, for example because the evidence folder is a repository of its own |
-| `evidence-not-in-a-project` | The evidence folder is not in a Git repository that works |
+| `evidence-not-in-a-project` | The evidence folder is not in a Git repository that works, or the repository belongs to another user of the computer. A `safe.directory` setting does not change that |
 | `scope-unreadable` | The committed list is not valid, or uses a name twice |
 | `git-missing` | ONKC cannot run git |
 
@@ -47,12 +47,12 @@ There is one exception. The locked list of the invented enrollment example works
 
 ## Who changed the list
 
-`ingest`, `render`, `seal` and `approve` report `scope_source`: the project folder, the path, the hash, and the commit, author and date of the last change. The approval window shows the author and the commit. A sealed version keeps all of it except the folder names of your computer. Look at it when you review a revision, and look at that commit if you did not expect a change.
+`ingest`, `render`, `seal` and `approve` report `scope_source`: the project folder, the path, the hash, and the commit, author and date of the last change. The approval window shows the project folder, the author and the commit. A sealed version keeps all of it except the folder names of your computer. It has `"nested": true` in place of `inside_project`. Look at it when you review a revision, and look at that commit if you did not expect a change.
 
 - `inside_project` means that the project is itself in another repository. **If you did not expect that, stop.** Somebody may have put a new repository with its own list between your project and the evidence.
-- It is a note, and the version's digest does not cover it. A squash or a rebase gives the same list another commit, and sealing the same version again updates the note.
+- It is a note, and the version's digest does not cover it. A squash or a rebase gives the same list another commit, and sealing the same version again updates the note. After the first decision on a version, its note stays as it was.
 - `"history": "shallow"` means that the clone holds only part of the history, so the last change can be older than the commit shown.
-- After a checkout of an older commit, the list of that commit counts. If a merge brings back an older list, the report names the commit that first had it, not the merge.
+- After a checkout of an older commit, the list of that commit counts. If a merge brings back an older list, the report can name an older commit and not the merge.
 - The author is the name in the commit. Git does not prove who that is.
 
 ## What this does not protect against
