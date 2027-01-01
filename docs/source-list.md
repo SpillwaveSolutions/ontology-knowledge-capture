@@ -61,4 +61,4 @@ There is one exception. The locked list of the invented enrollment example works
 
 **Somebody who can write into the `.git` folder, or replace the `git` or `python3` program, can deceive ONKC.** It ignores Git settings that name another folder, and it checks the content of the list against its Git ID. It does not check the whole history.
 
-The list controls what ONKC reads. It does not stop a program from opening a file in the evidence folder directly.
+The list controls what ONKC reads. It does not stop a program from opening a file in the evidence folder directly. [A folder for the agent](agent-folder.md) explains how to leave refused sources out of that folder.

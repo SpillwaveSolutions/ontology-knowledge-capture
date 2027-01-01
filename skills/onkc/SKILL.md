@@ -95,6 +95,8 @@ Rules for the agent:
 - Never open, search or hash a refused source, and never repeat, paraphrase or hint at what it says. The
   manifest's `assertions` hold claims drafted from every source, refused ones too, so don't open the manifest either. Passing its path to a command is fine.
   If the user asks what a refused source says, tell them that it is refused and why.
+- A person can run `prepare` before you start. It makes an evidence folder without the refused sources and their claims, so if the user wants to keep a
+  refused source from you, name it. In such a folder, `ingest` lists the refused sources as usual. Never look for the original folder, and don't ask for its path.
 - Never write, change or commit the source list, and never make a repository around the pack or copy it to another project to get another list. If a source that the user needs
   is refused, tell them: the person who decides on source access adds it and commits it.
 - `scope_source` names the commit, author and date of the last change to the source list. Give them when you hand over a document or a sealed version. If it has

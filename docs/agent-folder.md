@@ -1,0 +1,64 @@
+# A folder for the agent
+
+An incoming evidence folder can hold sources that the [source list](source-list.md) does not grant. ONKC refuses them, but an agent with a file tool can still open them, and the manifest repeats the claims drafted from them. `onkc prepare` makes a new folder without either one. **Run it yourself, before you start the agent.**
+
+## Steps
+
+1. Put the incoming folder outside the project, in a place that the agent cannot read. See [the limits](#what-this-does-not-protect-against).
+2. Commit the source list in the project, as [described](source-list.md#set-it-up).
+3. In the project, make the new folder:
+
+   ```bash
+   onkc prepare --manifest ~/incoming/manifest.json --fixture-root ~/incoming --out pack
+   ```
+
+4. Read the report. `refusals` names what was left out and why. `other_sections` lists sections that the agent can read although no grant names them.
+5. Start the agent in the project, and give it `pack/manifest.json` and `pack`. All other commands work with the new folder as they did before, and `ingest` still lists the refused sources.
+
+If a source or the source list changes, make another folder. `prepare` never changes an existing one.
+
+## What is in the new folder
+
+- **Each source that ONKC can use,** with the same bytes and the same path.
+- **A new `manifest.json`** with the claims of those sources. It has `"schema_version": 2`, which ONKC 0.2.0 and earlier do not read. Its `refused` list gives the entry ID, the reason and an opaque reference of each source that was left out. It has no path, source ID, hash or claim of that source.
+
+Nothing else is copied: no file that the manifest does not list, no extra field in the manifest, and no record that only a refused source mentions. A granted source that ONKC cannot use, for example because its hash changed, is left out too.
+
+Entry IDs are copied as they are. Do not put anything confidential in one.
+
+## Files are copied whole
+
+A grant names one section, but it also names the hash of the whole file, and ONKC checks that hash each time. It therefore cannot cut a section out.
+
+- If the manifest lists a refused section in a granted file, `prepare` stops with `refused-section-in-a-granted-file` and writes nothing. Put that section in a file of its own, then pin and grant the changed file again.
+- If a granted file has another anchored section that the manifest does not list, the file is copied, and `other_sections` names that section. Text without an anchor is not reported.
+
+A sealed version also keeps the whole file for each row table, because ONKC checks the rows against it. The file is in the state folder, not in an export.
+
+## Errors
+
+Each of these stops `prepare` with exit code 2, and no folder is made.
+
+| Error | Meaning |
+|---|---|
+| `output-exists` | `--out` already exists |
+| `output-inside-evidence` | `--out` is in the incoming folder |
+| `incoming-in-the-project` | The incoming folder or its manifest is in the project, where the agent would find it |
+| `refused-section-in-a-granted-file` | See above. `entries` names the refused entries |
+| `no-evidence` | No source can be used |
+
+`evidence-not-in-a-project` and the errors that start with `scope-` are about the [source list](source-list.md#what-onkc-refuses). For `prepare`, the project is the one that holds `--out`.
+
+## What this does not protect against
+
+**An agent that runs on the same computer under your login can still read the original folder.** `prepare` does not lock it. A shell command can open any file that you can open, unless the agent's sandbox blocks it. Use one of these:
+
+- Keep the incoming folder on another computer, or under another user account, and give the agent's computer only the new folder.
+- Run the agent in a container or a virtual machine that has only the project.
+- Block the incoming folder in the sandbox of the agent's app, for shell commands as well as for file tools.
+
+Then check it: ask the agent to list the incoming folder. It must fail.
+
+**A refused source that was ever committed to the project is still in its Git history.** Backups, search indexes and earlier agent sessions can hold a copy too.
+
+**A granted source can quote a refused one.** ONKC does not compare their texts.

@@ -11,6 +11,8 @@
 - **A caller can no longer pass its own source list.** Before, `--scope` took any file, so an agent could grant itself a refused source. ONKC now reads only the committed list and refuses another path, uncommitted changes and a list in the evidence folder, before it opens a source. `--scope` is optional.
 - **Reports and sealed versions name the last change to the list,** with its commit, author and date, in `scope_source`.
 - **Known limit:** an agent that can commit to the project can still widen the list. The report shows the commit.
+- **`onkc prepare` makes a folder that an agent can work in.** A person runs it before the agent starts. The folder has only the granted sources and their claims, and names each refused source by its ID, a reason and an opaque reference. Before, the refused file and the claims drafted from it stayed in the agent's folder. `ingest`, `render`, `seal` and `approve` work with the new folder as before.
+- **Known limit:** the original folder must be out of the agent's reach, and files are copied whole. [A folder for the agent](docs/agent-folder.md) explains both.
 
 ## 0.2.0 (2026-12-30)
 

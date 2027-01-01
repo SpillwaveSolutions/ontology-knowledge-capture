@@ -94,24 +94,25 @@ def _parse(data: bytes, expected: Path | str) -> EvidenceScope:
         raise ScopeError("scope-unreadable", expected)
 
 
-def load_scope(given: str | None, evidence: Path) -> tuple[EvidenceScope, dict | None]:
+def load_scope(given: str | None, evidence: Path, new: bool = False) -> tuple[EvidenceScope, dict | None]:
     """(source list, where it comes from). Raise ScopeError before any source is opened.
 
-    `given` is the caller's --scope. It can only name the project's list again, or the example's locked list."""
+    `given` is the caller's --scope. It can only name the project's list again, or the example's locked list.
+    `new` says that the evidence folder does not exist yet."""
     if given is not None:
         if evidence.is_dir() and inside(Path(given), evidence):
             raise ScopeError("scope-inside-evidence")  # do not read it: it can be a refused source
         # Read it only if it can be the example's list. Any other file could be a refused source under another name.
         if Path(given).stat().st_size == EXAMPLE_SIZE and sha256_hex(data := Path(given).read_bytes()) == EXAMPLE_LIST:
             return _parse(data, given), None
-    evidence = evidence.resolve(strict=True)
+    evidence = evidence.resolve(strict=not new)
     project = _project(evidence)
     if project is None or _git(project, "rev-parse", "--git-dir") is None:
         raise ScopeError("evidence-not-in-a-project")
     path = project / LIST
     if given is not None and not (path.exists() and os.path.samefile(given, path)):
         raise ScopeError("scope-not-the-project-list", path)
-    if inside(path, evidence):
+    if not new and inside(path, evidence):
         raise ScopeError("scope-inside-evidence", path)
     head = _text(_git(project, "rev-parse", "--verify", "--quiet", "HEAD^{commit}"))  # once, so that a commit during the run changes nothing
     data = _committed(project, head) if head else None
