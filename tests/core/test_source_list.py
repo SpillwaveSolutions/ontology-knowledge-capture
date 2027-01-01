@@ -5,6 +5,7 @@ import os
 import shutil
 import subprocess
 import sys
+import zlib
 from pathlib import Path
 
 import pytest
@@ -70,11 +71,15 @@ def test_render_and_seal_name_the_commit_and_the_sealed_version_keeps_it(project
     code, out = run(project, "seal", "--review", "pack/review", "--state", "state")
     assert code == 0
     kept = json.loads((project / "state/snapshots" / f"{out['digest']}.json").read_text())
-    assert kept["scope_source"] == out["scope_source"] and kept["scope_source"]["commit"] == git(project, "rev-parse", "HEAD")
+    assert kept["scope_source"] == {k: v for k, v in out["scope_source"].items() if k != "project"} and str(project) not in json.dumps(kept)
+    assert kept["scope_source"]["commit"] == git(project, "rev-parse", "HEAD")
     # A squash or a rebase gives the same list another commit. The version is the same, and it can be sealed again.
     git(project, "commit", "-q", "--amend", "-m", "squashed")
     code, again = run(project, "seal", "--review", "pack/review", "--state", "state")
     assert (code, again["digest"]) == (0, out["digest"])
+    kept = json.loads((project / "state/snapshots" / f"{out['digest']}.json").read_text())
+    assert kept["scope_source"]["commit"] == again["scope_source"]["commit"] != out["scope_source"]["commit"]
+    assert [f.name for f in (project / "state/snapshots").iterdir()] == [f"{out['digest']}.json"]
 
 
 @pytest.mark.parametrize("command,more", [("ingest", []), ("render", ["--out", "doc.md"]), ("seal", ["--review", "pack/review", "--state", "state", "--test-state"])])
@@ -86,7 +91,7 @@ def test_a_wider_copy_at_another_path_is_refused(project, command, more):
 
 def test_a_list_in_the_pack_is_refused(project):
     (project / "pack/scope.json").write_text(json.dumps(wider(project)))
-    refused(run(project, "ingest", "--scope", "pack/scope.json"), "scope-not-the-project-list")
+    refused(run(project, "ingest", "--scope", "pack/scope.json"), "scope-inside-evidence")
     # A pack that is a repository of its own would bring its own list.
     commit_list(project / "pack", wider(project))
     refused(run(project, "ingest"), "scope-inside-evidence")
@@ -179,3 +184,81 @@ def test_only_the_exact_locked_list_of_the_invented_example_works_from_any_path(
     assert code == 0 and "scope_source" not in out
     (tmp_path / "list.json").write_text(json.dumps(wider(tmp_path)))
     assert run(tmp_path, "ingest", "--scope", "list.json")[1]["error"] == "evidence-not-in-a-project"
+
+
+# ---------------------------------------------------------------- found by the review of pull request 42
+
+def other_project(project, tmp_path):
+    (tmp_path / "other").mkdir()
+    commit_list(tmp_path / "other", wider(project))
+    return tmp_path / "other"
+
+
+def test_a_setting_in_the_repository_does_not_choose_another_work_tree(project, tmp_path):
+    other = other_project(project, tmp_path)
+    git(project, "config", "core.worktree", str(other))
+    code, out = run(project, "ingest")
+    assert code == 0 and len(out["claims"]) == 59 and out["scope_source"]["project"] == str(project.resolve())
+
+
+def test_settings_of_the_user_do_not_count(project, tmp_path):
+    (tmp_path / "home").mkdir()
+    (tmp_path / "home/.gitconfig").write_text("[broken")  # git stops on it, as in a sandbox that hides the home folder
+    assert run(project, "ingest", env={"HOME": str(tmp_path / "home")})[0] == 0
+
+
+def test_display_settings_and_grafts_do_not_hide_the_commit(project):
+    git(project, "commit", "-q", "--allow-empty", "-m", "other")
+    want = git(project, "rev-parse", "HEAD~1")
+    git(project, "config", "log.date", "bogus")
+    (project / ".git/info/grafts").write_text(git(project, "-c", "log.date=iso", "rev-parse", "HEAD") + "\n")
+    src = run(project, "ingest")[1]["scope_source"]
+    assert (src["commit"], src["author"]) == (want, "Dana Example") and src["date"]
+
+
+def test_a_repository_between_the_project_and_the_evidence_is_shown(project):
+    (project / "data").mkdir()
+    shutil.move(project / "pack", project / "data/pack")
+    commit_list(project / "data", dict(LOCKED, scope_id="inner"))
+    src = run(project / "data", "ingest")[1]["scope_source"]
+    assert (src["project"], src["inside_project"]) == (str((project / "data").resolve()), str(project.resolve()))
+
+
+def test_an_object_file_with_other_content_is_refused(project):
+    blob = git(project, "rev-parse", f"HEAD:{LIST.as_posix()}")
+    text = json.dumps(wider(project)).encode()
+    f = project / ".git/objects" / blob[:2] / blob[2:]
+    f.chmod(0o644)
+    f.write_bytes(zlib.compress(b"blob %d\0" % len(text) + text))
+    (project / LIST).write_bytes(text)
+    refused(run(project, "ingest"), "scope-not-committed")
+
+
+def test_a_refused_source_passed_as_the_list_is_not_opened(project, monkeypatch):
+    read = Path.read_bytes
+    opened = []
+    monkeypatch.setattr(Path, "read_bytes", lambda p: opened.append(p.name) or read(p))
+    with pytest.raises(trust.ScopeError, match="scope-inside-evidence"):
+        trust.load_scope(str(project / "pack/sources/pkc/decisions/restricted.md"), project / "pack")
+    assert opened == []
+
+
+def test_a_commit_during_the_run_changes_nothing(project, monkeypatch):
+    first, real = git(project, "rev-parse", "HEAD"), trust._committed
+
+    def then_commit(*a):
+        data = real(*a)
+        git(project, "commit", "-q", "--allow-empty", "-m", "meanwhile")
+        (project / LIST).write_bytes(data + b"\n")
+        commit_list(project)
+        (project / LIST).write_bytes(data)
+        return data
+    monkeypatch.setattr(trust, "_committed", then_commit)
+    assert trust.load_scope(None, project / "pack")[1]["commit"] == first
+
+
+def test_a_linked_worktree_uses_its_own_commit(project, tmp_path):
+    git(project, "add", "-A")
+    git(project, "commit", "-q", "-m", "evidence")
+    git(project, "worktree", "add", "-q", str(tmp_path / "linked"))
+    assert run(tmp_path / "linked", "ingest")[1]["scope_source"]["project"] == str((tmp_path / "linked").resolve())

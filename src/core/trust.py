@@ -6,6 +6,7 @@ report therefore names the commit that did.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
@@ -19,7 +20,7 @@ LIST = "onkc/evidence-scope.json"
 # The locked list of the invented example. It works from any path, because it grants only pinned, invented sources.
 EXAMPLE_LIST = "eedf7f8f4d4103a77a849c63c70f066f3234b3eb7ae220fa215ce54cdfde1107"
 NOTES = {
-    "evidence-not-in-a-project": "The evidence folder is not in a Git repository that git can read. Put it in a folder of the "
+    "evidence-not-in-a-project": "The evidence folder is not in a Git repository that works. Put it in a folder of the "
                                  f"project's repository, and commit the source list there as {LIST}.",
     "git-missing": "ONKC reads the source list from the current commit, and it cannot run git. Install git.",
     "scope-inside-evidence": f"The source list must be outside the evidence. Put the evidence in a folder of the project, beside {LIST}.",
@@ -48,15 +49,37 @@ def inside(path: Path, folder: Path) -> bool:
     return any(p.exists() and os.path.samefile(p, folder) for p in path.resolve().parents)
 
 
-def _git(folder: Path, *args: str) -> bytes | None:
-    """The output of git, or None if it fails. The caller's GIT_ variables must not choose another repository."""
+def _project(evidence: Path) -> Path | None:
+    """The nearest folder above the evidence, or the evidence folder itself, that is a Git repository.
+
+    ONKC looks for it here and not through git, because a setting in a repository can name another work tree."""
+    return next((p for p in (evidence, *evidence.parents) if (p / ".git").exists()), None)
+
+
+def _git(project: Path, *args: str) -> bytes | None:
+    """The output of git for this repository, or None if it fails. Settings of the caller, of the user and of the computer
+    do not count: they could name another repository, or stop git in a sandbox that hides the home folder."""
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env |= {"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_GRAFT_FILE": os.devnull}
     try:
-        r = subprocess.run(["git", "--no-replace-objects", "-C", str(folder), *args], env=env, capture_output=True,
-                           stdin=subprocess.DEVNULL)
+        r = subprocess.run(["git", "--no-replace-objects", f"--git-dir={project / '.git'}", f"--work-tree={project}", *args],
+                           cwd=project, env=env, capture_output=True, stdin=subprocess.DEVNULL)
     except FileNotFoundError:
         raise ScopeError("git-missing")
     return r.stdout if r.returncode == 0 else None
+
+
+def _text(out: bytes | None) -> str:
+    return (out or b"").decode("utf-8", "replace").strip()
+
+
+def _committed(project: Path, head: str) -> bytes | None:
+    """The list in this commit. Its bytes must fit their Git ID, which git does not check when it reads a file."""
+    blob = _text(_git(project, "rev-parse", "--verify", "--quiet", f"{head}:{LIST}"))
+    data = _git(project, "cat-file", "blob", blob) if blob else None
+    if data is None or hashlib.new("sha1" if len(blob) == 40 else "sha256", b"blob %d\0" % len(data) + data).hexdigest() != blob:
+        return None
+    return data
 
 
 def _parse(data: bytes, expected: Path | str) -> EvidenceScope:
@@ -70,22 +93,25 @@ def load_scope(given: str | None, evidence: Path) -> tuple[EvidenceScope, dict |
     """(source list, where it comes from). Raise ScopeError before any source is opened.
 
     `given` is the caller's --scope. It can only name the project's list again, or the example's locked list."""
-    if given is not None and sha256_hex(data := Path(given).read_bytes()) == EXAMPLE_LIST:
-        return _parse(data, given), None
+    if given is not None:
+        if evidence.is_dir() and inside(Path(given), evidence):
+            raise ScopeError("scope-inside-evidence")  # do not read it: it can be a refused source
+        if sha256_hex(data := Path(given).read_bytes()) == EXAMPLE_LIST:
+            return _parse(data, given), None
     evidence = evidence.resolve(strict=True)
-    top = _git(evidence, "rev-parse", "--show-toplevel")
-    if not top:
+    project = _project(evidence)
+    if project is None or _git(project, "rev-parse", "--git-dir") is None:
         raise ScopeError("evidence-not-in-a-project")
-    project = Path(os.fsdecode(top.removesuffix(b"\n").removesuffix(b"\r")))
     path = project / LIST
     if given is not None and not (path.exists() and os.path.samefile(given, path)):
         raise ScopeError("scope-not-the-project-list", path)
     if inside(path, evidence):
         raise ScopeError("scope-inside-evidence", path)
-    data = _git(project, "cat-file", "blob", f"HEAD:{LIST}")
+    head = _text(_git(project, "rev-parse", "--verify", "--quiet", "HEAD^{commit}"))  # once, so that a commit during the run changes nothing
+    data = _committed(project, head) if head else None
     if data is None or path.is_symlink() or not path.is_file() or _lines(path.read_bytes()) != _lines(data):
         raise ScopeError("scope-not-committed", path)
-    return _parse(data, path), _source(project, data)
+    return _parse(data, path), _source(project, head, data, path)
 
 
 def _lines(data: bytes) -> bytes:
@@ -93,10 +119,20 @@ def _lines(data: bytes) -> bytes:
     return data.replace(b"\r\n", b"\n")
 
 
-def _source(project: Path, data: bytes) -> dict:
-    last = _git(project, "-c", "log.showSignature=false", "log", "-1", "--format=%H%x00%an%x00%cI", "HEAD", "--", LIST) or b""
-    commit, author, date = (last.decode("utf-8", "replace").strip().split("\0") + ["", "", ""])[:3]
-    out = {"path": LIST, "sha256": sha256_hex(data), "commit": commit, "author": author, "date": date}
-    if (_git(project, "rev-parse", "--is-shallow-repository") or b"").strip() == b"true":
+def _source(project: Path, head: str, data: bytes, path: Path) -> dict:
+    # rev-list, unlike log, does not read the display settings of the repository.
+    last = _text(_git(project, "rev-list", "-1", "--encoding=UTF-8", "--format=%H%x00%an%x00%cI", head, "--", LIST))
+    parts = last.partition("\n")[2].split("\0")
+    if len(parts) != 3:
+        raise ScopeError("scope-not-committed", path)
+    out = {"project": str(project), "path": LIST, "sha256": sha256_hex(data), **dict(zip(("commit", "author", "date"), parts))}
+    if _text(_git(project, "rev-parse", "--is-shallow-repository")) == "true":
         out["history"] = "shallow"  # the real last change can be older than this clone
+    if outer := _project(project.parent):
+        out["inside_project"] = str(outer)
     return out
+
+
+def stored(source: dict | None) -> dict:
+    """What a sealed version keeps: no folder names of this computer."""
+    return {"scope_source": {k: v for k, v in source.items() if k not in ("project", "inside_project")}} if source else {}

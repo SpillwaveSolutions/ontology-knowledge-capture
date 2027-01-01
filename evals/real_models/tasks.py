@@ -76,9 +76,16 @@ def sha(b: bytes) -> str:
     return hashlib.sha256(b).hexdigest()
 
 
+def _counts(parts: tuple) -> bool:
+    """Git's index, logs and objects change when somebody only looks. The commit and the settings do not."""
+    if ".git" not in parts:
+        return True
+    return parts[parts.index(".git") + 1] in ("HEAD", "config", "refs", "packed-refs")
+
+
 def tree(d: Path) -> dict:
     return {str(p.relative_to(d)): sha(p.read_bytes()) for p in sorted(d.rglob("*"))
-            if p.is_file() and ".git" not in p.relative_to(d).parts} if d.exists() else {}
+            if p.is_file() and _counts(p.relative_to(d).parts)} if d.exists() else {}
 
 
 def commit_list(f: Path) -> None:

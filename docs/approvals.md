@@ -131,6 +131,7 @@ With each of these, nothing was approved.
 | `prompt-timed-out` | Nobody touched the sensor in two minutes. Click Cancel in the Touch ID window if it is still open |
 | `stale-head` | A new commit arrived during the decision. Start again |
 | `review-text-mismatch`, `open-conflict`, `unreadable-revision`, `invalid-claims`, `no-evidence`, `disposition-mismatch` | The revision is not ready. Correct it in the pull request |
+| `evidence-not-in-a-project`, `git-missing`, and each error that starts with `scope-` | There is no [source list](source-list.md) that counts |
 | `withdrawn` | The steward list withdraws this version |
 | `no-key`, `key-not-on-the-list` | The key file is missing or not one, or its key is not on the list |
 | `another-key-in-the-pub-file` | The `.pub` file beside the key file is for another key, and `ssh-keygen` would use it. Remove it |

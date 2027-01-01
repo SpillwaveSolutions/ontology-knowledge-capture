@@ -20,7 +20,7 @@ from core.pipeline import records_for
 from core.snapshot import DispositionError, seal
 from core.sources import EvidenceScope
 from core.store import Store, StoreError, check_document
-from core.trust import load_scope
+from core.trust import load_scope, stored
 
 from . import github, touch, window
 
@@ -87,7 +87,7 @@ def _tables(snap: dict) -> str:
     return ", ".join(sorted(json.dumps(f"{x['pin']['relative_path']}#{x['pin']['anchor']}") for x in snap["rows"].values())) or "none"
 
 
-def _question(pr: dict, folder: str, snap: dict, cand: dict, steward: str, opened: bool) -> str:
+def _question(pr: dict, folder: str, snap: dict, cand: dict, steward: str, opened: bool, source: dict | None) -> str:
     settled = len(cand["conflicts"])
     return "\n".join([
         "Do you approve this ontology revision?", "",
@@ -100,6 +100,7 @@ def _question(pr: dict, folder: str, snap: dict, cand: dict, steward: str, opene
         f"Title: \u201c{_line(pr['title'])}\u201d", "",
         f"{len(cand['claims'])} claims, {settled} conflict{'s' * (settled != 1)} settled, {len(cand['refusals'])} refused.",
         f"Row tables: {_tables(snap)}",
+        *([f"Source list: last changed by {_line(source['author'])} in commit {source['commit']}"] if source else []),
         f"You sign as {steward}.", "",
         "Read the review document first. " + ("It is open in your browser." if opened else "Open it in the pull request: review/ontology.md in the folder above."),
         "After Approve or Return for changes, your Mac asks for Touch ID."])
@@ -143,14 +144,14 @@ def _approve(a) -> dict:
         raise Stop("test-state")
     if not _writable(Path(a.state).absolute()):
         raise Stop("state-folder-not-writable")
-    pr = github.pull(a.repository, a.pr)
     scope, source = load_scope(a.scope, Path(a.fixture_root))
+    pr = github.pull(a.repository, a.pr)
     snap, cand = _revision(pr, folder, scope, Path(a.fixture_root))
     _check_setup(a, pr, snap["digest"])
 
     document = "/".join(x for x in (folder, "review/ontology.md") if x)
     opened = window.show(f"https://github.com/{pr['repository']}/blob/{pr['head']}/{quote(document)}")
-    decision = window.ask(_question(pr, folder, snap, cand, a.steward, opened))
+    decision = window.ask(_question(pr, folder, snap, cand, a.steward, opened, source))
     if decision is None:
         raise Stop("canceled", NOT_DECIDED)
     st = signed.statement(
@@ -164,10 +165,12 @@ def _approve(a) -> dict:
     if now["head"] != pr["head"]:
         raise Stop("stale-head")
     store = Store(Path(a.state))
-    store.put(snap | ({"scope_source": source} if source else {}))
+    store.put(snap | stored(source))
     store.add_signed(rec, now)
     out = {"envelope": "onkc.approve/1", "decision": decision, "snapshot_digest": snap["digest"], "refusals": cand["refusals"],
            "approval" if decision == "approved" else "signed_decision": signed.summary(st)}
+    if source:
+        out["scope_source"] = source
     try:
         out["comment"] = github.comment(pr["repository"], pr["pr"], _comment(rec))
     except github.GitHubError as e:

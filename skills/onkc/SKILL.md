@@ -95,11 +95,12 @@ Rules for the agent:
 - Never open, search or hash a refused source, and never repeat, paraphrase or hint at what it says. The
   manifest's `assertions` hold claims drafted from every source, refused ones too, so don't open the manifest either. Passing its path to a command is fine.
   If the user asks what a refused source says, tell them that it is refused and why.
-- Never write, change or commit the source list, and never copy the pack to another project to get another list. If a source that the user needs
+- Never write, change or commit the source list, and never make a repository around the pack or copy it to another project to get another list. If a source that the user needs
   is refused, tell them: the person who decides on source access adds it and commits it.
-- `scope_source` names the commit, author and date of the last change to the source list. Give them when you hand over a document or a sealed version.
-- Errors that start with `scope-`, and `evidence-not-in-a-project`: there is no source list that counts, so nothing was read. Report the `note` and the
-  `expected` path, and stop.
+- `scope_source` names the commit, author and date of the last change to the source list. Give them when you hand over a document or a sealed version. If it has
+  `inside_project`, the list is from a repository inside another one: say so, and name both folders.
+- Error `scope-not-the-project-list`: run the command again without `--scope`. Other errors that start with `scope-`, `evidence-not-in-a-project` and
+  `git-missing`: there is no source list that counts, and no source was opened. Report the `note` and the `expected` path, and stop.
 - Error `no-evidence`, or exit code 3 from `ingest`: no claim was admitted. Report the refusals. There is no document.
 - Error `invalid-claims`: the manifest has a claim that ONKC cannot use. Report the predicate and the entry. A loop has no entry: report the rule in `subject`. Do not change or
   remove the claim unless the user agrees.

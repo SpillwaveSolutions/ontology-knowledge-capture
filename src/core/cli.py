@@ -12,7 +12,7 @@ from .pipeline import load_json, records_for, seal_revision
 from .resolve import compare, resolve
 from .review import ReviewSource, decide
 from .store import Store, StoreError
-from .trust import load_scope
+from .trust import load_scope, stored
 
 
 def _print(obj) -> None:
@@ -90,7 +90,7 @@ def main(argv=None) -> int:
         except StoreError as e:
             _print(_not_a_test_state(a.state, str(e)))
             return 2
-        store.put({k: snap[k] for k in ("envelope", "digest", "manifest", "blocked", "rows")} | named)
+        store.put({k: snap[k] for k in ("envelope", "digest", "manifest", "blocked", "rows")} | stored(source))
         _print({"envelope": "onkc.sealed/1", "digest": snap["digest"], "blocked": snap["blocked"],
                 "refusals": snap["candidates"]["refusals"], "approved": False,
                 "test_state": store.test} | named)

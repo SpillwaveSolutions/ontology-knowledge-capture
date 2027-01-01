@@ -15,6 +15,7 @@ Approval is worked out from the log at every read. Nothing is cached in a mutabl
 from __future__ import annotations
 
 import json
+import os
 import re
 from pathlib import Path
 
@@ -55,9 +56,13 @@ class Store:
         p = self.root / "snapshots" / f"{d}.json"
         data = json.dumps(snap, sort_keys=True, ensure_ascii=False, indent=1)
         if p.exists():
-            # The commit of the source list is a note, not content: a squash or a rebase changes it.
             if not _same(p.read_text(encoding="utf-8"), data):
                 raise StoreError("a sealed snapshot is immutable")
+            if snap.get("scope_source"):
+                # The commit of the source list is a note, not content: a squash or a rebase changes it. Keep the newest.
+                new = p.with_suffix(f".{os.getpid()}.tmp")
+                new.write_text(data, encoding="utf-8")
+                os.replace(new, p)
             return d
         p.write_text(data, encoding="utf-8")
         return d
