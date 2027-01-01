@@ -51,7 +51,7 @@ def main(argv=None) -> int:
         return 2
     except ManifestError as e:
         _print({"envelope": "onkc.error/1", "error": "invalid-manifest", "reason": str(e),
-                "note": "Nothing was written. ONKC reads manifest versions 1 and 2. Only `prepare` writes version 2, with the list of refused sources. "
+                "note": "Nothing was written. An entry ID must be text. ONKC reads manifest versions 1 and 2. Only `prepare` writes version 2, with the list of refused sources. "
                         "If that list was changed by hand, make the folder again with `prepare`."})
         return 2
     except InvalidClaims as e:

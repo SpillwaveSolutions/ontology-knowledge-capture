@@ -11,7 +11,8 @@ import shutil
 import unicodedata
 from pathlib import Path
 
-from .ingest import NoEvidence, read_entry, refused_before
+from .canon import sha256_hex
+from .ingest import ManifestError, NoEvidence, read_entry, refused_before
 from .pipeline import load_json
 from .sources import ANCHOR_RE, EvidenceScope, Refusal, SourceReader, section
 from .trust import ScopeError, inside, load_scope
@@ -25,8 +26,9 @@ NOTES = {
     "output-inside-evidence": "The new folder must be outside the incoming folder.",
     "incoming-in-the-project": "The incoming folder or its manifest is in the same project as the new folder, or is reached through a link there. "
                                "Keep it out of the project, in a place that the agent cannot read.",
-    "refused-section-in-a-granted-file": "A granted file also holds a section that is refused. A grant covers the hash of the whole file, so ONKC cannot "
-                                         "cut the section out. Put it in a file of its own, then pin and grant the changed file again.",
+    "refused-section-in-a-granted-file": "A granted file also holds a section that the manifest lists and that has no grant for the file as it is now. ONKC cannot "
+                                         "cut it out, because a grant names the hash of the whole file. Grant the section too, or put it in a file of its own "
+                                         "and then pin and grant the changed file again.",
 }
 # Any other field is left out, because nothing checks what it says.
 TOP = ("fixture_id", "revision_label", "ontology_id")
@@ -60,12 +62,14 @@ def prepare(manifest_path: Path, incoming: Path, out: Path, given: str | None) -
         raise
     if source and any(_reached_in(p, Path(source["project"])) for p in (incoming / "x", manifest_path)):
         raise PrepareError("incoming-in-the-project", project=source["project"])
-    manifest, files, more = select(load_json(manifest_path), incoming, scope)
+    given_manifest = load_json(manifest_path)
+    manifest, files = select(given_manifest, incoming, scope)
     if not manifest["entries"]:
         raise NoEvidence(manifest["refused"])
     _write(out, files | {"manifest.json": (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode()})
     return {"envelope": "onkc.prepared/1", "out": str(out), "manifest": str(out / "manifest.json"), "files": sorted(files),
-            "refusals": manifest["refused"], "other_sections": more} | ({"scope_source": source} if source else {})
+            "refusals": manifest["refused"], "records_left_out": len(given_manifest["subjects"]) - len(manifest["subjects"]),
+            "other_sections": {n: more for n, d in files.items() if (more := _other_sections(n, d, scope))}} | ({"scope_source": source} if source else {})
 
 
 def _reached_in(path: Path, folder: Path) -> bool:
@@ -73,8 +77,8 @@ def _reached_in(path: Path, folder: Path) -> bool:
     return inside(path, folder) or any(p.exists() and os.path.samefile(p, folder) for p in Path(os.path.abspath(path)).parents)
 
 
-def select(given: dict, incoming: Path, scope: EvidenceScope) -> tuple[dict, dict[str, bytes], dict[str, list[str]]]:
-    """(the new manifest, its files, per file the sections without a grant). The files are the bytes that were checked, not a second read."""
+def select(given: dict, incoming: Path, scope: EvidenceScope) -> tuple[dict, dict[str, bytes]]:
+    """(the new manifest, its files). The files are the bytes that were checked, not a second read."""
     kept, left, files, refusals = [], [], {}, refused_before(given)
     reader = SourceReader()
     for e in given["entries"]:
@@ -90,14 +94,16 @@ def select(given: dict, incoming: Path, scope: EvidenceScope) -> tuple[dict, dic
         files[_name(e)] = text.encode("utf-8")
         kept.append({k: e[k] for k in ENTRY} | {"assertions": [{k: a[k] for k in ASSERTION} for a in e["assertions"]]})
     _check_names(files)
-    shared = [str(e.get("entry_id")) for e in left if not scope.allows(e) and _shares(e, kept, incoming)]
+    if not all(isinstance(e.get("entry_id"), (str, type(None))) for e in left):
+        raise ManifestError("invalid-entry-id")  # ingest would refuse it in the new folder
+    shared = [str(e.get("entry_id")) for e in left if _is_copied(e, incoming, files, scope)]
     if shared:
         raise PrepareError("refused-section-in-a-granted-file", entries=sorted(shared))
     named = _ids(kept)  # another record can come from a refused source
     manifest = {"schema_version": 2} | {k: given[k] for k in TOP if k in given} | {
         "subjects": [{k: s[k] for k in SUBJECT if k in s} for s in given["subjects"] if s["id"] in named],
         "entries": kept, "refused": sorted(refusals, key=lambda r: (r["entry_id"] or "", r["reason"]))}
-    return manifest, files, _other_sections([e for e in given["entries"] if scope.allows(e)], files)
+    return manifest, files
 
 
 def _name(e: dict) -> str:
@@ -109,19 +115,44 @@ def _check_names(files: dict[str, bytes]) -> None:
     """Many disks take note.md and Note.md for one file, so one would replace the other."""
     seen: dict[str, str] = {}
     for name in files:
-        other = seen.setdefault(unicodedata.normalize("NFC", name).casefold(), name)
+        other = seen.setdefault(_key(name), name)
         if files[other] != files[name]:
             raise PrepareError("names-too-similar", files=sorted([other, name]))
 
 
-def _shares(e: dict, kept: list[dict], incoming: Path) -> bool:
-    """Is this refused section in a file that is copied? One that is granted in that file under another ID is not hidden by leaving it out."""
+def _key(name: str) -> str:
+    """Two names with one key are one file on many disks."""
+    return unicodedata.normalize("NFC", name).casefold()
+
+
+def _granted(name: str, data: bytes, scope: EvidenceScope) -> set[str]:
+    """The sections of this copied file that a grant names, at the hash that the file has now."""
+    sha = sha256_hex(data)
+    return {g["anchor"] for g in map(json.loads, scope.grants) if g["revision"] == sha and _key(_name(g)) == _key(name)}
+
+
+def _other_sections(name: str, data: bytes, scope: EvidenceScope) -> list[str]:
+    """The anchored sections of a copied file that have no grant. The agent can read them, because files are copied whole."""
+    text, known = data.decode("utf-8"), _granted(name, data, scope)
+    for a in tuple(known):
+        known |= {m.group(2) for m in map(ANCHOR_RE.match, (section(text, a) or "").splitlines()) if m}
+    return [m.group(2) for m in map(ANCHOR_RE.match, text.splitlines()) if m and m.group(2) not in known]
+
+
+def _is_copied(e: dict, incoming: Path, files: dict[str, bytes], scope: EvidenceScope) -> bool:
+    """Does a copied file hold the section of this refused entry, without a grant for it?"""
     try:
         path = incoming / e["root"] / e["relative_path"]
     except (KeyError, TypeError):
-        path = incoming / "no path"  # the revision can still match
-    same = [k for k in kept if k["revision"] == e.get("revision") or path.exists() and os.path.samefile(path, incoming / _name(k))]
-    return bool(same) and e.get("anchor") not in {k["anchor"] for k in same}
+        path = incoming / "no path"
+    found = path.exists()
+    for name, data in files.items():
+        if sha256_hex(data) == e.get("revision") or found and os.path.samefile(path, incoming / name):
+            if e.get("anchor") not in _granted(name, data, scope):
+                return True
+        elif not found and e.get("anchor") in _other_sections(name, data, scope):
+            return True  # the entry leads to no file, so it can mean this section
+    return False
 
 
 def _ids(entries: list[dict]) -> set[str]:
@@ -129,18 +160,6 @@ def _ids(entries: list[dict]) -> set[str]:
     for a in (a for e in entries for a in e["assertions"]):
         obj = a["object"] if isinstance(a["object"], dict) else {}
         out |= {a["subject"], *(obj[k] for k in ("id", "via") if isinstance(obj.get(k), str))}
-    return out
-
-
-def _other_sections(granted: list[dict], files: dict[str, bytes]) -> dict[str, list[str]]:
-    """Per copied file, the anchored sections that have no grant. The agent can read them, because files are copied whole."""
-    out = {}
-    for name, data in files.items():
-        text, known = data.decode("utf-8"), {e["anchor"] for e in granted if _name(e) == name}
-        for a in tuple(known):
-            known |= {m.group(2) for m in map(ANCHOR_RE.match, (section(text, a) or "").splitlines()) if m}
-        if more := [m.group(2) for m in map(ANCHOR_RE.match, text.splitlines()) if m and m.group(2) not in known]:
-            out[name] = more
     return out
 
 

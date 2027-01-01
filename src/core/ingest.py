@@ -153,7 +153,7 @@ def refused_before(manifest: dict) -> list[dict]:
 
 
 def _refused_row(r) -> bool:
-    """Exactly what Refusal.record writes, so that no other text can travel in the list."""
+    """The form that Refusal.record writes. The entry ID is the only free text."""
     return (isinstance(r, dict) and set(r) == {"entry_id", "reason", "ref"} and isinstance(r["entry_id"], (str, type(None)))
             and isinstance(r["reason"], str) and r["reason"] in REASONS and isinstance(r["ref"], str) and bool(re.fullmatch("ref_[0-9a-f]{16}", r["ref"])))
 

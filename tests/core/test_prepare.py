@@ -145,6 +145,8 @@ def test_notes_and_records_from_a_refused_source_are_left_out(work):
     assert prepare(work)[0] == 0
     assert b"SECRET" not in everything(work / "project/pack")
     assert b"unused" not in everything(work / "project/pack")
+    (work / "project/pack").rename(work / "first")
+    assert prepare(work)[1]["records_left_out"] == 2
 
 
 @pytest.mark.parametrize("by", ["path", "copy", "link"])
@@ -184,6 +186,60 @@ def test_a_granted_section_without_a_table_is_not_called_ungranted(work):
     assert "registration-status-lifecycle" not in json.dumps(out["other_sections"])
 
 
+def two_sections(work, grant, entries):
+    """x.md and y.md, each with the sections a and b. `grant` and `entries` name (file, section, revision or None for the one on disk)."""
+    scope = json.loads(json.dumps(LOCKED))
+    base = next(e for e in json.loads((work / "incoming/manifest.json").read_text())["entries"] if e["entry_id"] == "census-rule")
+    sha = {}
+    for f in ("x.md", "y.md"):
+        (work / "incoming/sources" / f).write_text(f"## A {{#a}}\n\ntext {f}\n\n## B {{#b}}\n\nSECRET {f}\n")
+        sha[f] = sha256_hex((work / "incoming/sources" / f).read_bytes())
+    def make(f, anchor, rev):
+        rev = rev or sha[f]
+        return dict(base, entry_id=f"{f}-{anchor}", relative_path=f, anchor=anchor, revision=rev, sha256=rev)
+    scope["grants"] += [{k: make(*g)[k] for k in scope["grants"][0]} for g in grant]
+    commit_list(work / "project", scope)
+    change(work, lambda m, e: m["entries"].extend(make(*x) for x in entries))
+    return sha
+
+
+OLD = "0" * 64
+
+
+def test_a_section_with_an_outdated_grant_stops_it(work):
+    """The file changed, and only one of its two grants was updated."""
+    two_sections(work, [("x.md", "a", None), ("x.md", "b", OLD)], [("x.md", "a", None), ("x.md", "b", OLD)])
+    assert refuse(work, "refused-section-in-a-granted-file")["entries"] == ["x.md-b"]
+
+
+def test_an_outdated_grant_without_an_entry_is_reported(work):
+    two_sections(work, [("x.md", "a", None), ("x.md", "b", OLD)], [("x.md", "a", None)])
+    assert prepare(work)[1]["other_sections"]["sources/x.md"] == ["b"]
+
+
+def test_a_granted_section_without_an_entry_is_not_called_ungranted(work):
+    two_sections(work, [("x.md", "a", None), ("x.md", "b", None)], [("x.md", "a", None)])
+    assert "sources/x.md" not in prepare(work)[1]["other_sections"]
+
+
+def test_a_grant_in_another_file_does_not_cover_a_refused_section(work):
+    sha = two_sections(work, [("x.md", "a", None), ("y.md", "b", None)], [("x.md", "a", None), ("y.md", "b", None)])
+    change(work, lambda m, e: m["entries"].append(dict(e["x.md-a"], entry_id="bad", anchor="b", revision=sha["y.md"], sha256=sha["y.md"])))
+    assert refuse(work, "refused-section-in-a-granted-file")["entries"] == ["bad"]
+
+
+@pytest.mark.parametrize("edit", [{"relative_path": None}, {"root": "wrong"}])
+def test_a_refused_entry_that_leads_to_no_file_can_still_mean_a_copied_section(work, edit):
+    two_sections(work, [("x.md", "a", None)], [("x.md", "a", None)])
+    change(work, lambda m, e: m["entries"].append({k: v for k, v in (dict(e["x.md-a"], entry_id="bad", anchor="b", revision=OLD) | edit).items() if v}))
+    assert refuse(work, "refused-section-in-a-granted-file")["entries"] == ["bad"]
+
+
+def test_an_entry_id_that_is_not_text_stops_it(work):
+    change(work, lambda m, e: e["restricted-policy"].update(entry_id=7))
+    refuse(work, "invalid-manifest")
+
+
 def test_a_refused_entry_can_lack_fields(work):
     def edit(m, e):
         for k in ("assertions", "root", "relative_path", "revision", "anchor"):
@@ -214,6 +270,19 @@ def test_names_that_are_one_file_on_many_disks_stop_it():
     for one, two in (("note.md", "Note.md"), ("caf\u00e9.md", "cafe\u0301.md")):
         with pytest.raises(P.PrepareError, match="names-too-similar"):
             P._check_names({one: b"1", two: b"2"})
+
+
+def test_such_names_stop_the_command(work):
+    two_sections(work, [("x.md", "a", None)], [("x.md", "a", None)])
+    if (work / "incoming/sources/X.md").exists():
+        pytest.skip("this disk cannot hold both names")
+    (work / "incoming/sources/X.md").write_text("## A {#a}\n\nother\n")
+    sha = sha256_hex((work / "incoming/sources/X.md").read_bytes())
+    scope = json.loads((work / "project/onkc/evidence-scope.json").read_text())
+    scope["grants"].append(dict(scope["grants"][-1], relative_path="X.md", revision=sha))
+    commit_list(work / "project", scope)
+    change(work, lambda m, e: m["entries"].append(dict(e["x.md-a"], entry_id="other", relative_path="X.md", revision=sha, sha256=sha)))
+    assert refuse(work, "names-too-similar")["files"] == ["sources/X.md", "sources/x.md"]
 
 
 def test_it_never_replaces_or_adds_to_a_folder(work):

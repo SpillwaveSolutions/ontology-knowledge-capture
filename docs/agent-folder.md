@@ -12,21 +12,21 @@ An incoming evidence folder can hold sources that the [source list](source-list.
    onkc prepare --manifest ~/incoming/manifest.json --fixture-root ~/incoming --out pack
    ```
 
-4. Read the report. `refusals` names what was left out and why. `other_sections` lists sections that the agent can read although no grant names them.
-5. Start the agent in the project, and give it `pack/manifest.json` and `pack`. All other commands work with the new folder as they did before, and `ingest` still lists the refused sources.
+4. Read the report. `refusals` names each refused source and the reason. `other_sections` lists anchored sections that the agent can read although no grant names them for the file as it is now. `records_left_out` is the number of records that are not in the new manifest, see below.
+5. Start the agent in the project, and give it `pack/manifest.json` and `pack`. Use only the new folder in all later steps, also for the review document. `ingest` still lists the refused sources.
 
 If a source or the source list changes, make another folder. `prepare` never changes an existing one.
 
 ## What is in the new folder
 
-- **Each source that ONKC can use,** with the same bytes and the same path.
-- **A new `manifest.json`** with the claims of those sources. It has `"schema_version": 2`, which ONKC 0.2.0 and earlier do not read. Its `refused` list gives the entry ID, the reason and an opaque reference of each source that was left out. It has no path, source ID, hash or claim of that source.
+- **The file of each source that ONKC can use,** with the same bytes and the same path.
+- **A new `manifest.json`** with the claims of those sources. It has `"schema_version": 2`, which ONKC 0.2.0 and earlier do not read. Its `refused` list gives the entry ID, the reason and an opaque reference of each source that was left out. It has no path, source ID, file hash or claim of that source.
 
-Nothing else is copied: no file that the manifest does not list, no record that no copied claim names, and no extra field of an entry, a claim or a record. What a copied claim has as its value is not changed. A granted source that ONKC cannot use, for example because its hash changed, is refused too. Its file is copied only if ONKC can use another granted section of it.
+Nothing else is copied: no file that the manifest does not list, no record (an item in `subjects`) without a copied claim that names it, and no extra field of an entry, a claim or a record. A record without a claim can come from a refused source. The review document and the digest therefore can differ from those of the incoming folder. The value of a copied claim is not changed. A granted source that ONKC cannot use, for example because its hash changed, is refused too. Its file is copied only if ONKC can use another granted section of it.
 
-The new folder has no `review/` folder. Add it in the repository before you run [`onkc approve`](approvals.md).
+The new folder has no `review/` folder. The reviewed revision in the repository needs one, beside the new manifest, before you run [`onkc approve`](approvals.md).
 
-The `refused` list is a record, not a lock. ONKC refuses a list that is missing or has other content than `prepare` writes, but **it cannot tell if somebody deleted a row.** Keep the report from step 4 if you need to compare.
+The `refused` list is a record, not a lock. ONKC checks its form each time, but **it cannot tell if somebody deleted, changed or added a row.** Keep the report from step 4 if you need to compare.
 
 Entry IDs are copied as they are. Do not put anything confidential in one.
 
@@ -34,8 +34,9 @@ Entry IDs are copied as they are. Do not put anything confidential in one.
 
 A grant names one section, but it also names the hash of the whole file, and ONKC checks that hash each time. It therefore cannot cut a section out.
 
-- If the manifest lists a refused section in a granted file, `prepare` stops with `refused-section-in-a-granted-file` and writes nothing. Put that section in a file of its own, then pin and grant the changed file again.
-- If a granted file has another anchored section that the manifest does not list, the file is copied, and `other_sections` names that section. Text without an anchor is not reported.
+- If the manifest lists a section of a copied file and no grant names it for the file as it is now, `prepare` stops with `refused-section-in-a-granted-file` and writes nothing. This also happens when a file changed and only some of its grants were updated. Grant the section too, or put it in a file of its own, and then pin and grant the changed file again.
+- If a refused entry leads to no file, `prepare` also stops when a copied file has a section with the same anchor and no grant.
+- If a copied file has another anchored section without a grant, and the manifest does not list it, the file is copied, and `other_sections` names that section. Text without an anchor is not reported.
 
 A sealed version also keeps the whole file for each row table, because ONKC checks the rows against it. The file is in the state folder, not in an export.
 
@@ -51,7 +52,7 @@ Each of these stops `prepare` with exit code 2, and no folder is made.
 | `output-inside-evidence` | `--out` is in the incoming folder |
 | `incoming-in-the-project` | The incoming folder or its manifest is in the project, or you gave a path through a link there |
 | `names-too-similar` | Two granted files with different content have names such as `note.md` and `Note.md` |
-| `invalid-manifest` | The manifest has an unknown version or a damaged `refused` list |
+| `invalid-manifest` | The manifest has an unknown version or a damaged `refused` list, or an entry ID is not text |
 | `refused-section-in-a-granted-file` | See above. `entries` names the refused entries |
 | `no-evidence` | No source can be used |
 
