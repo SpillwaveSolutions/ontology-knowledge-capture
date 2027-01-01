@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -20,16 +19,11 @@ def _print(obj) -> None:
     sys.stdout.write("\n")
 
 
-def inside(path: Path, folder: Path) -> bool:
-    """Is path in folder on disk, however it is spelled? Two spellings can name one folder on a case-blind disk."""
-    return any(p.exists() and os.path.samefile(p, folder) for p in path.resolve().parents)
-
-
 def write_new(path: Path, data: bytes) -> bool:
     """Create the file and its folder. Never replace a file or link that holds something else."""
     if path.is_symlink() and not path.exists():
         return False
-    path = path.resolve()  # the path that inside() checked
+    path = path.resolve()  # the path that core.trust.inside checked
     if path.exists():
         return path.is_file() and path.read_bytes() == data
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -49,8 +43,12 @@ def main(argv=None) -> int:
     from core.ingest import InvalidClaims, NoEvidence
     from core.members import InvalidRowDate
     from core.snapshot import DispositionError
+    from core.trust import ScopeError
     try:
         return _main(sys.argv[1:] if argv is None else argv)
+    except ScopeError as e:
+        _print(e.report())
+        return 2
     except InvalidClaims as e:
         _print({"envelope": "onkc.error/1", "error": "invalid-claims", "refusals": e.refusals,
                 "note": "The manifest has a claim that cannot be used, so nothing was written. An allowedStatus value must be "
@@ -67,7 +65,7 @@ def main(argv=None) -> int:
     except NoEvidence as e:
         _print({"envelope": "onkc.error/1", "error": "no-evidence", "refusals": e.refusals,
                 "note": "No claim was admitted, so there is nothing to review and nothing was written. "
-                        "Check that the scope file grants the sources and that the manifest has claims."})
+                        "Check that the source list grants the sources and that the manifest has claims."})
         return 2
     except InvalidRowDate as e:
         _print({"envelope": "onkc.error/1", "error": "invalid-row-date", "value": str(e),
@@ -84,7 +82,7 @@ def _main(argv) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("render", help="render candidate review Markdown from a revision")
     p.add_argument("--manifest", required=True)
-    p.add_argument("--scope", required=True)
+    p.add_argument("--scope", help="the project's own source list, onkc/evidence-scope.json. ONKC finds it without this option and refuses any other")
     p.add_argument("--fixture-root", required=True)
     p.add_argument("--dispositions", help="reviewer dispositions.json")
     p.add_argument("--out", required=True, help="where to write ontology.md")
@@ -101,7 +99,7 @@ def _main(argv) -> int:
     p.add_argument("--repository", required=True, help="owner/name on GitHub")
     p.add_argument("--pr", required=True, type=int)
     p.add_argument("--path", required=True, help="the folder in the repository with manifest.json and review/, or .")
-    p.add_argument("--scope", required=True, help="trusted evidence-scope.json (never from the pack)")
+    p.add_argument("--scope", help="the project's own source list, onkc/evidence-scope.json. ONKC finds it without this option and refuses any other")
     p.add_argument("--fixture-root", required=True, help="the local folder with the evidence")
     p.add_argument("--state", required=True)
     p.add_argument("--steward", required=True, help="the steward's id on the steward list")
@@ -110,14 +108,14 @@ def _main(argv) -> int:
     if a.cmd == "render":
         from core.ingest import check_reviewable, ingest
         from core.pipeline import load_json, records_for
-        from core.sources import EvidenceScope
+        from core.trust import inside, load_scope
         from views.render import render
         if inside(Path(a.out), Path(a.fixture_root).resolve(strict=True)):
             _print({"envelope": "onkc.error/1", "error": "output-inside-evidence", "out": a.out,
                     "note": "The evidence folder is input only. Write the review document outside it."})
             return 2
-        cand = ingest(load_json(Path(a.manifest)), Path(a.fixture_root),
-                      EvidenceScope.from_json(load_json(Path(a.scope))))
+        scope, source = load_scope(a.scope, Path(a.fixture_root))
+        cand = ingest(load_json(Path(a.manifest)), Path(a.fixture_root), scope)
         check_reviewable(cand)
         disp = load_json(Path(a.dispositions))["dispositions"] if a.dispositions else []
         if not write_new(Path(a.out), render(records_for(cand, disp)).encode()):
@@ -125,7 +123,8 @@ def _main(argv) -> int:
                     "note": "This path already holds something else, and render never replaces it. "
                             "Choose a new path, or ask the user to move the old file."})
             return 2
-        _print({"envelope": "onkc.rendered/1", "out": a.out, "approved": False, "refusals": cand["refusals"]})
+        _print({"envelope": "onkc.rendered/1", "out": a.out, "approved": False, "refusals": cand["refusals"]}
+               | ({"scope_source": source} if source else {}))
         return 0
     if a.cmd == "approve":
         from approval.command import approve

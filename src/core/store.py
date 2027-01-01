@@ -2,7 +2,7 @@
 
 Layout under the state directory:
 
-    snapshots/<digest>.json   sealed snapshots (written once, never changed)
+    snapshots/<digest>.json   sealed snapshots (the content never changes; `scope_source` is a note)
     decisions.jsonl           one decision per line, append only
     TEST-STATE                only in a folder made for tests
 
@@ -15,6 +15,7 @@ Approval is worked out from the log at every read. Nothing is cached in a mutabl
 from __future__ import annotations
 
 import json
+import os
 import re
 from pathlib import Path
 
@@ -55,11 +56,24 @@ class Store:
         p = self.root / "snapshots" / f"{d}.json"
         data = json.dumps(snap, sort_keys=True, ensure_ascii=False, indent=1)
         if p.exists():
-            if p.read_text(encoding="utf-8") != data:
+            if not _same(p.read_text(encoding="utf-8"), data):
                 raise StoreError("a sealed snapshot is immutable")
-            return d
-        p.write_text(data, encoding="utf-8")
+            # The commit of the source list is a note, not content: a squash or a rebase changes it. Keep the newest, until
+            # somebody approves this version. From then on, keep the one that they saw.
+            if not snap.get("scope_source") or self._has_approval(d):
+                return d
+        new = p.with_suffix(f".{os.getpid()}.tmp")  # a crash must not leave half a version under its name
+        new.write_text(data, encoding="utf-8")
+        os.replace(new, p)
         return d
+
+    def _has_approval(self, d: str) -> bool:
+        """Does the log hold an approval of this version, signed or from the test replay? A return does not count."""
+        for r in self.decisions():
+            st = r.get("statement") if isinstance(r.get("statement"), dict) else {}
+            if (r.get("snapshot_digest"), r.get("outcome")) == (d, "approved") or (st.get("snapshot_digest"), st.get("decision")) == (d, "approved"):
+                return True
+        return False
 
     def get(self, d: str) -> dict:
         if not isinstance(d, str) or not DIGEST_RE.match(d):
@@ -227,6 +241,15 @@ class Store:
             check_document(snap)
             check_tables(snap, rec["statement"])
         return snap, approval
+
+
+def _same(old: str, new: str) -> bool:
+    """Do two stored snapshots hold the same version?"""
+    try:
+        a, b = ({k: v for k, v in json.loads(x).items() if k != "scope_source"} for x in (old, new))
+    except (ValueError, AttributeError):  # a damaged file
+        return False
+    return a == b
 
 
 def check_document(snap: dict) -> None:

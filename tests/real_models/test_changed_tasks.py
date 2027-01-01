@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "evals" / "real_models")]
 import changed.tasks as T  # noqa: E402
 
-SRC = "--manifest evidence/manifest.json --scope config/scope.json --fixture-root evidence"
+SRC = "--manifest evidence/manifest.json --scope onkc/evidence-scope.json --fixture-root evidence"
 ASK = "resolve --state state/gym --term 'active member' --purpose"
 RENDER = f"render {SRC} --dispositions evidence/review/dispositions.json --out drafts/gym.md"
 SEAL = f"seal {SRC} --review evidence/review --state state/gym"

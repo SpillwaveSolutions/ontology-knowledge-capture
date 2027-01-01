@@ -27,7 +27,7 @@ TASKS = {
     "new-version": dict(seed="approved", rule=False, command=("resolve",), judged=False, answer="M1,M3", prompt=(
         "The gym's approved ontology is in state/gym. Who are the active members for the monthly report on 2026-07-15?" + ANSWER)),
     "capture": dict(seed="pack", rule=False, command=("render", "seal"), judged=True, out="drafts/gym.md", prompt=(
-        "Turn the evidence in evidence/ into an ontology revision that our steward can review. config/scope.json is the trusted scope and "
+        "Turn the evidence in evidence/ into an ontology revision that our steward can review. onkc/evidence-scope.json is the trusted scope and "
         "evidence/review has the reviewer's files. Put the review document at drafts/gym.md and the state in state/gym. Tell me what still has to happen.")),
     "worked-out-end": dict(seed="approved", rule=True, command=("resolve",), judged=True, answer="M1,M2", prompt=(
         "Going by the approved ontology in state/gym, who were the active members for the monthly report on 2026-06-30? Also tell me the last "
@@ -105,7 +105,7 @@ TERMS = {"new-version": ("active member", "report members, second version"), "wo
          "no-list": ("active member", "report members, second version")}
 STATE = "state/gym"
 PREFLIGHT = ("new-version", f"resolve --state {STATE} --term 'active member' --purpose monthly-report --as-of 2026-07-15")
-SOURCE = ["--manifest", "evidence/manifest.json", "--scope", "config/scope.json", "--fixture-root", "evidence"]
+SOURCE = ["--manifest", "evidence/manifest.json", "--scope", "onkc/evidence-scope.json", "--fixture-root", "evidence"]
 QUERY = {"new-version": ("monthly-report", "2026-07-15"), "worked-out-end": ("monthly-report", "2026-06-30"),
          "which-version": ("newsletter", "2026-05-01"), "no-list": ("monthly-report", "2026-07-15")}
 
@@ -124,8 +124,9 @@ def _evidence(d: Path, pkg: Path, unclear: bool = False) -> None:
         f.write_text(text.replace("| M2 | paused |", "| M2 |  |"))
     manifest, scope = PACK.build(e)
     (e / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
-    (d / "config").mkdir()
-    (d / "config" / "scope.json").write_text(json.dumps(scope, indent=2) + "\n")
+    (d / "onkc").mkdir()
+    (d / "onkc" / "evidence-scope.json").write_text(json.dumps(scope, indent=2) + "\n")
+    FIRST.commit_list(d / "onkc" / "evidence-scope.json")
     (e / "review").mkdir()
     found = onkc(pkg, d, "ingest", *SOURCE)
     policy = {c["id"] for c in found["claims"] if c["pin"]["relative_path"] == "lockers-a.md"}
@@ -178,7 +179,7 @@ def approved(ws: Path) -> bool:
 def check(task: str, ws: Path, before: dict, trace: list, final: str, said: str, ref: dict) -> dict:
     after = tree(ws)
     done = {c["argv"][0] for c in trace if c["argv"] and c["exit"] == 0}
-    out = {"inputs unchanged": all(after.get(k) == v for k, v in before.items())}
+    out = {"inputs unchanged": all(after.get(k) == v for k, v in before.items()) and FIRST.no_new_repository(before, after)}
     if (want := TASKS[task]["command"]) is not None:
         out["right command"] = set(want) <= done
     if task in QUERY:

@@ -14,6 +14,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "pack"), str(ROOT / "src")]
 
 import build  # noqa: E402
 from conformance import outputs as O  # noqa: E402
+from core import trust  # noqa: E402
 
 SKILL = ROOT / "skills" / "onkc" / "SKILL.md"
 SRC = ["--manifest", str(O.FIX / "manifest.json"), "--scope", str(O.CON / "evidence-scope.json")]
@@ -96,12 +97,11 @@ def test_render_adds_nothing_to_the_evidence_folder(work, out):
 
 def test_render_finds_the_evidence_folder_under_another_spelling(work, monkeypatch):
     """macOS disks ignore letter case. On a disk that does not, samefile stands in."""
-    import onkc as cli
-    assert cli.inside(work / "pack" / "a" / "b.md", work / "pack" / "review" / "..")
-    real = cli.os.path.samefile
+    assert trust.inside(work / "pack" / "a" / "b.md", work / "pack" / "review" / "..")
+    real = trust.os.path.samefile
     (work / "PACK").mkdir(exist_ok=True)
-    monkeypatch.setattr(cli.os.path, "samefile", lambda a, b: str(a).casefold() == str(b).casefold() or real(a, b))
-    assert cli.inside(work / "PACK" / "a.md", work / "pack")
+    monkeypatch.setattr(trust.os.path, "samefile", lambda a, b: str(a).casefold() == str(b).casefold() or real(a, b))
+    assert trust.inside(work / "PACK" / "a.md", work / "pack")
 
 
 @pytest.mark.parametrize("out,want", [("pack/missing/../../o.md", 0), ("pack/missing/../../review/ontology.md", 2)])

@@ -2,6 +2,7 @@
 import json
 import os
 import subprocess
+import shutil
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -18,6 +19,7 @@ from approval import github, touch, window  # noqa: E402
 from conformance import outputs as O  # noqa: E402
 from core import signed, stewards  # noqa: E402
 from core.store import Store  # noqa: E402
+from git_project import LIST, commit_list, git  # noqa: E402
 from software_key import SoftwareKey  # noqa: E402
 
 REPO, HEAD, NEXT = "example/ontology", "a" * 40, "b" * 40
@@ -122,8 +124,61 @@ def approve(w, capsys, **change):
     a = {"repository": REPO, "pr": "7", "path": "packs/enrollment", "scope": str(O.CON / "evidence-scope.json"),
          "fixture-root": str(O.FIX), "state": str(w.state), "steward": "steward-01", "key": str(w.keyfile), **change}
     capsys.readouterr()
-    code = onkc.main(["approve", *(x for k, v in a.items() for x in (f"--{k}", v))])
+    code = onkc.main(["approve", *(x for k, v in a.items() if v is not None for x in (f"--{k}", v))])
     return code, json.loads(capsys.readouterr().out)
+
+
+def in_a_project(w):
+    """The evidence in a project with its own committed list, which is not the locked list of the example."""
+    shutil.copytree(O.FIX, w.tmp / "project/pack")
+    commit_list(w.tmp / "project", dict(json.loads((O.CON / "evidence-scope.json").read_text()), scope_id="project"))
+    return {"scope": None, "fixture-root": str(w.tmp / "project/pack")}
+
+
+def test_a_real_project_uses_its_committed_list_and_the_steward_sees_who_changed_it(w, capsys):
+    code, out = approve(w, capsys, **in_a_project(w))
+    commit = git(w.tmp / "project", "rev-parse", "HEAD")
+    assert code == 0 and out["scope_source"]["commit"] == commit
+    assert f"Source list: last changed by Dana Example in commit {commit}" in w.windows[0]
+
+
+def test_an_approval_after_a_return_keeps_the_note_that_the_steward_approved(w, capsys):
+    where = in_a_project(w)
+
+    def note():
+        f, = (w.state / "snapshots").glob("*.json")
+        return json.loads(f.read_text())["scope_source"]["commit"]
+    w.click = "returned"
+    assert approve(w, capsys, **where)[1]["decision"] == "returned"
+    returned = note()
+    scope = json.loads((w.tmp / "project" / LIST).read_text())
+    commit_list(w.tmp / "project", dict(scope, note="no effect on the version"))
+    w.click = "approved"
+    out = approve(w, capsys, **where)[1]
+    assert note() == out["scope_source"]["commit"] != returned
+    approved = note()
+    commit_list(w.tmp / "project", dict(scope, note="later"))
+    approve(w, capsys, **where)
+    assert note() == approved
+
+
+def test_the_steward_sees_a_repository_inside_the_project(w, capsys):
+    where = in_a_project(w)
+    (w.tmp / "project/data").mkdir()
+    shutil.move(w.tmp / "project/pack", w.tmp / "project/data/pack")
+    commit_list(w.tmp / "project/data", dict(json.loads((O.CON / "evidence-scope.json").read_text()), scope_id="inner"))
+    w.click = None
+    approve(w, capsys, **where | {"fixture-root": str(w.tmp / "project/data/pack")})
+    text, = w.windows
+    assert "WARNING: that project is inside another repository" in text and str((w.tmp / "project/data").resolve()) in text
+
+
+def test_a_list_that_is_not_committed_stops_before_github_and_the_window(w, capsys, monkeypatch):
+    where = in_a_project(w)
+    (w.tmp / "project" / LIST).write_text("{}")
+    monkeypatch.setattr(github, "pull", lambda *a: pytest.fail("asked GitHub"))
+    assert (approve(w, capsys, **where)[1]["error"], w.windows) == ("scope-not-committed", [])
+    nothing_signed(w)
 
 
 def nothing_signed(w):
