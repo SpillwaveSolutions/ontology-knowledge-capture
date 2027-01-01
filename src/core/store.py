@@ -59,18 +59,21 @@ class Store:
             if not _same(p.read_text(encoding="utf-8"), data):
                 raise StoreError("a sealed snapshot is immutable")
             # The commit of the source list is a note, not content: a squash or a rebase changes it. Keep the newest, until
-            # somebody decides on this version. From then on, keep the one that they saw.
-            if not snap.get("scope_source") or self._decided(d):
+            # somebody approves this version. From then on, keep the one that they saw.
+            if not snap.get("scope_source") or self._has_approval(d):
                 return d
         new = p.with_suffix(f".{os.getpid()}.tmp")  # a crash must not leave half a version under its name
         new.write_text(data, encoding="utf-8")
         os.replace(new, p)
         return d
 
-    def _decided(self, d: str) -> bool:
-        """Is there any decision on this version in the log, signed or from the test replay?"""
-        return any(d in (r.get("snapshot_digest"), st.get("snapshot_digest") if isinstance(st := r.get("statement"), dict) else None)
-                   for r in self.decisions())
+    def _has_approval(self, d: str) -> bool:
+        """Does the log hold an approval of this version, signed or from the test replay? A return does not count."""
+        for r in self.decisions():
+            st = r.get("statement") if isinstance(r.get("statement"), dict) else {}
+            if (r.get("snapshot_digest"), r.get("outcome")) == (d, "approved") or (st.get("snapshot_digest"), st.get("decision")) == (d, "approved"):
+                return True
+        return False
 
     def get(self, d: str) -> dict:
         if not isinstance(d, str) or not DIGEST_RE.match(d):

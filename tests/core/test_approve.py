@@ -142,6 +142,26 @@ def test_a_real_project_uses_its_committed_list_and_the_steward_sees_who_changed
     assert f"Source list: last changed by Dana Example in commit {commit}" in w.windows[0]
 
 
+def test_an_approval_after_a_return_keeps_the_note_that_the_steward_approved(w, capsys):
+    where = in_a_project(w)
+
+    def note():
+        f, = (w.state / "snapshots").glob("*.json")
+        return json.loads(f.read_text())["scope_source"]["commit"]
+    w.click = "returned"
+    assert approve(w, capsys, **where)[1]["decision"] == "returned"
+    returned = note()
+    scope = json.loads((w.tmp / "project" / LIST).read_text())
+    commit_list(w.tmp / "project", dict(scope, note="no effect on the version"))
+    w.click = "approved"
+    out = approve(w, capsys, **where)[1]
+    assert note() == out["scope_source"]["commit"] != returned
+    approved = note()
+    commit_list(w.tmp / "project", dict(scope, note="later"))
+    approve(w, capsys, **where)
+    assert note() == approved
+
+
 def test_the_steward_sees_a_repository_inside_the_project(w, capsys):
     where = in_a_project(w)
     (w.tmp / "project/data").mkdir()

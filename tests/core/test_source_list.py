@@ -296,11 +296,11 @@ def test_a_hard_link_to_a_refused_source_is_not_opened(project, monkeypatch):
     assert opened == []
 
 
-def test_the_note_of_a_decided_version_stays(project):
+def test_the_note_of_an_approved_version_stays(project):
     digest = run(project, "seal", "--review", "pack/review", "--state", "state")[1]["digest"]
     f = project / "state/snapshots" / f"{digest}.json"
     seen = f.read_bytes()
-    (project / "state/decisions.jsonl").write_text(json.dumps({"statement": {"snapshot_digest": digest}}) + "\n")
+    (project / "state/decisions.jsonl").write_text(json.dumps({"statement": {"snapshot_digest": digest, "decision": "approved"}}) + "\n")
     git(project, "commit", "-q", "--amend", "-m", "squashed")
     assert run(project, "seal", "--review", "pack/review", "--state", "state")[0] == 0
     assert f.read_bytes() == seen
