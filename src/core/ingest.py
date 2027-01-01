@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 from .canon import digest, jcs
-from .sources import EvidenceScope, MalformedTable, Refusal, SourceReader, open_pinned, pin_of, table
+from .sources import REASONS, EvidenceScope, MalformedTable, Refusal, SourceReader, open_pinned, pin_of, table
 
 # Predicates that hold one value per subject. Distinct values on one subject form a conflict group.
 SINGLE_VALUED = frozenset({
@@ -33,6 +33,10 @@ class InvalidClaims(ValueError):
     def __init__(self, refusals: list[dict]):
         self.refusals = refusals
         super().__init__("a claim is invalid")
+
+
+class ManifestError(ValueError):
+    """The manifest has a version or a list of refused sources that ONKC does not know."""
 
 
 class NoEvidence(ValueError):
@@ -138,11 +142,20 @@ def read_entry(entry: dict, fixture_root: Path, scope: EvidenceScope, reader: So
 
 def refused_before(manifest: dict) -> list[dict]:
     """The sources that `prepare` left out of this folder. Only its manifests, version 2, have this list."""
-    if manifest.get("schema_version") == 1:
+    version, refused = manifest.get("schema_version"), manifest.get("refused")
+    if version not in (1, 2):
+        raise ManifestError("unsupported-version")
+    if version == 1 and "refused" not in manifest:
         return []
-    if manifest.get("schema_version") != 2:
-        raise ValueError("unsupported manifest schema_version")
-    return [{k: r[k] for k in ("entry_id", "reason", "ref")} for r in manifest["refused"]]
+    if version == 1 or not isinstance(refused, list) or not all(map(_refused_row, refused)):
+        raise ManifestError("invalid-refused-list")
+    return [dict(r) for r in refused]
+
+
+def _refused_row(r) -> bool:
+    """Exactly what Refusal.record writes, so that no other text can travel in the list."""
+    return (isinstance(r, dict) and set(r) == {"entry_id", "reason", "ref"} and isinstance(r["entry_id"], (str, type(None)))
+            and isinstance(r["reason"], str) and r["reason"] in REASONS and isinstance(r["ref"], str) and bool(re.fullmatch("ref_[0-9a-f]{16}", r["ref"])))
 
 
 def ingest(manifest: dict, fixture_root: Path, scope: EvidenceScope, reader: SourceReader | None = None,

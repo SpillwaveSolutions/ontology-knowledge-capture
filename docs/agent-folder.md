@@ -22,7 +22,11 @@ If a source or the source list changes, make another folder. `prepare` never cha
 - **Each source that ONKC can use,** with the same bytes and the same path.
 - **A new `manifest.json`** with the claims of those sources. It has `"schema_version": 2`, which ONKC 0.2.0 and earlier do not read. Its `refused` list gives the entry ID, the reason and an opaque reference of each source that was left out. It has no path, source ID, hash or claim of that source.
 
-Nothing else is copied: no file that the manifest does not list, no extra field in the manifest, and no record that only a refused source mentions. A granted source that ONKC cannot use, for example because its hash changed, is left out too.
+Nothing else is copied: no file that the manifest does not list, no record that no copied claim names, and no extra field of an entry, a claim or a record. What a copied claim has as its value is not changed. A granted source that ONKC cannot use, for example because its hash changed, is refused too. Its file is copied only if ONKC can use another granted section of it.
+
+The new folder has no `review/` folder. Add it in the repository before you run [`onkc approve`](approvals.md).
+
+The `refused` list is a record, not a lock. ONKC refuses a list that is missing or has other content than `prepare` writes, but **it cannot tell if somebody deleted a row.** Keep the report from step 4 if you need to compare.
 
 Entry IDs are copied as they are. Do not put anything confidential in one.
 
@@ -42,12 +46,16 @@ Each of these stops `prepare` with exit code 2, and no folder is made.
 | Error | Meaning |
 |---|---|
 | `output-exists` | `--out` already exists |
+| `output-parent-missing` | The folder that should hold `--out` does not exist |
+| `output-not-in-a-project` | `--out` is not in a Git repository that works and belongs to you |
 | `output-inside-evidence` | `--out` is in the incoming folder |
-| `incoming-in-the-project` | The incoming folder or its manifest is in the project, where the agent would find it |
+| `incoming-in-the-project` | The incoming folder or its manifest is in the project, or you gave a path through a link there |
+| `names-too-similar` | Two granted files with different content have names such as `note.md` and `Note.md` |
+| `invalid-manifest` | The manifest has an unknown version or a damaged `refused` list |
 | `refused-section-in-a-granted-file` | See above. `entries` names the refused entries |
 | `no-evidence` | No source can be used |
 
-`evidence-not-in-a-project` and the errors that start with `scope-` are about the [source list](source-list.md#what-onkc-refuses). For `prepare`, the project is the one that holds `--out`.
+The errors that start with `scope-` are about the [source list](source-list.md#what-onkc-refuses). For `prepare`, the project is the one that holds `--out`. With the locked list of the invented example there is no project, so `prepare` does not check where the incoming folder is.
 
 ## What this does not protect against
 
@@ -58,6 +66,8 @@ Each of these stops `prepare` with exit code 2, and no folder is made.
 - Block the incoming folder in the sandbox of the agent's app, for shell commands as well as for file tools.
 
 Then check it: ask the agent to list the incoming folder. It must fail.
+
+**`prepare` checks only the two paths that you give it.** It does not search the project for copies or links. It also accepts an incoming folder in an outer repository, if the project is a repository inside that one.
 
 **A refused source that was ever committed to the project is still in its Git history.** Backups, search indexes and earlier agent sessions can hold a copy too.
 

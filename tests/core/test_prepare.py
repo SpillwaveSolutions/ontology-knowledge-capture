@@ -113,7 +113,7 @@ def test_a_link_to_a_refused_file_is_not_copied(work):
     assert not (work / "project/pack/sources/dekc/lineage/roster.md").exists()
 
 
-@pytest.mark.parametrize("root", ["../beside", "ABSOLUTE"])
+@pytest.mark.parametrize("root", ["../beside", "ABSOLUTE", "sources/../sources"])
 def test_a_granted_file_outside_the_incoming_folder_is_left_out(work, root):
     """The list can grant it, but it has no place in the new folder, and nothing may be written outside that."""
     shutil.copytree(work / "incoming/sources", work / "beside")
@@ -144,16 +144,19 @@ def test_notes_and_records_from_a_refused_source_are_left_out(work):
     change(work, edit)
     assert prepare(work)[0] == 0
     assert b"SECRET" not in everything(work / "project/pack")
-    assert "unused" in [s["id"] for s in json.loads((work / "project/pack/manifest.json").read_text())["subjects"]]
+    assert b"unused" not in everything(work / "project/pack")
 
 
-@pytest.mark.parametrize("by", ["path", "copy"])
+@pytest.mark.parametrize("by", ["path", "copy", "link"])
 def test_a_refused_section_of_a_granted_file_stops_it(work, by):
     def edit(m, e):
         new = dict(e["census-rule"], entry_id="private-part", anchor="private-part", assertions=[])
         if by == "copy":
             shutil.copy(work / "incoming/sources" / new["relative_path"], work / "incoming/sources/other.md")
             new["relative_path"] = "other.md"
+        elif by == "link":
+            (work / "incoming/sources/other.md").symlink_to(work / "incoming/sources" / new["relative_path"])
+            new.update(relative_path="other.md", revision="0" * 64)
         else:
             new["relative_path"] = "./" + new["relative_path"]
         m["entries"].append(new)
@@ -173,6 +176,46 @@ def test_the_report_names_sections_without_a_grant_in_a_copied_file(work):
     assert code == 0 and out["other_sections"]["sources/pkc/decisions/census.md"] == ["budget"]
 
 
+def test_a_granted_section_without_a_table_is_not_called_ungranted(work):
+    """Its file is copied, because other sections of it can be used."""
+    change(work, lambda m, e: e["registration-status-lifecycle"].update(kind="rows"))
+    code, out = prepare(work)
+    assert code == 0 and ("registration-status-lifecycle", "no-table") in [(r["entry_id"], r["reason"]) for r in out["refusals"]]
+    assert "registration-status-lifecycle" not in json.dumps(out["other_sections"])
+
+
+def test_a_refused_entry_can_lack_fields(work):
+    def edit(m, e):
+        for k in ("assertions", "root", "relative_path", "revision", "anchor"):
+            del e["restricted-policy"][k]
+    change(work, edit)
+    code, out = prepare(work)
+    assert code == 0 and [r["entry_id"] for r in out["refusals"]] == ["restricted-policy"]
+
+
+@pytest.mark.parametrize("bad", [
+    {"refused": None}, {"refused": [{"entry_id": "a", "reason": "SECRET", "ref": "ref_" + "0" * 16}]}, {"refused": [{"entry_id": "a", "reason": "symlink", "ref": "SECRET"}]},
+    {"refused": [{"entry_id": "a", "reason": "symlink", "ref": "ref_" + "0" * 16, "note": "SECRET"}]}, {"refused": ["SECRET"]}, {"schema_version": 1}, {"schema_version": 3}])
+def test_a_changed_list_of_refused_sources_is_an_error(work, bad):
+    assert prepare(work)[0] == 0
+    f = work / "project/pack/manifest.json"
+    m = json.loads(f.read_text()) | bad
+    f.write_text(json.dumps({k: v for k, v in m.items() if v is not None}))
+    for command, more in (("ingest", ()), ("render", ("--out", "x.md")), ("seal", ("--review", "../incoming/review", "--state", "s"))):
+        code, out = pack(work, command, "pack", *more)
+        assert (code, out["error"]) == (2, "invalid-manifest") and "SECRET" not in json.dumps(out)
+    (work / "project/pack").rename(work / "first")
+    assert pack(work, "prepare", "../first", "--out", "pack")[1]["error"] == "invalid-manifest"
+
+
+def test_names_that_are_one_file_on_many_disks_stop_it():
+    from core import prepare as P
+    P._check_names({"a/note.md": b"1", "a/Note.md": b"1", "b/note.md": b"2"})
+    for one, two in (("note.md", "Note.md"), ("caf\u00e9.md", "cafe\u0301.md")):
+        with pytest.raises(P.PrepareError, match="names-too-similar"):
+            P._check_names({one: b"1", two: b"2"})
+
+
 def test_it_never_replaces_or_adds_to_a_folder(work):
     for name in ("empty", "link"):
         (work / name).mkdir() if name == "empty" else (work / name).symlink_to("nowhere")
@@ -189,9 +232,20 @@ def test_the_incoming_folder_must_be_out_of_the_project(work):
     assert (code, out["error"]) == (2, "incoming-in-the-project")
 
 
+def test_a_link_in_the_project_does_not_hide_where_the_incoming_folder_is(work):
+    (work / "project/in").symlink_to(work / "incoming")
+    code, out = pack(work, "prepare", "in", "--out", "pack")
+    assert (code, out["error"]) == (2, "incoming-in-the-project") and not (work / "project/pack").exists()
+
+
+def test_a_missing_parent_folder_is_not_made(work):
+    refuse(work, "output-parent-missing", out="made/../pack")
+    refuse(work, "output-parent-missing", out="made/pack")
+
+
 def test_the_source_list_is_the_one_of_the_project_with_the_new_folder(work):
     code, out = prepare(work, out="../outside")
-    assert (code, out["error"]) == (2, "evidence-not-in-a-project") and not (work / "outside").exists()
+    assert (code, out["error"]) == (2, "output-not-in-a-project") and "--out" in out["note"] and not (work / "outside").exists()
     wide = work / "incoming/wide.json"
     wide.write_text(json.dumps(LOCKED))
     refuse(work, "scope-not-the-project-list", "--scope", str(wide))

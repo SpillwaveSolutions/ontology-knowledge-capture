@@ -24,6 +24,9 @@ DATE_FIELDS = ("date", "decided", "decision_date", "meeting_date", "created", "u
 PIN_KEYS = ("family", "source_id", "relative_path", "revision", "anchor")
 
 
+REASONS = frozenset({"not-granted", "path-escape", "symlink", "missing-file", "sha256-mismatch", "anchor-missing", "malformed-table", "no-table"})
+
+
 class Refusal(Exception):
     def __init__(self, code: str, entry: dict):
         self.code = code
