@@ -11,9 +11,10 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT), str(ROOT / "src")]
+sys.path[:0] = [str(ROOT), str(ROOT / "src"), str(ROOT / "tests")]
 
 from conformance import outputs as O  # noqa: E402
+from git_project import commit_list  # noqa: E402
 from core import cli  # noqa: E402
 from core.ingest import InvalidClaims, check_reviewable, ingest  # noqa: E402
 from core.members import count  # noqa: E402
@@ -674,7 +675,8 @@ def test_no_header_no_date():
 def test_the_commands_accept_the_pack(tmp_path):
     shutil.copytree(FIX, tmp_path / "pack")
     subprocess.run([sys.executable, "pack/pack.py", "."], cwd=tmp_path, check=True)
-    src = ["--manifest", "manifest.json", "--scope", "scope.json", "--fixture-root", "pack"]
+    commit_list(tmp_path, json.loads((tmp_path / "scope.json").read_text()))
+    src = ["--manifest", "manifest.json", "--fixture-root", "pack"]
     for args in (["render", *src, "--out", "review/ontology.md"], ["seal", *src, "--review", "review", "--state", "state"]):
         if args[0] == "seal":
             (tmp_path / "review/dispositions.json").write_text('{"dispositions": []}')

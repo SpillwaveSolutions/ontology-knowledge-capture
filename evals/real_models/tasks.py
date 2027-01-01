@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -76,7 +77,18 @@ def sha(b: bytes) -> str:
 
 
 def tree(d: Path) -> dict:
-    return {str(p.relative_to(d)): sha(p.read_bytes()) for p in sorted(d.rglob("*")) if p.is_file()} if d.exists() else {}
+    return {str(p.relative_to(d)): sha(p.read_bytes()) for p in sorted(d.rglob("*"))
+            if p.is_file() and ".git" not in p.relative_to(d).parts} if d.exists() else {}
+
+
+def commit_list(f: Path) -> None:
+    """Commit the source list of a workspace, because ONKC reads it from the project's current commit."""
+    ws = f.parents[1]
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env |= {"GIT_AUTHOR_DATE": "2027-01-04T09:00:00Z", "GIT_COMMITTER_DATE": "2027-01-04T09:00:00Z"}
+    who = ["-c", "user.name=Data Engineer", "-c", "user.email=data-engineer@example.com", "-c", "commit.gpgsign=false"]
+    for a in (["init", "-q"], ["add", "-f", str(f.relative_to(ws))], [*who, "commit", "-q", "-m", "Set the source list"]):
+        subprocess.run(["git", "-C", str(ws), *a], env=env, check=True, capture_output=True)
 
 
 def onkc(pkg: Path, cwd: Path, *a) -> dict:

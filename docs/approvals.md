@@ -34,11 +34,11 @@ If the Mac is lost, remove the key from the list on each computer that has one. 
 ## Approve a revision
 
 ```bash
-onkc approve --repository owner/name --pr 7 --path packs/enrollment --scope evidence-scope.json \
+onkc approve --repository owner/name --pr 7 --path packs/enrollment \
   --fixture-root evidence --state .onkc --steward <id> --key <key file>
 ```
 
-1. ONKC reads `manifest.json`, `review/dispositions.json` and `review/ontology.md` in `--path` from GitHub, at the latest commit of the pull request. It takes the sources from the local evidence folder, where each must have the hash that the revision names.
+1. ONKC reads `manifest.json`, `review/dispositions.json` and `review/ontology.md` in `--path` from GitHub, at the latest commit of the pull request. It takes the sources from the local evidence folder, where each must have the hash that the revision names and a grant in the [source list](source-list.md) of the project that holds that folder.
 2. It stops here if the review document differs from the claims, a conflict is open, the steward or key is not on the list, or the pull request is closed or comes from a fork.
 3. It opens the review document at that commit in the browser, and a window with the repository, pull request, author, target branch, folder, full commit, full fingerprint, title and row tables. The buttons are Cancel (the default), Return for changes, and Approve.
 4. After a click on Approve or Return for changes, macOS asks for Touch ID. Without a touch, ONKC stops after two minutes and says that nothing was approved. The Touch ID window can stay open then, because it belongs to macOS. Click Cancel in it.

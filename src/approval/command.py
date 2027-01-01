@@ -16,10 +16,11 @@ from urllib.parse import quote
 
 from core import signed, stewards
 from core.ingest import InvalidClaims, NoEvidence, check_reviewable, ingest
-from core.pipeline import load_json, records_for
+from core.pipeline import records_for
 from core.snapshot import DispositionError, seal
 from core.sources import EvidenceScope
 from core.store import Store, StoreError, check_document
+from core.trust import load_scope
 
 from . import github, touch, window
 
@@ -143,7 +144,8 @@ def _approve(a) -> dict:
     if not _writable(Path(a.state).absolute()):
         raise Stop("state-folder-not-writable")
     pr = github.pull(a.repository, a.pr)
-    snap, cand = _revision(pr, folder, EvidenceScope.from_json(load_json(Path(a.scope))), Path(a.fixture_root))
+    scope, source = load_scope(a.scope, Path(a.fixture_root))
+    snap, cand = _revision(pr, folder, scope, Path(a.fixture_root))
     _check_setup(a, pr, snap["digest"])
 
     document = "/".join(x for x in (folder, "review/ontology.md") if x)
@@ -162,7 +164,7 @@ def _approve(a) -> dict:
     if now["head"] != pr["head"]:
         raise Stop("stale-head")
     store = Store(Path(a.state))
-    store.put(snap)
+    store.put(snap | ({"scope_source": source} if source else {}))
     store.add_signed(rec, now)
     out = {"envelope": "onkc.approve/1", "decision": decision, "snapshot_digest": snap["digest"], "refusals": cand["refusals"],
            "approval" if decision == "approved" else "signed_decision": signed.summary(st)}

@@ -10,9 +10,10 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT), str(ROOT / "src")]
+sys.path[:0] = [str(ROOT), str(ROOT / "src"), str(ROOT / "tests")]
 
 from conformance import outputs as O  # noqa: E402
+from git_project import commit_list  # noqa: E402
 from core.ingest import ingest  # noqa: E402
 from core.okf import record_to_markdown  # noqa: E402
 from core.pipeline import load_json  # noqa: E402
@@ -44,10 +45,11 @@ def records(pack):
 
 def onkc(tmp_path, pack, command, *args, grants=None):
     scope = json.loads((O.CON / "evidence-scope.json").read_text())
-    (tmp_path / "scope.json").write_text(json.dumps(dict(scope, grants=scope["grants"] if grants is None else grants)))
+    shutil.copytree(O.FIX, tmp_path / "pack", ignore=shutil.ignore_patterns("expected"), dirs_exist_ok=True)
+    commit_list(tmp_path, dict(scope, grants=scope["grants"] if grants is None else grants))
     (tmp_path / "manifest.json").write_text(json.dumps(pack))
-    r = subprocess.run([sys.executable, str(ROOT / "scripts/onkc"), command, "--manifest", "manifest.json", "--scope", "scope.json",
-                        "--fixture-root", str(O.FIX), *args], cwd=tmp_path, capture_output=True, text=True)
+    r = subprocess.run([sys.executable, str(ROOT / "scripts/onkc"), command, "--manifest", "manifest.json",
+                        "--fixture-root", "pack", *args], cwd=tmp_path, capture_output=True, text=True)
     assert "Traceback" not in r.stderr, r.stderr
     return r.returncode, json.loads(r.stdout)
 

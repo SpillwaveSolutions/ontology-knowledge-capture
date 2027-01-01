@@ -55,7 +55,8 @@ class Store:
         p = self.root / "snapshots" / f"{d}.json"
         data = json.dumps(snap, sort_keys=True, ensure_ascii=False, indent=1)
         if p.exists():
-            if p.read_text(encoding="utf-8") != data:
+            # The commit of the source list is a note, not content: a squash or a rebase changes it.
+            if not _same(p.read_text(encoding="utf-8"), data):
                 raise StoreError("a sealed snapshot is immutable")
             return d
         p.write_text(data, encoding="utf-8")
@@ -227,6 +228,15 @@ class Store:
             check_document(snap)
             check_tables(snap, rec["statement"])
         return snap, approval
+
+
+def _same(old: str, new: str) -> bool:
+    """Do two stored snapshots hold the same version?"""
+    try:
+        a, b = ({k: v for k, v in json.loads(x).items() if k != "scope_source"} for x in (old, new))
+    except (ValueError, AttributeError):  # a damaged file
+        return False
+    return a == b
 
 
 def check_document(snap: dict) -> None:

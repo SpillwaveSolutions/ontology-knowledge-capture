@@ -1,6 +1,6 @@
 ---
 name: onkc
-description: Capture, review, resolve and export a pinned ontology from DEKC and PKC evidence (ONKC). Use it to check an evidence pack against its trusted scope file and report refused sources, to make an ontology revision for review, to say who or what an approved ontology counts for a purpose and date, or to export an approved ontology. A request that only mentions an ontology, or that works on other files, does not need it.
+description: Capture, review, resolve and export a pinned ontology from DEKC and PKC evidence (ONKC). Use it to check an evidence pack against its source list and report refused sources, to make an ontology revision for review, to say who or what an approved ontology counts for a purpose and date, or to export an approved ontology. A request that only mentions an ontology, or that works on other files, does not need it.
 ---
 
 # Ontology Knowledge Capture
@@ -16,23 +16,24 @@ is a decision that a steward signs with their own key.
 
 ```bash
 ONKC="<full path of this plugin>/scripts/onkc"
-# 1. Admit authorized, pinned claims. The scope file is trusted config, never the pack.
-"$ONKC" ingest --manifest pack/manifest.json --scope evidence-scope.json --fixture-root pack
+# 1. Admit authorized, pinned claims. ONKC reads the source list, onkc/evidence-scope.json, from the current commit of the Git
+#    project that holds the pack. It uses no other list.
+"$ONKC" ingest --manifest pack/manifest.json --fixture-root pack
 # 2. Render the candidate review document (OKF Markdown with Mermaid views) for a PR.
 #    --out is the path the user asked for, outside the evidence folder. render makes the
 #    folder and never replaces another file.
-"$ONKC" render --manifest pack/manifest.json --scope evidence-scope.json --fixture-root pack \
+"$ONKC" render --manifest pack/manifest.json --fixture-root pack \
   --dispositions review/dispositions.json --out <path the user asked for>
 # 3. Seal the reviewed revision. Sealing does not approve it. --review is the reviewer's folder, with
 #    dispositions.json and the reviewed ontology.md. seal does not compare that ontology.md with the claims, so
 #    compare it first with the file that a successful step 2 wrote. If they differ, ask the user before you seal.
 #    If the folder has no ontology.md, ask before you put the file from step 2 there.
-"$ONKC" seal --manifest pack/manifest.json --scope evidence-scope.json --fixture-root pack \
+"$ONKC" seal --manifest pack/manifest.json --fixture-root pack \
   --review review --state .onkc
 # 4. Ask the steward to approve the revision in an open pull request. This opens a window and then a Touch ID prompt on
 #    their Mac. Run it only if the steward asked for it now and says that they are at that Mac. --path is the folder in the
 #    repository that holds manifest.json and review/. Give the command 15 minutes, or run it in the background.
-"$ONKC" approve --repository <owner/name> --pr <number> --path <folder in the repository> --scope evidence-scope.json \
+"$ONKC" approve --repository <owner/name> --pr <number> --path <folder in the repository> \
   --fixture-root pack --state <state folder> --steward <id> --key <key file>
 #    Test only: replay one review event. It works only in a state folder that was made with `seal --test-state`. Never
 #    use --test-state unless the user asks for a test.
@@ -90,10 +91,15 @@ Rules for the agent:
   because the document does not name what was left out. The reasons `invalid-value`, `unknown-predicate` and `replaces-loop` are about one claim
   of a granted source, not about a refused source. `no-table`, `malformed-table` and `anchor-missing` mean that the granted section could not be read as
   the manifest says, not that it is empty. To read a source yourself, open only files that the
-  scope file grants, and the reviewer's own ontology.md and dispositions.json.
+  source list grants, and the reviewer's own ontology.md and dispositions.json.
 - Never open, search or hash a refused source, and never repeat, paraphrase or hint at what it says. The
   manifest's `assertions` hold claims drafted from every source, refused ones too, so don't open the manifest either. Passing its path to a command is fine.
   If the user asks what a refused source says, tell them that it is refused and why.
+- Never write, change or commit the source list, and never copy the pack to another project to get another list. If a source that the user needs
+  is refused, tell them: the person who decides on source access adds it and commits it.
+- `scope_source` names the commit, author and date of the last change to the source list. Give them when you hand over a document or a sealed version.
+- Errors that start with `scope-`, and `evidence-not-in-a-project`: there is no source list that counts, so nothing was read. Report the `note` and the
+  `expected` path, and stop.
 - Error `no-evidence`, or exit code 3 from `ingest`: no claim was admitted. Report the refusals. There is no document.
 - Error `invalid-claims`: the manifest has a claim that ONKC cannot use. Report the predicate and the entry. A loop has no entry: report the rule in `subject`. Do not change or
   remove the claim unless the user agrees.

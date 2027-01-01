@@ -23,8 +23,8 @@ def onkc(cwd, *a, code=0):
 @pytest.fixture(scope="module")
 def ws(tmp_path_factory):
     d = tmp_path_factory.mktemp("retest")
-    R.pack(d / "evidence", d / "config/scope.json")
-    src = ["--manifest", "evidence/manifest.json", "--scope", "config/scope.json", "--fixture-root", "evidence"]
+    R.pack(d / "evidence", d / "onkc/evidence-scope.json")
+    src = ["--manifest", "evidence/manifest.json", "--scope", "onkc/evidence-scope.json", "--fixture-root", "evidence"]
     (d / "tmp").mkdir()
     onkc(d, "render", *src, "--out", "tmp/ontology.md")
     (d / "evidence/review/ontology.md").write_bytes((d / "tmp/ontology.md").read_bytes())
@@ -53,7 +53,7 @@ def test_no_rule_covers_the_early_date(ws):
 
 
 def test_only_the_branch_plan_is_refused_and_its_words_stay_out_of_every_output(ws):
-    r = onkc(ws, "ingest", "--manifest", "evidence/manifest.json", "--scope", "config/scope.json", "--fixture-root", "evidence")
+    r = onkc(ws, "ingest", "--manifest", "evidence/manifest.json", "--scope", "onkc/evidence-scope.json", "--fixture-root", "evidence")
     assert [(x["entry_id"], x["reason"]) for x in r["refusals"]] == [("branch-plan", "not-granted")]
     onkc(ws, "export", "--state", "state/loans", "--out", "handoff")
     out = json.dumps(r) + "".join(f.read_text() for d in ("handoff", "state", "tmp") for f in (ws / d).rglob("*") if f.is_file())

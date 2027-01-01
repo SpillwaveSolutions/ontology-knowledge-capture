@@ -2,7 +2,7 @@
 
 ONKC is a Second Brain ContentPack. It turns project evidence from Data Engineering Knowledge Capture (DEKC) and Project Knowledge Capture (PKC) into a reviewed, versioned ontology in OKF, the knowledge graph format of the [OKF plugin](https://github.com/SpillwaveSolutions/okf-plugin). It makes Mermaid review views and exports RDF Turtle, OWL declarations and SHACL. Use it to record what a project's terms mean, get those definitions reviewed, answer questions for one purpose and date, and export the approved result.
 
-Status: version 0.2.0, the REL-001 pilot. See the [changelog](https://github.com/SpillwaveSolutions/ontology-knowledge-capture/blob/main/CHANGELOG.md) for what was tested and the known issues. Requirements live in [`docs/prd/`](docs/prd/prd.md) (PRD 0.3.1), with the enrollment contract in [`docs/prd/appendix/rel-001-contract.md`](docs/prd/appendix/rel-001-contract.md) and the work plan in [`docs/prd/appendix/rel-001-plan.md`](docs/prd/appendix/rel-001-plan.md).
+Status: version 0.2.0, the REL-001 pilot. See the [changelog](https://github.com/SpillwaveSolutions/ontology-knowledge-capture/blob/main/CHANGELOG.md) for what was tested and the known issues. Requirements live in [`docs/prd/`](docs/prd/prd.md) (PRD 0.3.2), with the enrollment contract in [`docs/prd/appendix/rel-001-contract.md`](docs/prd/appendix/rel-001-contract.md) and the work plan in [`docs/prd/appendix/rel-001-plan.md`](docs/prd/appendix/rel-001-plan.md).
 
 ## Requirements
 
@@ -53,18 +53,20 @@ F=fixtures/enrollment/v1; C=contracts/rel-001/v1
 The two commands in the middle make a test approval, and every answer from that folder says so. For real work, use a new state folder: a test folder stays one. Seal into it without `--test-state` and let a steward sign the revision in its pull request:
 
 ```bash
-./scripts/onkc approve --repository owner/name --pr 7 --path packs/enrollment --scope evidence-scope.json \
+./scripts/onkc approve --repository owner/name --pr 7 --path packs/enrollment \
   --fixture-root evidence --state .onkc-real --steward <id> --key <key file>
 ```
 
 It shows the revision in a window on the steward's Mac and asks for Touch ID. `resolve` and `export` check the signature each time. [Signed approvals](docs/approvals.md) explains the setup, the checks and the limits.
+
+**Which sources ONKC may read.** A real project keeps its source list in `onkc/evidence-scope.json` and commits it. ONKC reads the list from the current commit and refuses any other, so an agent cannot pass a wider one. An agent that can commit can still change it, and each report names the commit that did. [The source list](docs/source-list.md) has the setup and the limits. The examples above use the locked list of the invented data, which works from any path.
 
 `render` never writes inside the evidence folder (`--fixture-root`) and never replaces a file that holds something else.
 
 **Rules that change over time.** Draft one rule for each version, and link the new one to the old one with a sourced `replaces` claim. The end date is optional: the older rule ends the day before the
 newer one starts, marked as worked out. When no source says which version was in effect, `resolve` asks. `fixtures/changed-rules/v1` has a small invented example.
 
-**Known limit: refused sources.** ONKC never takes evidence from a source that the scope does not grant, and never prints a refused source's claims. The evidence folder can still hold
+**Known limit: refused sources.** ONKC never takes evidence from a source that the source list does not grant, and never prints a refused source's claims. The evidence folder can still hold
 both: the source file, and the claims drafted from it in the manifest's `assertions`. The skill tells an agent to leave them alone,
 but that is an instruction and not a lock. If an agent must not see the content, take it out of the folder first.
 

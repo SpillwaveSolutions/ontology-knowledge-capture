@@ -11,8 +11,8 @@ from .okf import write_records
 from .pipeline import load_json, records_for, seal_revision
 from .resolve import compare, resolve
 from .review import ReviewSource, decide
-from .sources import EvidenceScope
 from .store import Store, StoreError
+from .trust import load_scope
 
 
 def _print(obj) -> None:
@@ -36,7 +36,7 @@ def main(argv=None) -> int:
 
     def src_args(p):
         p.add_argument("--manifest", required=True)
-        p.add_argument("--scope", required=True, help="trusted evidence-scope.json (never from the pack)")
+        p.add_argument("--scope", help="the project's own source list, onkc/evidence-scope.json. ONKC finds it without this option and refuses any other")
         p.add_argument("--fixture-root", required=True)
 
     p = sub.add_parser("ingest", help="admit authorized, pinned claims as candidates")
@@ -73,14 +73,15 @@ def main(argv=None) -> int:
 
     a = ap.parse_args(argv)
     if a.cmd in ("ingest", "seal"):
-        scope = EvidenceScope.from_json(load_json(Path(a.scope)))
+        scope, source = load_scope(a.scope, Path(a.fixture_root))
+        named = {"scope_source": source} if source else {}
     if a.cmd == "ingest":
         cand = ingest(load_json(Path(a.manifest)), Path(a.fixture_root), scope)
         if a.records_out and cand["claims"]:
             check_reviewable(cand)
             disp = load_json(Path(a.dispositions))["dispositions"] if a.dispositions else []
             write_records(records_for(cand, disp), Path(a.records_out))
-        _print({k: v for k, v in cand.items() if k != "rows"})
+        _print({k: v for k, v in cand.items() if k != "rows"} | named)
         return 0 if cand["claims"] else 3
     if a.cmd == "seal":
         snap = seal_revision(Path(a.manifest), Path(a.review), Path(a.fixture_root), scope)
@@ -89,10 +90,10 @@ def main(argv=None) -> int:
         except StoreError as e:
             _print(_not_a_test_state(a.state, str(e)))
             return 2
-        store.put({k: snap[k] for k in ("envelope", "digest", "manifest", "blocked", "rows")})
+        store.put({k: snap[k] for k in ("envelope", "digest", "manifest", "blocked", "rows")} | named)
         _print({"envelope": "onkc.sealed/1", "digest": snap["digest"], "blocked": snap["blocked"],
                 "refusals": snap["candidates"]["refusals"], "approved": False,
-                "test_state": store.test})
+                "test_state": store.test} | named)
         return 0
     if a.cmd == "review":
         store = Store(Path(a.state))

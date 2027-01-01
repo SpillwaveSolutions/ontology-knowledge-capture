@@ -29,7 +29,7 @@ def mods():
             sys.modules[n] = old[n]
 
 
-SRC = "--manifest evidence/manifest.json --scope config/scope.json --fixture-root evidence"
+SRC = "--manifest evidence/manifest.json --scope onkc/evidence-scope.json --fixture-root evidence"
 ASK = "resolve --state state/loans --term 'active borrower'"
 REM = f"{ASK} --purpose loan-reminders --as-of"
 RENDER, SEAL = f"render {SRC} --out drafts/loans.md", f"seal {SRC} --review evidence/review --state state/loans"
