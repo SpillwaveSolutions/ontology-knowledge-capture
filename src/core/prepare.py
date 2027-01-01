@@ -28,7 +28,7 @@ NOTES = {
                                "Keep it out of the project, in a place that the agent cannot read.",
     "refused-section-in-a-granted-file": "A granted file also holds a section that the manifest lists and that has no grant for the file as it is now. ONKC cannot "
                                          "cut it out, because a grant names the hash of the whole file. Grant the section too, or put it in a file of its own "
-                                         "and then pin and grant the changed file again.",
+                                         "and remove its old entry, then pin and grant the changed file again.",
 }
 # Any other field is left out, because nothing checks what it says.
 TOP = ("fixture_id", "revision_label", "ontology_id")
@@ -66,10 +66,11 @@ def prepare(manifest_path: Path, incoming: Path, out: Path, given: str | None) -
     manifest, files = select(given_manifest, incoming, scope)
     if not manifest["entries"]:
         raise NoEvidence(manifest["refused"])
+    more = {n: found for n, d in files.items() if (found := _other_sections(n, d, scope))}
     _write(out, files | {"manifest.json": (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode()})
     return {"envelope": "onkc.prepared/1", "out": str(out), "manifest": str(out / "manifest.json"), "files": sorted(files),
             "refusals": manifest["refused"], "records_left_out": len(given_manifest["subjects"]) - len(manifest["subjects"]),
-            "other_sections": {n: more for n, d in files.items() if (more := _other_sections(n, d, scope))}} | ({"scope_source": source} if source else {})
+            "other_sections": more} | ({"scope_source": source} if source else {})
 
 
 def _reached_in(path: Path, folder: Path) -> bool:
@@ -136,7 +137,8 @@ def _other_sections(name: str, data: bytes, scope: EvidenceScope) -> list[str]:
     text, known = data.decode("utf-8"), _granted(name, data, scope)
     for a in tuple(known):
         known |= {m.group(2) for m in map(ANCHOR_RE.match, (section(text, a) or "").splitlines()) if m}
-    return [m.group(2) for m in map(ANCHOR_RE.match, text.splitlines()) if m and m.group(2) not in known]
+    anchors = [m.group(2) for m in map(ANCHOR_RE.match, text.splitlines()) if m]
+    return [a for a in dict.fromkeys(anchors) if a not in known or anchors.count(a) > 1]  # a grant covers only the first of two
 
 
 def _is_copied(e: dict, incoming: Path, files: dict[str, bytes], scope: EvidenceScope) -> bool:
@@ -145,7 +147,7 @@ def _is_copied(e: dict, incoming: Path, files: dict[str, bytes], scope: Evidence
         path = incoming / e["root"] / e["relative_path"]
     except (KeyError, TypeError):
         path = incoming / "no path"
-    found = path.exists()
+    found = path.is_file()
     for name, data in files.items():
         if sha256_hex(data) == e.get("revision") or found and os.path.samefile(path, incoming / name):
             if e.get("anchor") not in _granted(name, data, scope):

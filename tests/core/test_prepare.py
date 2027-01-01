@@ -217,6 +217,30 @@ def test_an_outdated_grant_without_an_entry_is_reported(work):
     assert prepare(work)[1]["other_sections"]["sources/x.md"] == ["b"]
 
 
+def test_a_second_section_with_a_granted_anchor_is_reported(work):
+    f = work / "incoming/sources/x.md"
+    two_sections(work, [], [])
+    f.write_text("# A {#a}\n\ntext\n\n# Other {#a}\n\nSECRET\n")
+    sha = sha256_hex(f.read_bytes())
+    scope = json.loads(json.dumps(LOCKED))
+    scope["grants"].append(dict(scope["grants"][0], relative_path="x.md", anchor="a", revision=sha))
+    commit_list(work / "project", scope)
+    grant = scope["grants"][-1]
+    change(work, lambda m, e: m["entries"].append(dict(e["census-rule"], entry_id="x", sha256=sha, **grant)))
+    assert prepare(work)[1]["other_sections"]["sources/x.md"] == ["a"]
+
+
+def test_a_damaged_grant_leaves_no_folder(work):
+    from core import prepare as P
+    sha = two_sections(work, [("x.md", "a", None)], [("x.md", "a", None)])
+    scope = json.loads((work / "project/onkc/evidence-scope.json").read_text())
+    scope["grants"].append(dict(scope["grants"][-1], root=7, revision=sha["x.md"]))
+    commit_list(work / "project", scope)
+    with pytest.raises(TypeError):
+        P.prepare(work / "incoming/manifest.json", work / "incoming", work / "project/pack", None)
+    assert sorted(os.listdir(work / "project")) == [".git", "onkc"]
+
+
 def test_a_granted_section_without_an_entry_is_not_called_ungranted(work):
     two_sections(work, [("x.md", "a", None), ("x.md", "b", None)], [("x.md", "a", None)])
     assert "sources/x.md" not in prepare(work)[1]["other_sections"]
@@ -228,7 +252,7 @@ def test_a_grant_in_another_file_does_not_cover_a_refused_section(work):
     assert refuse(work, "refused-section-in-a-granted-file")["entries"] == ["bad"]
 
 
-@pytest.mark.parametrize("edit", [{"relative_path": None}, {"root": "wrong"}])
+@pytest.mark.parametrize("edit", [{"relative_path": None}, {"relative_path": "."}, {"root": "wrong"}])
 def test_a_refused_entry_that_leads_to_no_file_can_still_mean_a_copied_section(work, edit):
     two_sections(work, [("x.md", "a", None)], [("x.md", "a", None)])
     change(work, lambda m, e: m["entries"].append({k: v for k, v in (dict(e["x.md-a"], entry_id="bad", anchor="b", revision=OLD) | edit).items() if v}))

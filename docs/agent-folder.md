@@ -34,9 +34,9 @@ Entry IDs are copied as they are. Do not put anything confidential in one.
 
 A grant names one section, but it also names the hash of the whole file, and ONKC checks that hash each time. It therefore cannot cut a section out.
 
-- If the manifest lists a section of a copied file and no grant names it for the file as it is now, `prepare` stops with `refused-section-in-a-granted-file` and writes nothing. This also happens when a file changed and only some of its grants were updated. Grant the section too, or put it in a file of its own, and then pin and grant the changed file again.
+- If the manifest lists a section of a copied file and no grant names it for the file as it is now, `prepare` stops with `refused-section-in-a-granted-file` and writes nothing. This also happens when a file changed and only some of its grants were updated. Grant the section too, or put it in a file of its own and remove its old entry, then pin and grant the changed file again. A section inside a granted section needs its own grant if the manifest lists it.
 - If a refused entry leads to no file, `prepare` also stops when a copied file has a section with the same anchor and no grant.
-- If a copied file has another anchored section without a grant, and the manifest does not list it, the file is copied, and `other_sections` names that section. Text without an anchor is not reported.
+- If a copied file has another anchored section without a grant, and the manifest does not list it, the file is copied, and `other_sections` names that section. If two sections have the same anchor, a grant covers only the first, and `other_sections` names the anchor. Text without an anchor is not reported.
 
 A sealed version also keeps the whole file for each row table, because ONKC checks the rows against it. The file is in the state folder, not in an export.
 
