@@ -4,11 +4,11 @@ kind: "prd"
 schema: "prd-forge/prd-root@1"
 title: "Ontology Knowledge Capture PRD"
 status: "draft"
-updated: "2026-12-30"
+updated: "2027-01-01"
 domain: "Enterprise data semantics"
 product: "Ontology Knowledge Capture (ONKC)"
 slug: "ontology-knowledge-capture"
-version: "0.3.1"
+version: "0.3.2"
 owner: "Rick Hightower, product sponsor"
 stakeholders: ["Data engineering", "Domain stewardship", "Agent-enabled analytics"]
 created: "2026-12-18"
@@ -91,7 +91,7 @@ What an approver needs from every section, then each field of this document.
 
 None.
 
-**Version:** 0.3.1
+**Version:** 0.3.2
 
 **Owner:** Rick Hightower, product sponsor
 
