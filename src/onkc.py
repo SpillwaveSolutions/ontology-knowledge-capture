@@ -40,7 +40,7 @@ def write_new(path: Path, data: bytes) -> bool:
 
 
 def main(argv=None) -> int:
-    from core.ingest import InvalidClaims, NoEvidence
+    from core.ingest import InvalidClaims, ManifestError, NoEvidence
     from core.members import InvalidRowDate
     from core.snapshot import DispositionError
     from core.trust import ScopeError
@@ -48,6 +48,11 @@ def main(argv=None) -> int:
         return _main(sys.argv[1:] if argv is None else argv)
     except ScopeError as e:
         _print(e.report())
+        return 2
+    except ManifestError as e:
+        _print({"envelope": "onkc.error/1", "error": "invalid-manifest", "reason": str(e),
+                "note": "Nothing was written. An entry ID must be text. ONKC reads manifest versions 1 and 2. Only `prepare` writes version 2, with the list of refused sources. "
+                        "If that list was changed by hand, make the folder again with `prepare`."})
         return 2
     except InvalidClaims as e:
         _print({"envelope": "onkc.error/1", "error": "invalid-claims", "refusals": e.refusals,

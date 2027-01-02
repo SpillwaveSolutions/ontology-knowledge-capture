@@ -15,7 +15,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from core import signed, stewards
-from core.ingest import InvalidClaims, NoEvidence, check_reviewable, ingest
+from core.ingest import InvalidClaims, ManifestError, NoEvidence, check_reviewable, ingest
 from core.pipeline import records_for
 from core.snapshot import DispositionError, seal
 from core.sources import EvidenceScope
@@ -55,7 +55,7 @@ def _revision(pr: dict, folder: str, scope: EvidenceScope, evidence: Path) -> tu
         check_reviewable(cand)
         records = records_for(cand, given["dispositions"])
         snap = seal(cand, records, scope, {"review/ontology.md": raw["review/ontology.md"]})
-    except (InvalidClaims, NoEvidence, DispositionError):
+    except (InvalidClaims, ManifestError, NoEvidence, DispositionError):
         raise  # onkc.main explains these
     except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
         raise Stop("unreadable-revision")

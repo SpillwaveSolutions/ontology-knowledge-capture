@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 from .canon import digest, jcs
-from .sources import MalformedTable, EvidenceScope, Refusal, SourceReader, table, open_pinned, pin_of
+from .sources import REASONS, EvidenceScope, MalformedTable, Refusal, SourceReader, open_pinned, pin_of, table
 
 # Predicates that hold one value per subject. Distinct values on one subject form a conflict group.
 SINGLE_VALUED = frozenset({
@@ -33,6 +33,10 @@ class InvalidClaims(ValueError):
     def __init__(self, refusals: list[dict]):
         self.refusals = refusals
         super().__init__("a claim is invalid")
+
+
+class ManifestError(ValueError):
+    """The manifest has a version or a list of refused sources that ONKC does not know."""
 
 
 class NoEvidence(ValueError):
@@ -124,6 +128,36 @@ def conflict_groups(claims) -> list[dict]:
             for (s, p), cs in sorted(groups.items()) if p in SINGLE_VALUED and len({jcs(c["object"]) for c in cs}) > 1]
 
 
+def read_entry(entry: dict, fixture_root: Path, scope: EvidenceScope, reader: SourceReader) -> tuple[str, list[dict]]:
+    """(whole file text, rows) of an entry that ONKC can use, or raise Refusal."""
+    text, body = open_pinned(entry, fixture_root, scope, reader, with_text=True)
+    try:
+        found = table(body) if entry["kind"] == "rows" else []
+    except MalformedTable:
+        raise Refusal("malformed-table", entry)
+    if found is None:
+        raise Refusal("no-table", entry)
+    return text, found
+
+
+def refused_before(manifest: dict) -> list[dict]:
+    """The sources that `prepare` left out of this folder. Only its manifests, version 2, have this list."""
+    version, refused = manifest.get("schema_version"), manifest.get("refused")
+    if version not in (1, 2):
+        raise ManifestError("unsupported-version")
+    if version == 1 and "refused" not in manifest:
+        return []
+    if version == 1 or not isinstance(refused, list) or not all(map(_refused_row, refused)):
+        raise ManifestError("invalid-refused-list")
+    return [dict(r) for r in refused]
+
+
+def _refused_row(r) -> bool:
+    """The form that Refusal.record writes. The entry ID is the only free text."""
+    return (isinstance(r, dict) and set(r) == {"entry_id", "reason", "ref"} and isinstance(r["entry_id"], (str, type(None)))
+            and isinstance(r["reason"], str) and r["reason"] in REASONS and isinstance(r["ref"], str) and bool(re.fullmatch("ref_[0-9a-f]{16}", r["ref"])))
+
+
 def ingest(manifest: dict, fixture_root: Path, scope: EvidenceScope, reader: SourceReader | None = None,
            drafted_by: str = "extractor") -> dict:
     """Admit every authorized, pinned assertion as a candidate claim.
@@ -133,20 +167,12 @@ def ingest(manifest: dict, fixture_root: Path, scope: EvidenceScope, reader: Sou
     refusal record.
     """
     reader = reader or SourceReader()
-    if manifest.get("schema_version") != 1:
-        raise ValueError("unsupported manifest schema_version")
     claims: dict[str, dict] = {}
-    refusals, pins, rows, scopes = [], {}, {}, set()
+    refusals, pins, rows, scopes = refused_before(manifest), {}, {}, set()
     rules = {s["id"] for s in manifest["subjects"] if s["kind"] == "rule"}
     for entry in manifest["entries"]:
         try:
-            text, body = open_pinned(entry, fixture_root, scope, reader, with_text=True)
-            found = table(body) if entry["kind"] == "rows" else []
-            if found is None:
-                raise Refusal("no-table", entry)
-        except MalformedTable:
-            refusals.append(Refusal("malformed-table", entry).record())
-            continue
+            text, found = read_entry(entry, fixture_root, scope, reader)
         except Refusal as r:
             refusals.append(r.record())
             continue

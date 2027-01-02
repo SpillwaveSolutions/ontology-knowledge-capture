@@ -9,6 +9,7 @@ from pathlib import Path
 from .ingest import check_reviewable, ingest
 from .okf import write_records
 from .pipeline import load_json, records_for, seal_revision
+from .prepare import PrepareError, prepare
 from .resolve import compare, resolve
 from .review import ReviewSource, decide
 from .store import Store, StoreError
@@ -44,6 +45,10 @@ def main(argv=None) -> int:
     p.add_argument("--records-out", help="also write OKF Markdown records here")
     p.add_argument("--dispositions", help="reviewer dispositions.json for the records")
 
+    p = sub.add_parser("prepare", help="copy only the granted sources and their claims to a new folder, before an agent starts")
+    src_args(p)
+    p.add_argument("--out", required=True, help="the new folder, in the project that holds the source list. It must not exist yet")
+
     p = sub.add_parser("seal", help="seal a revision and store its snapshot (does not approve it)")
     src_args(p)
     p.add_argument("--review", required=True, help="folder with ontology.md and dispositions.json")
@@ -72,6 +77,13 @@ def main(argv=None) -> int:
     p.add_argument("--state", required=True)
 
     a = ap.parse_args(argv)
+    if a.cmd == "prepare":
+        try:
+            _print(prepare(Path(a.manifest), Path(a.fixture_root), Path(a.out), a.scope))
+        except PrepareError as e:
+            _print(e.report())
+            return 2
+        return 0
     if a.cmd in ("ingest", "seal"):
         scope, source = load_scope(a.scope, Path(a.fixture_root))
         named = {"scope_source": source} if source else {}

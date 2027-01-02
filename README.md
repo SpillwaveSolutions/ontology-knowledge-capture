@@ -67,8 +67,8 @@ It shows the revision in a window on the steward's Mac and asks for Touch ID. `r
 newer one starts, marked as worked out. When no source says which version was in effect, `resolve` asks. `fixtures/changed-rules/v1` has a small invented example.
 
 **Known limit: refused sources.** ONKC never takes evidence from a source that the source list does not grant, and never prints a refused source's claims. The evidence folder can still hold
-both: the source file, and the claims drafted from it in the manifest's `assertions`. The skill tells an agent to leave them alone,
-but that is an instruction and not a lock. If an agent must not see the content, take it out of the folder first.
+both: the source file, and the claims drafted from it in the manifest's `assertions`. Before you start an agent, run `onkc prepare`. It makes a new folder with only the granted
+sources and their claims, and names each refused source by its ID and a reason. This helps only if the agent cannot reach the original folder: [A folder for the agent](docs/agent-folder.md) has the steps and the limits.
 
 **Known issues**
 
