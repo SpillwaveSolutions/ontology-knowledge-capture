@@ -252,7 +252,7 @@ def test_a_grant_in_another_file_does_not_cover_a_refused_section(work):
     assert refuse(work, "refused-section-in-a-granted-file")["entries"] == ["bad"]
 
 
-@pytest.mark.parametrize("edit", [{"relative_path": None}, {"relative_path": "."}, {"root": "wrong"}])
+@pytest.mark.parametrize("edit", [{"relative_path": None}, {"relative_path": "."}, {"relative_path": "x" * 5000}, {"root": "wrong"}])
 def test_a_refused_entry_that_leads_to_no_file_can_still_mean_a_copied_section(work, edit):
     two_sections(work, [("x.md", "a", None)], [("x.md", "a", None)])
     change(work, lambda m, e: m["entries"].append({k: v for k, v in (dict(e["x.md-a"], entry_id="bad", anchor="b", revision=OLD) | edit).items() if v}))

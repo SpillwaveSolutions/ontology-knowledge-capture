@@ -11,7 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from .canon import digest, jcs, sha256_hex
-from .ingest import ID_RE, KINDS, PREDICATES, claim_id, conflict_groups, valid_object
+from .ingest import ID_RE, KINDS, PREDICATES, ManifestError, claim_id, conflict_groups, valid_object
 
 
 class DispositionError(ValueError):
@@ -26,12 +26,16 @@ def apply_dispositions(candidates: dict, dispositions: list[dict]) -> dict:
     """
     groups = {g["id"]: g for g in candidates["conflicts"]}
     out = {}
-    for d in dispositions:
+    for i, d in enumerate(dispositions):
         g = groups.get(d["conflict_group"])
+        if d["conflict_group"] in out:
+            raise DispositionError(f"dispositions[{i}] is the second one for its conflict group")
         if g is None:
-            raise DispositionError(f"unknown conflict group {d['conflict_group']}")
+            raise DispositionError(f"dispositions[{i}] names an unknown conflict group")
         if d["subject"] != g["subject"] or d["predicate"] != g["predicate"]:
             raise DispositionError(f"disposition does not match group {g['id']}")
+        if len(set(d["credited"])) < len(d["credited"]) or len(set(d["excluded"])) < len(d["excluded"]):
+            raise DispositionError(f"dispositions[{i}] names a claim twice")
         named = set(d["credited"]) | set(d["excluded"])
         if named != set(g["claims"]) or set(d["credited"]) & set(d["excluded"]):
             raise DispositionError(f"disposition must split group {g['id']} exactly")
@@ -52,6 +56,8 @@ def build_records(candidates: dict, dispositions: list[dict]) -> list[dict]:
     recs = {s["id"]: {"id": s["id"], "type": s["type"], "kind": s["kind"], "claims": [], "dispositions": []}
             for s in candidates["subjects"]}
     for c in candidates["claims"]:
+        if c["subject"] not in recs:
+            raise ManifestError("claim-without-record", f"{c['pin']['source_id']}#{c['pin']['anchor']}")
         recs[c["subject"]]["claims"].append(c)
     for d in disp.values():
         recs[d["subject"]]["dispositions"].append(d)

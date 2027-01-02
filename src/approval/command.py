@@ -15,8 +15,9 @@ from pathlib import Path
 from urllib.parse import quote
 
 from core import signed, stewards
+from core.canon import NumberError
 from core.ingest import InvalidClaims, ManifestError, NoEvidence, check_reviewable, ingest
-from core.pipeline import records_for
+from core.pipeline import JsonError, given_dispositions, parse_json, records_for
 from core.snapshot import DispositionError, seal
 from core.sources import EvidenceScope
 from core.store import Store, StoreError, check_document
@@ -50,12 +51,12 @@ def _revision(pr: dict, folder: str, scope: EvidenceScope, evidence: Path) -> tu
 
     raw = {n: read(n) for n in ("manifest.json", "review/dispositions.json", "review/ontology.md")}
     try:
-        manifest, given = (json.loads(raw[n], object_pairs_hook=stewards.no_duplicates) for n in ("manifest.json", "review/dispositions.json"))
+        manifest, given = (parse_json(raw[n], n) for n in ("manifest.json", "review/dispositions.json"))
         cand = ingest(manifest, evidence, scope)
         check_reviewable(cand)
-        records = records_for(cand, given["dispositions"])
+        records = records_for(cand, given_dispositions(given, "review/dispositions.json"))
         snap = seal(cand, records, scope, {"review/ontology.md": raw["review/ontology.md"]})
-    except (InvalidClaims, ManifestError, NoEvidence, DispositionError):
+    except (InvalidClaims, JsonError, ManifestError, NumberError, NoEvidence, DispositionError):
         raise  # onkc.main explains these
     except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
         raise Stop("unreadable-revision")
@@ -109,6 +110,7 @@ def _question(pr: dict, folder: str, snap: dict, cand: dict, steward: str, opene
         f"Folder: {json.dumps(folder) if folder else 'the top folder'}",  # in full, and with a code for each unusual character
         f"Commit: {pr['head']}",
         f"Fingerprint: {snap['digest']}",
+        f"Ontology ID: {json.dumps(snap['manifest']['ontology_id'])}",  # the review document does not show it
         f"Title: \u201c{_line(pr['title'])}\u201d", "",
         f"{len(cand['claims'])} claims, {settled} conflict{'s' * (settled != 1)} settled, {len(cand['refusals'])} refused.",
         f"Row tables: {_tables(snap)}",

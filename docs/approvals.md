@@ -40,7 +40,7 @@ onkc approve --repository owner/name --pr 7 --path packs/enrollment \
 
 1. ONKC reads `manifest.json`, `review/dispositions.json` and `review/ontology.md` in `--path` from GitHub, at the latest commit of the pull request. It takes the sources from the local evidence folder, where each must have the hash that the revision names and a grant in the [source list](source-list.md) of the project that holds that folder.
 2. It stops here if the review document differs from the claims, a conflict is open, the steward or key is not on the list, or the pull request is closed or comes from a fork.
-3. It opens the review document at that commit in the browser, and a window with the repository, pull request, author, target branch, folder, full commit, full fingerprint, title and row tables. It also shows the project of the source list and who last changed the list, with a warning if that project is inside another repository. The buttons are Cancel (the default), Return for changes, and Approve.
+3. It opens the review document at that commit in the browser, and a window with the repository, pull request, author, target branch, folder, full commit, full fingerprint, ontology ID, title and row tables. It also shows the project of the source list and who last changed the list, with a warning if that project is inside another repository. The buttons are Cancel (the default), Return for changes, and Approve.
 4. After a click on Approve or Return for changes, macOS asks for Touch ID. Without a touch, ONKC stops after two minutes and says that nothing was approved. The Touch ID window can stay open then, because it belongs to macOS. Click Cancel in it.
 5. ONKC checks the signature and reads the pull request again. If a new commit arrived by then, nothing is stored. Otherwise ONKC stores the signed decision and posts a copy as a comment. A commit that arrives a moment later is not seen, but the decision always names the commit that the window showed. The copy has no content of the ontology, only the fingerprints and the names above.
 
@@ -130,7 +130,7 @@ With each of these, nothing was approved.
 | `canceled`, `no-signature` | The steward did not decide, or gave no touch |
 | `prompt-timed-out` | Nobody touched the sensor in two minutes. Click Cancel in the Touch ID window if it is still open |
 | `stale-head` | A new commit arrived during the decision. Start again |
-| `review-text-mismatch`, `open-conflict`, `unreadable-revision`, `invalid-manifest`, `invalid-claims`, `no-evidence`, `disposition-mismatch` | The revision is not ready. Correct it in the pull request |
+| `review-text-mismatch`, `open-conflict`, `unreadable-revision`, `invalid-json`, `invalid-manifest`, `unsupported-number`, `invalid-claims`, `no-evidence`, `disposition-mismatch` | The revision is not ready. Correct it in the pull request |
 | `evidence-not-in-a-project`, `git-missing`, and each error that starts with `scope-` | There is no [source list](source-list.md) that counts, or `--scope` names another file |
 | `withdrawn` | The steward list withdraws this version |
 | `no-key`, `key-not-on-the-list` | The key file is missing or not one, or its key is not on the list |

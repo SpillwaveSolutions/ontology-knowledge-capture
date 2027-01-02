@@ -8,7 +8,7 @@ from pathlib import Path
 
 from .ingest import check_reviewable, ingest
 from .okf import write_records
-from .pipeline import load_json, records_for, seal_revision
+from .pipeline import JsonError, given_dispositions, load_json, records_for, seal_revision
 from .prepare import PrepareError, prepare
 from .resolve import compare, resolve
 from .review import ReviewSource, decide
@@ -91,12 +91,19 @@ def main(argv=None) -> int:
         cand = ingest(load_json(Path(a.manifest)), Path(a.fixture_root), scope)
         if a.records_out and cand["claims"]:
             check_reviewable(cand)
-            disp = load_json(Path(a.dispositions))["dispositions"] if a.dispositions else []
+            disp = given_dispositions(load_json(Path(a.dispositions)), a.dispositions) if a.dispositions else []
             write_records(records_for(cand, disp), Path(a.records_out))
         _print({k: v for k, v in cand.items() if k != "rows"} | named)
         return 0 if cand["claims"] else 3
     if a.cmd == "seal":
-        snap = seal_revision(Path(a.manifest), Path(a.review), Path(a.fixture_root), scope)
+        try:
+            snap = seal_revision(Path(a.manifest), Path(a.review), Path(a.fixture_root), scope)
+        except StoreError as e:
+            _print({"envelope": "onkc.error/1", "error": str(e), "document": str(Path(a.review) / "ontology.md"),
+                    "note": "The review document is not the one that ONKC writes for these claims and dispositions, so nothing was sealed. "
+                            "Run `render` with the same dispositions and a new path, and compare the two files. The reviewer must read the "
+                            "file from `render` before it replaces the other one."})
+            return 2
         try:
             store = Store(Path(a.state), test=a.test_state)
         except StoreError as e:
@@ -109,22 +116,33 @@ def main(argv=None) -> int:
         return 0
     if a.cmd == "review":
         store = Store(Path(a.state))
-        src = ReviewSource(load_json(Path(a.replay)))
-        ev = src.events.get(a.event)
-        if ev is None:
-            _print({"envelope": "onkc.error/1", "error": "unknown-event", "event_id": a.event})
-            return 2
-        if not store.test:
-            _print(_not_a_test_state(a.state))
-            return 2
-        head_digest = src.prs.get(ev["pr"], {}).get("digest_by_head", {}).get(ev["reviewed_head"])
+        replay, roster = load_json(Path(a.replay)), load_json(Path(a.roster))
+        people = roster.get("principals")
+        if not (isinstance(roster.get("stewards"), list) and isinstance(people, dict) and all(isinstance(p, dict) and "kind" in p for p in people.values())):
+            raise JsonError(a.roster, "wrong-shape")
+        try:
+            src = ReviewSource(replay)
+            ev = src.events.get(a.event)
+            if ev is None:
+                _print({"envelope": "onkc.error/1", "error": "unknown-event", "event_id": a.event})
+                return 2
+            if not store.test:
+                _print(_not_a_test_state(a.state))
+                return 2
+            head_digest = src.prs.get(ev["pr"], {}).get("digest_by_head", {}).get(ev["reviewed_head"])
+            if not isinstance(ev["review_id"], (str, int)) or not isinstance(ev["snapshot_digest"], str):
+                raise TypeError("the log could not be read again")
+        except (KeyError, TypeError, AttributeError, ValueError):
+            raise JsonError(a.replay, "wrong-shape")
         try:
             local_snap = store.get(head_digest) if head_digest else None
         except StoreError:
             local_snap = None
         local = local_snap["digest"] if local_snap else None
-        blocked = bool(local_snap and local_snap.get("blocked"))
-        rec = decide(ev, src, load_json(Path(a.roster)), local, blocked=blocked)
+        try:
+            rec = decide(ev, src, roster, local, blocked=bool(local_snap and local_snap.get("blocked")))
+        except (KeyError, TypeError, AttributeError, ValueError):
+            raise JsonError(a.replay, "wrong-shape")
         store.record(rec)
         _print(rec)
         return 0 if rec["outcome"] in ("approved", "returned", "rejected") else 3

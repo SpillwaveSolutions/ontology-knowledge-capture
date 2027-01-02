@@ -6,6 +6,10 @@ import hashlib
 from typing import Any
 
 
+class NumberError(ValueError):
+    """A number that has no single canonical form, so no digest can cover it."""
+
+
 def _quote(s: str) -> str:
     out = []
     for ch in s:
@@ -28,10 +32,10 @@ def jcs(v: Any) -> str:
         return "true" if v else "false"
     if isinstance(v, int):
         if not -(2**53) < v < 2**53:
-            raise ValueError("integer out of the interoperable range")
+            raise NumberError("integer out of the interoperable range")
         return str(v)
     if isinstance(v, float):
-        raise ValueError("floats are not allowed in ONKC canonical JSON")
+        raise NumberError("floats are not allowed in ONKC canonical JSON")
     if isinstance(v, str):
         return _quote(v)
     if isinstance(v, (list, tuple)):

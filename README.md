@@ -61,6 +61,8 @@ It shows the revision in a window on the steward's Mac and asks for Touch ID. `r
 
 **Which sources ONKC may read.** A real project keeps its source list in `onkc/evidence-scope.json` and commits it. ONKC reads the list from the current commit and refuses any other, so an agent cannot pass a wider one. An agent that can commit can still change it, and each report names the commit that did. [The source list](docs/source-list.md) has the setup and the limits. The examples above use the locked list of the invented data, which works from any path.
 
+`seal` refuses a review folder whose `ontology.md` is not exactly what `render` writes for the same claims and dispositions, with `review-text-mismatch`. Correct a claim or a disposition, not the document.
+
 `render` never writes inside the evidence folder (`--fixture-root`) and never replaces a file that holds something else.
 
 **Rules that change over time.** Draft one rule for each version, and link the new one to the old one with a sourced `replaces` claim. The end date is optional: the older rule ends the day before the
@@ -85,6 +87,8 @@ sources and their claims, and names each refused source by its ID and a reason. 
 An export refuses an unapproved version, a lost material construct (approval,
 identity, purpose, period, provenance) and any rule whose exported status set
 or grain no longer reproduces the roster. A refusal writes no files.
+
+`src/` has four folders, and [the code map](docs/code-map.md) says which may import which.
 
 ## Package
 
