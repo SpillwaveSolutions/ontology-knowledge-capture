@@ -153,22 +153,22 @@ REFUSED = {"tables-changed": "refuse:tables-changed", "review-text-mismatch": "r
 def export_from_store(store, out: Path, prof: Profile, digest: str | None = None) -> dict:
     """Export an approved version from the store. An unapproved digest is refused, never replaced."""
     found = store.approvals()
-    d = digest or found.current or found.newest_lost
-    if d is None:
-        raise ExportRefused("refuse:not-approved", {"approval_problems": found.explain()})
+    d = (found.current or found.newest_lost) if digest is None else digest
+    if not d:
+        raise ExportRefused("refuse:not-approved", {"approval_problems": found.explain(digest)})
     if d in found.unusable:
-        raise ExportRefused(REFUSED.get(found.unusable[d], "refuse:not-approved"), {"approval_problems": found.explain(d if digest else None)})
+        raise ExportRefused(REFUSED.get(found.unusable[d], "refuse:not-approved"), {"approval_problems": found.explain(digest)})
     approval, proof = found.standing(d)
     try:
         snap = store.get(d)
     except Exception:
         raise ExportRefused("refuse:unknown-snapshot")
     if approval is None:
-        raise ExportRefused("refuse:not-approved", {"approval_problems": found.explain(d if digest else None)})
+        raise ExportRefused("refuse:not-approved", {"approval_problems": found.explain(digest)})
     if proof and tables_digest(snap) != decided(proof)["tables_digest"]:
         raise ExportRefused("refuse:tables-changed")
     record = proof["record"]["text"] if proof and "record" in proof else None
     shared = {k: v for k, v in approval.items() if k != "project"}  # no folder names of this computer
     summary = export(snap, True, out, prof, approval=shared, decision=None if record else proof, record=record)
-    notice = [] if digest else found.notice()
+    notice = found.notice() if digest is None else []
     return summary | {"approval": approval} | ({"approval_problems": notice} if notice else {})

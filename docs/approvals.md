@@ -42,7 +42,7 @@ decided_at: 2027-01-02T18:00:00Z
 
 ## Change or withdraw a decision
 
-Run `onkc record` again with `--status withdrawn` (or `returned`, or `rejected`), and commit. Git keeps the earlier record. The version accepted before it then becomes the current one. To have none, withdraw that one too.
+Run `onkc record` again with `--status withdrawn` (or `returned`, or `rejected`), and commit. Git keeps the earlier record. Do not delete the file instead: after that commit, no answer can say that the version was withdrawn. The version accepted before it then becomes the current one. To have none, withdraw that one too.
 
 Any change to a claim, a source or the review document makes another version with another digest. It has no record, so it is not approved. The version accepted before stays in use until the new one is accepted.
 
@@ -54,7 +54,7 @@ Each answer and export has `approval`:
 
 | `kind` | Meaning |
 | --- | --- |
-| `record` | An accepted record. `ontology_id`, `steward` and `decided_at` come from the record, and `project` is the folder of its repository. `commit`, `author` and `date` are from the last commit that changed it. `"history": "shallow"` means that the real commit can be older than this clone |
+| `record` | An accepted record. `ontology_id`, `steward` and `decided_at` come from the record, and `project` is the folder of its repository. The files of an export leave `project` out. `commit`, `author` and `date` are from the last commit that changed it. `"history": "shallow"` means that the real commit can be older than this clone |
 | `signed` | A steward's signature, see [Touch ID approvals](touch-id.md) |
 | `test` | The test replay. No steward approved anything |
 
@@ -70,7 +70,7 @@ With Touch ID required, a record approves nothing, and the steward signs with a 
 - **A policy file in the project.** Commit `onkc/approval-policy.json` with `{"schema": "onkc.approval-policy/1", "requires": "touch-id"}`. Each computer then needs the signature, also one without a steward list. This file is a safeguard against a lost list, not against an agent: whoever can commit can remove it. It overrides `record_is_enough`. ONKC looks for it in each repository above the state folder, and in the one that `--project` names.
 - **A signed decision in the state folder.** That folder then counts only signatures. Whoever can write there can empty the log, or use a new state folder.
 
-On a computer without the list, somebody can also copy the state folder out of the project and use a record in another repository. The `project` in each answer shows which one it was.
+On a computer without the list, somebody can also copy or move the state folder out of the project, also with a link in its place, and use a record in another repository. The `project` in each answer shows which one it was.
 
 If the list is missing or cannot be used, ONKC says so and approves nothing. A folder `/etc/onkc` without the list counts as a lost list. ONKC cannot notice that a computer should have a list if the whole folder is gone, the project has no policy file, and the state folder has no signed decision. Commit the policy file in each project that needs Touch ID.
 

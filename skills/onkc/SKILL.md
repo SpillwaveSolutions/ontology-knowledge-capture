@@ -65,7 +65,7 @@ Rules for the agent:
 - `unknown-term` lists the `approved_terms`. Use one only if it is the user's own term with another spelling. If not, ask which one they mean.
   Never open the state files to look for a name.
 - Report `clarify` results as a question with the listed options. Never pick a purpose or date.
-- `approval_problems` in a good answer or export names a newer record that does not count, such as a withdrawn one. Say that the answer comes from the older version, and why.
+- `approval_problems` in a good answer or export names a later decision that does not count, or a record that cannot be read. Name it with its reason, and name the version that the answer uses.
 - `snapshot-not-approved` means that no approval counts. `approval_problems` says why: report the reasons, and give no
   answer from that version.
 - Without `--digest`, `resolve` and `export` use the newest approved version, also when a newer one is sealed and waits for approval. If the user means a

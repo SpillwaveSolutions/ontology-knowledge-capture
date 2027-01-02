@@ -96,7 +96,7 @@ class Store:
         try:
             snap = json.loads(p.read_text(encoding="utf-8"))
             if canon_digest(snap["manifest"]) != d or snap.get("digest") != d:
-                raise StoreError("stored snapshot fails its digest")
+                raise StoreError("stored-snapshot-fails-its-digest")
             check_rows(snap)
             # The digest does not cover this mark, so work it out again from the content that the digest covers.
             snap["blocked"] = sorted(blocked_subjects(snap["manifest"]["records"]))
@@ -239,26 +239,32 @@ class Store:
         good, problems = self._signed(lines)
         several = {"reason": "several-repositories"} in problems
         problems = [p for f in records.policies(self.root, self.project) if (p := records.policy_problem(f))] + problems
-        # A record cannot take a signature back. Say so, or the steward would think that it did.
-        problems += [_problem(r, "touch-id-required") for d, r in found.items() if d in good and r["status"] != "accepted"]
+        # A record does nothing here. Say so, or the steward would think that it accepted a version or took a signature back.
+        problems += [_problem(r, "touch-id-required") for d, r in found.items() if good and (d in good) != (r["status"] == "accepted")]
+        newest = list(good)[-1] if good and not several else None
+        unusable = {d: why for d, r in good.items() if (why := self._unusable(r["statement"]))}
+        problems += [{"snapshot_digest": d, "reason": why, "decided_at": good[d]["statement"]["decided_at"]} for d, why in unusable.items()
+                     if why != "not-sealed-here" or d == newest]
         if not good:
             problems.append({"reason": "touch-id-required", "because": reason})
         try:
             stewards.load()
         except stewards.StewardError as e:
             problems += [] if {"reason": str(e)} in problems else [{"reason": str(e)}]
-        return Approvals({d: {"kind": "signed", **r} for d, r in good.items()}, problems, None if several or not good else list(good)[-1])
+        return Approvals({d: {"kind": "signed", **r} for d, r in good.items() if d not in unusable}, problems,
+                         None if newest in unusable else newest, unusable, newest if newest in unusable else None)
 
-    def _unusable(self, rec: dict) -> str | None:
-        """Why the accepted version cannot be used, or None."""
-        if not (self.root / "snapshots" / f"{rec['snapshot_digest']}.json").exists():
+    def _unusable(self, decision: dict) -> str | None:
+        """Why the version of this record or signed statement cannot be used, or None."""
+        if not (self.root / "snapshots" / f"{decision['snapshot_digest']}.json").exists():
             return "not-sealed-here"
         try:
-            snap = self.get(rec["snapshot_digest"])
-            check_usable(snap, rec)
+            snap = self.get(decision["snapshot_digest"])
+            check_usable(snap, decision)
         except StoreError as e:
             return str(e).replace(" ", "-")
-        return None if snap["manifest"]["ontology_id"] == rec["ontology_id"] else "record-for-another-ontology"
+        # A signed statement does not name the ontology.
+        return None if decision.get("ontology_id", snap["manifest"].get("ontology_id")) == snap["manifest"].get("ontology_id") else "record-for-another-ontology"
 
     def problems(self, d: str | None = None) -> list[dict]:
         """Why records, or lines of the log, do not count. Always empty in a folder made for tests.
@@ -314,7 +320,8 @@ class Store:
         digest fails closed; it never falls back to another revision."""
         a = self.approvals()
         notice = a.notice() if d is None else []
-        d = d or a.current or a.newest_lost
+        if d is None:  # an empty text is a mistake of the caller, not a request for the current version
+            d = a.current or a.newest_lost
         if d in a.unusable:
             raise StoreError(a.unusable[d])
         approval, proof = a.standing(d)
@@ -350,7 +357,7 @@ class Approvals:
         """The problems. If nothing else says why there is no approval, say that there is no record."""
         if any("because" in p or p["reason"] in records.NO_PROJECT for p in self.problems):
             return self.problems
-        if d and d not in self.found and not any(d in p.get("record", "") for p in self.problems):
+        if d is not None and d not in self.found and not any(d and d in p.get("record", "") for p in self.problems):
             return self.problems + [{"reason": self.unusable.get(d, "no-record-for-this-version"), "expected": f"{records.FOLDER}/{d}.md"}]
         if not self.found and not self.problems:
             return [{"reason": "no-approval-record", "expected": f"{records.FOLDER}/<digest>.md"}]
@@ -359,7 +366,7 @@ class Approvals:
     def notice(self) -> list[dict]:
         """Problems that a reader of the current version must see: a decision that is newer, or whose time is not known."""
         proof = self.found.get(self.current) or {}
-        since = proof["record"]["decided_at"] if "record" in proof else ""
+        since = decided(proof)["decided_at"] if proof.get("kind") in ("record", "signed") else ""
         return [p for p in self.problems if p["reason"] != "not-signed" and p.get("decided_at", "9") >= since]
 
 
@@ -368,9 +375,12 @@ def check_usable(snap: dict, proof: dict | None) -> None:
     if snap.get("blocked"):
         # An undisposed conflict means the revision cannot be used, whatever the approval says.
         raise StoreError("snapshot-blocked")
-    check_document(snap)
-    if proof:
-        check_tables(snap, proof)
+    try:
+        check_document(snap)
+        if proof:
+            check_tables(snap, proof)
+    except (KeyError, TypeError, AttributeError):
+        raise StoreError("stored-snapshot-not-readable")
 
 
 def _problem(rec: dict, reason: str) -> dict:

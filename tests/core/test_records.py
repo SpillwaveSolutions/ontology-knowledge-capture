@@ -75,12 +75,12 @@ class World:
             self.commit()
         return Path(out["record"])
 
-    def record_by_hand(self, status):
+    def record_by_hand(self, status, d=None):
         """`onkc record` refuses this where Touch ID is required."""
-        snap = self.store.get(self.da)
+        snap = self.store.get(d or self.da)
         records.Project(self.repo).write({
             "type": records.TYPE, "schema": records.SCHEMA, "status": status, "ontology_id": snap["manifest"]["ontology_id"],
-            "snapshot_digest": self.da, "tables_digest": signed.tables_digest(snap), "steward": "Ada", "decided_at": records.now()})
+            "snapshot_digest": snap["digest"], "tables_digest": signed.tables_digest(snap), "steward": "Ada", "decided_at": records.now()})
         self.commit()
 
     def file(self, d=None):
@@ -504,6 +504,43 @@ def test_a_withdrawn_record_of_a_signed_version_is_named(world):
     world.record_by_hand(status="withdrawn")
     out = world.resolve()
     assert out["approval"]["kind"] == "signed" and [(p["record"], p["reason"]) for p in out["approval_problems"]] == [(f"onkc/approvals/{world.da}.md", "touch-id-required")]
+
+
+def test_a_newer_accepted_record_without_a_signature_is_named(world):
+    world.steward_list()
+    world.sign()
+    world.store.put(world.b)
+    world.record_by_hand("accepted", world.db)
+    out = world.resolve()
+    assert out["approved_digest"] == world.da and [(p["record"], p["reason"]) for p in out["approval_problems"]] == [(f"onkc/approvals/{world.db}.md", "touch-id-required")]
+    assert world.export()[1]["approval_problems"] == out["approval_problems"] == world.run("status")[1]["approval_problems"]
+
+
+def test_status_and_resolve_agree_on_a_damaged_signed_version(world):
+    world.steward_list()
+    world.sign()
+    (world.state / "snapshots" / f"{world.da}.json").write_text("{")
+    status = world.run("status")[1]
+    assert status["approved"] == [] and status["current"] is None and [p["reason"] for p in status["approval_problems"]] == ["stored-snapshot-not-readable"]
+    assert world.resolve()["reason"] == "stored-snapshot-not-readable"
+
+
+@pytest.mark.parametrize("damage", [lambda m: m.pop("ontology_id"), lambda m: m.pop("documents"), lambda m: m["documents"][0].pop("path")])
+def test_a_stored_version_without_a_needed_part_does_not_stop_the_others(world, damage):
+    world.record(when="2026-12-02T00:00:00Z")
+    m = json.loads(json.dumps(world.a["manifest"]))
+    damage(m)
+    d = signed.digest(m)
+    (world.state / "snapshots" / f"{d}.json").write_text(json.dumps(world.a | {"manifest": m, "digest": d}))
+    shutil.copy(world.file(), world.file(d))
+    world.edit(d, snapshot_digest=d, decided_at="2026-12-01T00:00:00Z")
+    world.commit()
+    assert world.resolve()["approved_digest"] == world.da and len(world.run("status")[1]["approval_problems"]) == 1
+
+
+def test_an_empty_digest_is_not_a_request_for_the_current_version(world):
+    world.record()
+    assert world.reasons("--digest", "") == ["no-record-for-this-version"]
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="Linux access lists")
