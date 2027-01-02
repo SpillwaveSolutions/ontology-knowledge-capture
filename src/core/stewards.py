@@ -9,6 +9,9 @@ another one: a program that runs as the user could then bring its own list.
 
 Optional: "second_person": ["owner/name"] lists repositories where a steward cannot decide on their own pull request. Each
 steward of such a repository then needs "github": "<login>".
+
+While this list is on a computer, each ontology needs a signature there. Optional: "record_is_enough": ["<ontology ID>"]
+names the ontologies for which an accepted record in Git is enough.
 """
 from __future__ import annotations
 
@@ -38,6 +41,7 @@ HEX64_RE = re.compile(r"[0-9a-f]{64}")
 
 class StewardError(RuntimeError):
     """The list cannot be used, so nothing counts as approved."""
+    never = False  # did this computer never have a list?
 
 
 def strings(b: bytes, n: int) -> tuple[list[bytes], bytes]:
@@ -84,7 +88,7 @@ def no_duplicates(pairs):
 
 def _parse(text: str) -> dict:
     d = json.loads(text, object_pairs_hook=no_duplicates)
-    if not isinstance(d, dict) or set(d) - {"second_person"} != {"schema", "stewards", "withdrawn"} or d["schema"] != SCHEMA:
+    if not isinstance(d, dict) or set(d) - {"second_person", "record_is_enough"} != {"schema", "stewards", "withdrawn"} or d["schema"] != SCHEMA:
         raise ValueError("unknown layout")
     if not isinstance(d["withdrawn"], list) or not all(isinstance(x, str) and HEX64_RE.fullmatch(x) for x in d["withdrawn"]):
         raise ValueError("withdrawn")
@@ -92,6 +96,9 @@ def _parse(text: str) -> dict:
     if not isinstance(second, list) or not all(isinstance(r, str) and REPOSITORY_RE.fullmatch(r) for r in second):
         raise ValueError("second_person")
     second = {r.casefold() for r in second}  # GitHub does not tell capitals apart
+    enough = d.get("record_is_enough", [])
+    if not isinstance(enough, list) or not all(isinstance(x, str) and x.strip() for x in enough):
+        raise ValueError("record_is_enough")
     seen, people = set(), {}
     for who, entry in d["stewards"].items():
         if not ID_RE.fullmatch(who) or not isinstance(entry, dict) or set(entry) - {"github"} != {"public_keys", "repositories"}:
@@ -112,7 +119,7 @@ def _parse(text: str) -> dict:
         people[who] = {"public_keys": keys, "repositories": repos, "github": entry.get("github")}
     if second - {r.casefold() for p in people.values() for r in p["repositories"]}:
         raise ValueError("second_person")  # a misspelled name would turn the rule off without a word
-    return {"stewards": people, "withdrawn": set(d["withdrawn"]), "second_person": second}
+    return {"stewards": people, "withdrawn": set(d["withdrawn"]), "second_person": second, "record_is_enough": set(enough)}
 
 
 def _has_acl(listing: str) -> bool:
@@ -140,14 +147,30 @@ def _protected(path: Path) -> bool:
         path = path.parent
 
 
+def here() -> dict | None:
+    """The list, or None if this computer never had one. Raises StewardError for a list that is lost or cannot be used."""
+    try:
+        return load()
+    except StewardError as e:
+        if e.never or str(e) == "unsupported-system":
+            return None
+        raise
+
+
 def load() -> dict:
-    """{"stewards": {id: {"public_keys", "repositories", "github"}}, "withdrawn": set, "second_person": set}. Raises StewardError if it cannot be trusted."""
+    """{"stewards": {id: {"public_keys", "repositories", "github"}}, "withdrawn": set, "second_person": set, "record_is_enough": set}. Raises StewardError if it cannot be trusted."""
     if os.name != "posix":
         raise StewardError("unsupported-system")
     real = Path(os.path.realpath(PATH))
     try:
-        if not PATH.exists():
-            raise StewardError("no-steward-list")
+        # Not PATH.exists(): it also says no for a folder that this user may not open.
+        try:
+            os.lstat(PATH)
+        except (FileNotFoundError, NotADirectoryError):
+            # A folder without the list means that the list was lost, not that there never was one.
+            e = StewardError("no-steward-list")
+            e.never = not os.path.lexists(PATH.parent)
+            raise e
         # /etc itself is a link on macOS. The file and its own folder must not be links, so that no link leads through a
         # folder that somebody else can write.
         if PATH.is_symlink() or PATH.parent.is_symlink() or not real.is_file() or not _protected(real):

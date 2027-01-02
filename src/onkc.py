@@ -107,9 +107,10 @@ def _main(argv) -> int:
     p.add_argument("--out", required=True)
     p.add_argument("--digest", help="a specific approved digest; never falls back")
     p.add_argument("--profiles", default=str(DEFAULT_PROFILES))
-    p = sub.add_parser("verify-export", help="check an export from someone else with the public key of its steward")
+    p.add_argument("--project", help="a folder in the Git repository with the approval records, if the state folder is outside it")
+    p = sub.add_parser("verify-export", help="check an export from someone else")
     p.add_argument("--export", required=True, help="the export folder")
-    p.add_argument("--public-key", required=True, help="the steward's public key file. Get it from the steward, not from the export")
+    p.add_argument("--public-key", help="for a signed approval: the steward's public key file. Get it from the steward, not from the export")
     p.add_argument("--profiles", default=str(DEFAULT_PROFILES))
     p = sub.add_parser("approve", help="ask the steward to approve the revision in a pull request, in a window and with Touch ID")
     p.add_argument("--repository", required=True, help="owner/name on GitHub")
@@ -150,16 +151,16 @@ def _main(argv) -> int:
     if a.cmd == "verify-export":
         from exports.mapping import load_profile
         from exports.verify import verify_export
-        r = verify_export(Path(a.export), Path(a.public_key), load_profile(Path(a.profiles)))
+        r = verify_export(Path(a.export), Path(a.public_key) if a.public_key else None, load_profile(Path(a.profiles)))
         _print(r)
         return 0 if r["verdict"] == "ok" else 4
     from core.store import Store
     from exports.export import ExportRefused, export_from_store
     from exports.mapping import load_profile
     try:
-        s = export_from_store(Store(Path(a.state)), Path(a.out), load_profile(Path(a.profiles)), a.digest)
+        s = export_from_store(Store(Path(a.state), project=a.project), Path(a.out), load_profile(Path(a.profiles)), a.digest)
     except ExportRefused as e:
-        gaps = e.detail if e.code == "refuse:incomplete" else {}
+        gaps = e.detail if e.code in ("refuse:incomplete", "refuse:not-approved") else {}
         _print({"envelope": "onkc.export/1", "verdict": e.code, "delivered": False, **gaps})
         return 4
     _print(s)

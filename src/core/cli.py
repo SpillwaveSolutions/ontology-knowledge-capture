@@ -12,7 +12,8 @@ from .pipeline import JsonError, given_dispositions, load_json, records_for, sea
 from .prepare import PrepareError, prepare
 from .resolve import compare, resolve
 from .review import ReviewSource, decide
-from .store import Store, StoreError
+from . import records, signed, stewards
+from .store import Store, StoreError, check_document
 from .trust import load_scope, stored
 
 
@@ -31,7 +32,41 @@ def _not_a_test_state(state: str, error: str = "not-a-test-state") -> dict:
                     "seal into a new folder with --test-state."}
 
 
+def _record(a) -> dict:
+    """Write the record of one decision. It approves nothing before a commit."""
+    def stop(error: str, **more) -> dict:
+        return {"envelope": "onkc.error/1", "error": error, **more, "note": "No record was written. docs/approvals.md explains each error."}
+
+    if not Path(a.state).is_dir():
+        return stop("no-state-folder", state=a.state)
+    store = Store(Path(a.state), project=a.project)
+    if store.test:
+        return stop("test-state")
+    if not records.plain(a.steward):
+        return stop("bad-steward-name")
+    try:
+        snap = store.get(a.digest)
+        ontology_id = snap["manifest"]["ontology_id"]
+        if because := store.touch_required(ontology_id):
+            return stop("touch-id-required", because=because)
+        if a.status == "accepted":
+            if snap["blocked"]:
+                raise StoreError("snapshot-blocked")
+            check_document(snap)
+        project = records.Project(store.project)
+        rec = {"type": records.TYPE, "schema": records.SCHEMA, "status": a.status, "ontology_id": ontology_id,
+               "snapshot_digest": a.digest, "tables_digest": signed.tables_digest(snap), "steward": a.steward, "decided_at": records.now()}
+        path = project.write(rec)
+    except (StoreError, records.RecordError, stewards.StewardError) as e:
+        return stop(str(e).replace(" ", "-"))
+    return {"envelope": "onkc.record/1", "record": str(path), "status": a.status, "snapshot_digest": a.digest, "ontology_id": ontology_id,
+            "steward": a.steward, "approved": False, "note": "The record counts after it is committed. Commit only this file."}
+
+
 def main(argv=None) -> int:
+    def project_arg(p):
+        p.add_argument("--project", help="a folder in the Git repository with the approval records, if the state folder is outside it")
+
     ap = argparse.ArgumentParser(prog="onkc", description="Ontology Knowledge Capture semantic core")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
@@ -62,19 +97,28 @@ def main(argv=None) -> int:
     p.add_argument("--event", required=True)
     p.add_argument("--state", required=True)
 
+    p = sub.add_parser("record", help="write the approval record of a sealed version, after the steward decided. It counts after a commit")
+    p.add_argument("--state", required=True)
+    p.add_argument("--digest", required=True, help="the full digest of the version that the steward decided on")
+    p.add_argument("--status", required=True, choices=records.STATUSES)
+    p.add_argument("--steward", required=True, help="the name of the person who decided")
+    project_arg(p)
+
     p = sub.add_parser("resolve", help="resolve a term by purpose and date from an approved snapshot")
     p.add_argument("--state", required=True)
     p.add_argument("--term", required=True)
     p.add_argument("--purpose")
     p.add_argument("--as-of")
     p.add_argument("--digest", help="a specific approved digest; never falls back")
+    project_arg(p)
 
     p = sub.add_parser("compare", help="compare two rosters by ID, beyond the total")
     p.add_argument("expected")
     p.add_argument("observed")
 
-    p = sub.add_parser("status", help="approved digests and the decision log")
+    p = sub.add_parser("status", help="approved digests, how each was approved, and the decision log")
     p.add_argument("--state", required=True)
+    project_arg(p)
 
     a = ap.parse_args(argv)
     if a.cmd == "prepare":
@@ -146,8 +190,12 @@ def main(argv=None) -> int:
         store.record(rec)
         _print(rec)
         return 0 if rec["outcome"] in ("approved", "returned", "rejected") else 3
+    if a.cmd == "record":
+        out = _record(a)
+        _print(out)
+        return 2 if "error" in out else 0
     if a.cmd == "resolve":
-        store = Store(Path(a.state))
+        store = Store(Path(a.state), project=a.project)
         try:
             snap, approval = store.read(a.digest)
         except StoreError as e:
@@ -156,7 +204,7 @@ def main(argv=None) -> int:
                 out["reason"] = str(e).replace(" ", "-")
             if store.test:
                 out["test_state"] = True
-            if problems := store.problems():
+            if problems := store.problems(a.digest):
                 out["approval_problems"] = problems
             _print(out)
             return 0
@@ -169,8 +217,9 @@ def main(argv=None) -> int:
         _print(r)
         return 0 if r["equal"] else 1
     if a.cmd == "status":
-        store = Store(Path(a.state))
-        _print({"envelope": "onkc.status/1", "approved": store.approved(), "current": store.current(),
+        store = Store(Path(a.state), project=a.project)
+        approved = store.approved()
+        _print({"envelope": "onkc.status/1", "approved": approved, "approvals": {d: store.approval(d) for d in approved}, "current": store.current(),
                 "test_state": store.test, "approval_problems": store.problems(), "decisions": store.decisions()})
         return 0
     return 2

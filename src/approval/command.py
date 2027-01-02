@@ -141,7 +141,7 @@ def approve(a) -> tuple[int, dict]:
         return NOT_DECIDED, {"envelope": "onkc.error/1", "error": str(e), "note": f"Nothing was approved. {OPEN_PROMPT}"}
     except touch.NoSignature as e:
         error, code = str(e), NOT_DECIDED
-    return code, {"envelope": "onkc.error/1", "error": error, "note": "Nothing was approved. docs/approvals.md explains each error."}
+    return code, {"envelope": "onkc.error/1", "error": error, "note": "Nothing was approved. docs/touch-id.md explains each error."}
 
 
 def _approve(a) -> dict:

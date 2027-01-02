@@ -17,6 +17,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from core.members import rule_needs  # noqa: E402
 from core.signed import tables_digest  # noqa: E402
+from core.store import decided  # noqa: E402
 from core.snapshot import value  # noqa: E402
 from views.render import render  # noqa: E402
 
@@ -85,12 +86,13 @@ def _dump(obj) -> bytes:
 
 
 def export(snap: dict, approved: bool, out: Path, prof: Profile, mutate=None, approval: dict | None = None,
-           decision: dict | None = None) -> dict:
+           decision: dict | None = None, record: str | None = None) -> dict:
     """Export one sealed snapshot. `mutate(graphs)` is a test hook applied before writing.
 
     `approval` says how the version was approved. A signed `decision` goes into the export with the sealed content,
-    so that another person can check both with the steward's public key (exports/verify.py)."""
-    approval = approval or {"kind": "test"}  # only a signed decision makes an approval a real one
+    so that another person can check both with the steward's public key (exports/verify.py). A `record` is the text of the
+    accepted record in Git. It goes in the same way, but it does not prove who accepted the version."""
+    approval = approval or {"kind": "test"}  # only the store knows a real approval
     status = approval_status(approval)
     if not approved:
         raise ExportRefused("refuse:not-approved")
@@ -124,6 +126,8 @@ def export(snap: dict, approved: bool, out: Path, prof: Profile, mutate=None, ap
             files[f"receipts/{f}.json"] = _dump(r)
         if decision:
             files["receipts/decision.json"], files["receipts/sealed.json"] = _dump(decision), _dump(m)
+        if record:
+            files["receipts/approval-record.md"], files["receipts/sealed.json"] = record.encode("utf-8"), _dump(m)
         summary = {"schema": "onkc.export/1", "snapshot_digest": digest, "profile": prof.id, "approval": approval,
                    "verdict": "ok", "fidelity": result["fidelity"],
                    "files": {f: hashlib.sha256(b).hexdigest() for f, b in sorted(files.items())}}
@@ -145,12 +149,15 @@ def export_from_store(store, out: Path, prof: Profile, digest: str | None = None
     """Export an approved version from the store. An unapproved digest is refused, never replaced."""
     d = digest or store.current()
     if d is None:
-        raise ExportRefused("refuse:not-approved")
+        raise ExportRefused("refuse:not-approved", {"approval_problems": store.problems()})
     try:
         snap = store.get(d)
     except Exception:
         raise ExportRefused("refuse:unknown-snapshot")
-    approval, decision = store.standing(d)
-    if decision and tables_digest(snap) != decision["statement"]["tables_digest"]:
+    approval, proof = store.standing(d)
+    if approval is None:
+        raise ExportRefused("refuse:not-approved", {"approval_problems": store.problems(d)})
+    if proof and tables_digest(snap) != decided(proof)["tables_digest"]:
         raise ExportRefused("refuse:tables-changed")
-    return export(snap, approval is not None, out, prof, approval=approval, decision=decision)
+    record = proof["record"]["text"] if proof and "record" in proof else None
+    return export(snap, True, out, prof, approval=approval, decision=None if record else proof, record=record)

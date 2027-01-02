@@ -6,6 +6,19 @@
 
 **ONKC now takes the source list from one place.** Move it to `onkc/evidence-scope.json`, at the top of the Git repository that holds the evidence folder, and commit it. An evidence folder outside a Git repository no longer works. [The source list](docs/source-list.md) has the steps.
 
+**A record in Git now approves a version.** If you had no signed approvals, there is nothing to remove: seal the version, and write a record when the steward accepted it. Signed approvals from 0.2.0 still count, and their state folder still needs signatures. Lines in the decision log of 0.1.x still do not count. [Approvals](docs/approvals.md#move-from-an-earlier-version) has the steps.
+
+### Approval
+
+- **An accepted record is the approval.** `onkc record` writes `onkc/approvals/<digest>.md` with the status, the steward, the time, the digest and the row tables. It counts after a commit. `resolve` and `export` compare it with the sealed version each time. Before, every project needed a signature with Touch ID on a Mac.
+- **A record can also return, reject or withdraw a version.** A record for another version or with another status approves nothing, and the answer says why.
+- **Known limit:** ONKC does not check who wrote a record. Whoever can commit to the project can approve. Each answer names the commit and its author.
+- **Touch ID is an option.** It is required on a computer that has a steward list, in a project with the policy file `onkc/approval-policy.json`, and in a state folder with a signed decision. A record alone then approves nothing. An administrator can exempt an ontology with `record_is_enough` in the steward list.
+- **A lost or damaged steward list is an error,** and never turns the requirement off.
+- **Each answer, each export and `status` say how a version was approved:** `record`, `signed` or `test`.
+- **`verify-export` checks an export with a record,** without a key. It cannot tell who wrote the record.
+- **The Touch ID guide moved** to [docs/touch-id.md](docs/touch-id.md).
+
 ### Source access
 
 - **A caller can no longer pass its own source list.** Before, `--scope` took any file, so an agent could grant itself a refused source. ONKC now reads only the committed list and refuses another path, uncommitted changes and a list in the evidence folder, before it opens a source. `--scope` is optional.

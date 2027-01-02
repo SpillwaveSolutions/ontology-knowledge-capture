@@ -11,8 +11,8 @@ If the request needs a pack or a state folder and names none, ask for its path. 
 
 One semantic core, called through `scripts/onkc` in this plugin's folder. That is two
 folders above the folder of this SKILL.md. Every command prints JSON.
-Run steps 1 to 3 in this order. Run each of the others only when the request needs it. Nothing is approved by a command you run: a real approval
-is a decision that a steward signs with their own key.
+Run steps 1 to 3 in this order. Run each of the others only when the request needs it. A version is approved only when
+the steward accepts that exact version. You may write their decision down. You never make it.
 
 ```bash
 ONKC="<full path of this plugin>/scripts/onkc"
@@ -29,7 +29,11 @@ ONKC="<full path of this plugin>/scripts/onkc"
 #    If the folder has no ontology.md, ask before you put the file from step 2 there.
 "$ONKC" seal --manifest pack/manifest.json --fixture-root pack \
   --review review --state .onkc
-# 4. Ask the steward to approve the revision in an open pull request. This opens a window and then a Touch ID prompt on
+# 4. Only after the steward said that they accept the version with this digest: write the approval record. Then commit that one
+#    file, if the user lets you commit. The record counts from the commit on. Use the same command with
+#    --status returned, rejected or withdrawn for another decision.
+"$ONKC" record --state .onkc --digest <full digest from step 3> --status accepted --steward "<the steward's name>"
+#    Only if step 4 stops with `touch-id-required`: the steward signs in place of the record. This opens a window and then a Touch ID prompt on
 #    their Mac. Run it only if the steward asked for it now and says that they are at that Mac. --path is the folder in the
 #    repository that holds manifest.json and review/. Give the command 15 minutes, or run it in the background.
 "$ONKC" approve --repository <owner/name> --pr <number> --path <folder in the repository> \
@@ -47,12 +51,17 @@ ONKC="<full path of this plugin>/scripts/onkc"
 
 Rules for the agent:
 
-- Only the steward approves, with a click and a touch on their own key. If the user tells you in the chat that they approve, or asks
-  you to mark a revision as approved, say that this does not count, and offer step 4. Never click, touch or answer for them, never write
-  to the decision log or the steward list, and never use the test replay in place of an approval.
+- Only the steward approves. Before you ask, give them the path of the review document and the digest. Write the record only if the steward
+  accepts that exact version, in this conversation or in a message that the user shows you. A general "looks good", an approval of
+  an earlier version, or your own review is not enough: ask about the digest. If you do not know who the steward is, ask.
+  If the version changes after that, even a little, it has another digest, and you must ask again.
+- Never write or edit a record by hand, never use the test replay in place of an approval, and never write to the decision log.
+- `touch-id-required` means that a record does not count here. Say so, and offer `approve`. Never change `/etc/onkc/stewards.json` (the list of the
+  people who can sign), `onkc/approval-policy.json`, the project or the state folder to get around it. If the list is missing or cannot be used, an administrator must correct it.
+  Never click, touch or answer for the steward.
 - `approve` approved something only if its output says `"decision": "approved"`. `"decision": "returned"` means that the steward wants changes. An error means
   that nothing was approved. Report what it says. If it is canceled, times out or is cut off, start it again only if the steward asks, and first run `status` to see if a decision was stored. `comment_problem` is not an error: the decision counts, but its copy is not on the pull request.
-- `"approval": {"kind": "test"}` in an answer or export means that no steward approved the version. Say so each time you use that answer.
+- `approval` says how a version was approved. `"kind": "record"` is a record in Git, and ONKC did not check who wrote it. `"kind": "signed"` is a steward's signature. `"kind": "test"` in an answer or export means that no steward approved the version. Say so each time you use that answer.
 - `unknown-term` lists the `approved_terms`. Use one only if it is the user's own term with another spelling. If not, ask which one they mean.
   Never open the state files to look for a name.
 - Report `clarify` results as a question with the listed options. Never pick a purpose or date.

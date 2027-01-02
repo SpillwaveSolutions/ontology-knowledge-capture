@@ -245,7 +245,7 @@ def test_a_refused_source_passed_as_the_list_is_not_opened(project, monkeypatch)
 
 
 def test_a_commit_during_the_run_changes_nothing(project, monkeypatch):
-    first, real = git(project, "rev-parse", "HEAD"), trust._committed
+    first, real = git(project, "rev-parse", "HEAD"), trust.committed
 
     def then_commit(*a):
         data = real(*a)
@@ -254,7 +254,7 @@ def test_a_commit_during_the_run_changes_nothing(project, monkeypatch):
         commit_list(project)
         (project / LIST).write_bytes(data)
         return data
-    monkeypatch.setattr(trust, "_committed", then_commit)
+    monkeypatch.setattr(trust, "committed", then_commit)
     assert trust.load_scope(None, project / "pack")[1]["commit"] == first
 
 

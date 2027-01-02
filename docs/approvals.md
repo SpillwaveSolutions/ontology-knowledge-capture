@@ -1,142 +1,110 @@
-# Signed approvals
+# Approvals
 
-An approval counts when a steward signed it with a hardware key. ONKC checks the signature again each time it reads a version. No real approval has been made with it yet. With throwaway keys on a Mac, a touch gave a valid signature. In five prompts that were to be canceled or left alone, macOS also gave one, most likely because a finger was on the sensor. In one later prompt that nobody touched, it gave none. A click on Cancel in the Touch ID prompt is not tested.
+A version counts as approved when a record in Git says that the steward accepted it. The record names the exact version by its digest. `resolve` and `export` use only approved versions.
 
-## Set up a steward on a Mac
+ONKC checks the digest. **It does not check who wrote the record.** Whoever can commit to the project can approve, and the Git history shows which login did. If that is not enough for a project, [require Touch ID](#require-touch-id).
 
-You need macOS with Touch ID. Do these steps yourself, not through an agent.
+## Approve a version
 
-1. In System Settings, look at the enrolled fingerprints. Treat each finger that is enrolled for your account as one that can sign, and remove those that are not yours.
-2. Make the key. The private half stays in the Mac's Secure Enclave.
-
-   ```bash
-   sc_auth create-ctk-identity -l onkc -k p-256-ne -t bio
-   ```
-
-3. Write the key file into a new private folder. Take the hash of the key from the list, so that no other key is offered. When it asks for a PIN, press Return.
+1. Seal the reviewed revision. `seal` prints its digest and approves nothing.
+2. The steward reads `review/ontology.md` and the row tables, and decides on that digest.
+3. Write the record:
 
    ```bash
-   sc_auth list-ctk-identities
-   mkdir -m 700 ~/.onkc && cd ~/.onkc &&
-   KEYCHAIN_CERTIFICATES=<hash> /usr/bin/ssh-keygen -K -w /usr/lib/ssh-keychain.dylib -N ""
+   onkc record --state .onkc --digest <full digest> --status accepted --steward "<name>"
    ```
 
-   This writes `id_ecdsa_sk_rk` and `id_ecdsa_sk_rk.pub`. The first one only points to the key in the Mac. Give its path to `--key`.
-4. Write `stewards.json` as described under "The steward list" below, with the first two parts of the `.pub` file as the public key. Check it, and then install it:
+4. Commit the new file, `onkc/approvals/<digest>.md`, and nothing else with it. The record counts from that commit on.
 
-   ```bash
-   sudo mkdir -p -m 755 /etc/onkc
-   sudo install -o root -g wheel -m 644 stewards.json /etc/onkc/stewards.json
-   ```
+An agent may do steps 3 and 4, but only after the steward accepted that exact version.
 
-If the Mac is lost, remove the key from the list on each computer that has one. The key cannot be copied to another Mac: make a new one there.
+ONKC reads the record from the current commit of the Git repository that holds the state folder, whichever branch that is. To approve through a pull request, commit the record on its branch: the project has the approval when the pull request is merged. If the state folder is outside the project, give `--project <a folder in the project>` to `record`, `resolve`, `export` and `status`.
 
-## Approve a revision
+## The record
 
-```bash
-onkc approve --repository owner/name --pr 7 --path packs/enrollment \
-  --fixture-root evidence --state .onkc --steward <id> --key <key file>
+```markdown
+---
+type: Ontology Approval
+schema: onkc.approval-record/1
+status: accepted
+ontology_id: "<ontology ID>"
+snapshot_digest: <digest>
+tables_digest: <digest>
+steward: "<name>"
+decided_at: 2027-01-02T18:00:00Z
+---
 ```
 
-1. ONKC reads `manifest.json`, `review/dispositions.json` and `review/ontology.md` in `--path` from GitHub, at the latest commit of the pull request. It takes the sources from the local evidence folder, where each must have the hash that the revision names and a grant in the [source list](source-list.md) of the project that holds that folder.
-2. It stops here if the review document differs from the claims, a conflict is open, the steward or key is not on the list, or the pull request is closed or comes from a fork.
-3. It opens the review document at that commit in the browser, and a window with the repository, pull request, author, target branch, folder, full commit, full fingerprint, ontology ID, title and row tables. It also shows the project of the source list and who last changed the list, with a warning if that project is inside another repository. The buttons are Cancel (the default), Return for changes, and Approve.
-4. After a click on Approve or Return for changes, macOS asks for Touch ID. Without a touch, ONKC stops after two minutes and says that nothing was approved. The Touch ID window can stay open then, because it belongs to macOS. Click Cancel in it.
-5. ONKC checks the signature and reads the pull request again. If a new commit arrived by then, nothing is stored. Otherwise ONKC stores the signed decision and posts a copy as a comment. A commit that arrives a moment later is not seen, but the decision always names the commit that the window showed. The copy has no content of the ontology, only the fingerprints and the names above.
+- `status` is `accepted`, `returned`, `rejected` or `withdrawn`. Only `accepted` approves.
+- `tables_digest` names the row tables, which the snapshot digest does not cover. If one is added or removed, ONKC refuses the version with `tables-changed`.
+- `decided_at` is the time in UTC when the record was written. The accepted version with the latest time is the current one.
+- The record is not part of the digest, so writing it does not change the version.
 
-It needs macOS, and a GitHub login: `GH_TOKEN`, `GITHUB_TOKEN`, or the `gh` program. The key file is the one that `ssh-keygen -K` writes for the key. Use `-N ""` with it: a key file with a passphrase cannot be used here. For real content, use a private repository: the window says `PUBLIC` if it is not.
+## Change or withdraw a decision
 
-Start it only when the steward is at the computer and expects it. The window waits ten minutes, and the Touch ID prompt two.
+Run `onkc record` again with `--status withdrawn` (or `returned`, or `rejected`), and commit. Git keeps the earlier record. The version accepted before it then becomes the current one. To have none, withdraw that one too.
 
-## What is signed
+Any change to a claim, a source or the review document makes another version with another digest. It has no record, so it is not approved. The version accepted before stays in use until the new one is accepted.
 
-One decision covers one repository, pull request, commit and digest:
+An ONKC update that changes the text of the review document makes an old version fail with `review-text-mismatch`. Seal it again. If the digest differs, it needs a new record.
 
-```json
-{"envelope": "onkc.signed-decision/1",
- "statement": {"schema": "onkc.decision-statement/1", "repository": "owner/name", "pr": 7, "head": "<commit>",
-               "snapshot_digest": "<digest>", "tables_digest": "<digest>", "author": "<GitHub login>", "decision": "approved", "steward": "<id>", "decided_at": "2026-12-01T10:00:00Z"},
- "signature": "-----BEGIN SSH SIGNATURE-----..."}
-```
+## What an answer says
 
-`tables_digest` names the row tables, which the snapshot digest does not cover: it is the SHA-256 of the RFC 8785 JSON of each table's name and source pin. If a table is removed or added, the version is refused with `tables-changed`.
+Each answer and export has `approval`:
 
-`author` is the GitHub login that opened the pull request. An agent that uses your login has your name there.
+| `kind` | Meaning |
+| --- | --- |
+| `record` | An accepted record. `steward` and `decided_at` come from the record. `commit`, `author` and `date` are from the last commit that changed it. `"history": "shallow"` means that the real commit can be older than this clone |
+| `signed` | A steward's signature, see [Touch ID approvals](touch-id.md) |
+| `test` | The test replay. No steward approved anything |
 
-`decision` is `approved`, `returned` or `rejected`. The signature is made with `ssh-keygen -Y sign -n onkc-approval-v1` over the RFC 8785 JSON of the statement. The decision ID is the SHA-256 of the same bytes.
+`status` lists the approval of each version in `approvals`, and the reasons why others do not count in `approval_problems`.
 
-For one digest the latest decision counts, and a no wins over a yes with the same time. A no to a newer version leaves the older approved one in use.
+## Require Touch ID
 
-At each read, ONKC also works out the open conflicts from the sealed claims, and writes the review document again to compare it with the one that was approved. An ONKC update that changes the text of the review document therefore needs a new approval.
+With Touch ID required, a record approves nothing, and the steward signs with a key on their Mac. [Touch ID approvals](touch-id.md) has the setup. Each of these turns it on, so removing one does not turn it off:
 
-## The steward list
+- **The steward list, `/etc/onkc/stewards.json`.** While a computer has one, every ontology needs a signature there. Only an administrator can change that file, so an agent cannot turn the requirement off. To let records count for one ontology on that computer, an administrator adds its exact ID: `"record_is_enough": ["<ontology ID>"]`. A misspelled ID has no effect, so a signature is still needed.
+- **A policy file in the project.** Commit `onkc/approval-policy.json` with `{"schema": "onkc.approval-policy/1", "requires": "touch-id"}`. Each computer then needs the signature, also one without a steward list. This file is a safeguard against a lost list, not against an agent: whoever can commit can remove it. It overrides `record_is_enough`.
+- **A signed decision in the state folder.** That folder then counts only signatures.
 
-`/etc/onkc/stewards.json` holds the people who can approve. The file and each folder above it must belong to root, and nobody else may have write permission. No option or environment variable points to another file.
+If the list is missing or cannot be used, ONKC says so and approves nothing. A folder `/etc/onkc` without the list counts as a lost list. ONKC cannot notice that a computer should have a list if the whole folder is gone, the project has no policy file, and the state folder has no signed decision. Commit the policy file in each project that needs Touch ID.
 
-```json
-{"schema": "onkc.stewards/1",
- "stewards": {"<id>": {"public_keys": ["sk-ecdsa-sha2-nistp256@openssh.com AAAA..."], "repositories": ["owner/name"]}},
- "withdrawn": ["<decision ID, or the digest of a version>"]}
-```
-
-- The file and its own folder must not be links, and on macOS nothing on the path may have an access control list.
-- Only keys of the type `sk-ecdsa-sha2-nistp256@openssh.com` are accepted. A Touch ID key has this type. ONKC cannot check that the private half of a key is really in hardware, because a program can make a key of this type too. Make the key yourself, and put only that one on the list. ONKC also needs the touch flag in each signature, because `ssh-keygen -Y verify` accepts a signature without one.
-- To withdraw a version, add its digest to `withdrawn`. This ends each approval of it, also one that comes later. A decision ID ends only that one decision, so another approval of the same version still counts.
-- To stop trusting a key, remove it. Each decision made with it stops counting, also a rejection. If that steward rejected a version that another one approved, add the digest of the version to `withdrawn`.
-- To need a second person, add `"second_person": ["owner/name"]`. A steward then cannot decide on a pull request that their own login opened. Each steward of that repository needs `"github": "<login>"`. Capitals make no difference here. A repository that no steward has is a mistake in the list, so when you remove its last steward, also remove it from `second_person`. ONKC cannot see a misspelled login. The rule looks at who opened the pull request, not at who wrote its commits, and `verify-export` does not check it.
-- A list with a mistake, an unknown field or a repeated name is not used at all, and nothing is approved.
-
-## Tests
-
-The test replay (`onkc review`) works only in a state folder made with `seal --test-state`. Each answer and export from such a folder has `"approval": {"kind": "test"}`, and the exported `ontology.ttl` has the status `test-approved` in place of `approved`. `declarations.ttl` and `shapes.ttl` say nothing about an approval.
+The list does not name projects by their repository, because an agent can change the address of a repository. It can still name an ontology by another ID. That is then another ontology, and it needs a signature too, unless the administrator exempted that ID.
 
 ## Check an export from someone else
 
-`onkc verify-export --export <folder> --public-key <file>` checks the signature, the sealed content, `ontology.md`, the three Turtle files and the approval in `receipts/export.json`. It also finds files that ONKC did not write, except `.DS_Store`. It does not check the rest of `receipts/export.json`, such as its member lists, or the reports on each file (`receipts/*.ttl.json`). Get the public key from the steward, not from the export. Use the ONKC version that made the export: another version can write the same content differently, which shows as `changed-file` or `review-text-mismatch`.
+`onkc verify-export --export <folder>` checks that the record in the export is for the sealed content, and that `ontology.md` and the three Turtle files are what ONKC writes for it. It cannot tell who wrote the record: look at the Git history of the project for that. For a signed export, add `--public-key <file>`. An export with a record never passes with `--public-key`.
 
-The sealed content (`receipts/sealed.json`) holds each claim and the path of each source, so share an export only with people who may see those. It does not hold the rows of a table.
+An export holds the sealed content, with each claim and the path of each source, and the name of the person who committed the record. Share it only with people who may see those.
 
-## What this does not protect against
-
-- **A person who touches the sensor for the wrong prompt.** Touch it only for an approval that you expect.
-- **A prompt from another program.** A signature shows that somebody touched the sensor. It does not show that somebody clicked Approve: another program that runs as you can ask for its own touch at the moment when you expect the one from ONKC, and sign something else with it. If a prompt comes before your click, or a second one comes, cancel it. If you already touched the sensor for one that you did not expect, remove the key from the steward list and make a new one: ONKC cannot show you what was signed.
-- **A false window.** A program that runs as you can show a window that looks like this one, or give ONKC a false `gh` or certificate list. Compare the commit in the window with the one on GitHub.
-- **Changed software.** A program that runs as you can change ONKC itself on that computer, and a program that runs as root can change the steward list. Another person can check an export with their own copy.
-- **Lines removed from the log.** A program that can write the state folder can remove a later rejection or the newest approval, and the older approval then counts again. To end an approval for good, use `withdrawn`.
-- **A different project in the folder.** Each answer names the repository of its approval: check it. If the approvals in one folder are for more than one repository, ask for a version by its digest. There is no current one.
-- **A folder marked as a test.** A program can add `TEST-STATE` to a folder. Its real approvals then stop counting, and its answers say `test`.
-- **A late withdrawal.** A person who holds an earlier export does not see it, or that a key was removed from the list.
-
-## Reasons that a line does not count
-
-`status` lists them as `approval_problems`, and `resolve` does so when nothing is approved.
+## Reasons that a record does not count
 
 | Reason | Meaning |
 | --- | --- |
-| `no-steward-list`, `steward-list-not-protected`, `steward-list-unreadable`, `bad-steward-list`, `unsupported-system` | The steward list cannot be used, so nothing counts |
-| `not-signed`, `malformed-decision`, `unreadable-line` | The line is not a signed decision |
-| `not-a-steward`, `not-a-steward-here`, `second-person-needed` | The list does not name this person, or not for this repository, or the steward opened the pull request |
-| `bad-signature`, `no-touch` | The signature does not fit the statement and the keys, or was made without a touch |
-| `several-repositories` | The approvals are for more than one repository, so no version is the current one |
-| `withdrawn`, `decided-in-the-future` | The approval was withdrawn, or its time has not come |
-| `cannot-check-signature` | `/usr/bin/ssh-keygen` is missing or did not answer, or the steward has too many keys. Nothing counts until it works |
-
-## Errors of `onkc approve`
-
-With each of these, nothing was approved.
-
-| Error | Meaning |
-| --- | --- |
-| `canceled`, `no-signature` | The steward did not decide, or gave no touch |
-| `prompt-timed-out` | Nobody touched the sensor in two minutes. Click Cancel in the Touch ID window if it is still open |
-| `stale-head` | A new commit arrived during the decision. Start again |
-| `review-text-mismatch`, `open-conflict`, `unreadable-revision`, `invalid-json`, `invalid-manifest`, `unsupported-number`, `invalid-claims`, `no-evidence`, `disposition-mismatch` | The revision is not ready. Correct it in the pull request |
-| `evidence-not-in-a-project`, `git-missing`, and each error that starts with `scope-` | There is no [source list](source-list.md) that counts, or `--scope` names another file |
+| `no-approval-record`, `no-record-for-this-version` | There is no record, or none for the digest that you asked for. `expected` has its path |
+| `record-not-committed` | The record is not in the current commit, or the file in the folder is changed, missing or a link |
+| `status-returned`, `status-rejected`, `status-withdrawn` | The steward did not accept the version, or took the acceptance back |
+| `unknown-status` | The status is not one of the four words, in lower case |
+| `malformed-record`, `record-not-readable` | A field is missing or wrong |
+| `record-for-another-version`, `record-for-another-ontology` | The file name, the digest or the ontology ID do not fit together |
+| `decided-in-the-future` | The time in the record has not come |
+| `not-sealed-here` | The newest accepted version is not in this state folder. Seal it again from the same evidence, or ask for an older one by its digest |
+| `accepted-at-the-same-time`, `several-ontologies` | It is not clear which version is the current one. Ask for one by its digest |
+| `state-not-in-a-project`, `git-missing` | The state folder is not in a Git repository that works, or git is not installed |
+| `touch-id-required` | A signature is needed. `because` says why |
+| `bad-approval-policy` | The policy file is damaged, or missing from the folder. It still requires Touch ID |
 | `withdrawn` | The steward list withdraws this version |
-| `no-key`, `key-not-on-the-list` | The key file is missing or not one, or its key is not on the list |
-| `another-key-in-the-pub-file` | The `.pub` file beside the key file is for another key, and `ssh-keygen` would use it. Remove it |
-| `key-has-a-passphrase`, `key-file-not-private` | `ssh-keygen` would not use the key file. Write it again with `-N ""`, or run `chmod 600` on it |
-| `no-approve-window`, `test-state`, `state-folder-not-writable` | This is not a Mac, or the state folder is for tests or cannot be written |
-| `not-found`, `repository-moved`, `another-repository`, `pull-request-not-open`, `pull-request-from-a-fork`, `bad-path`, `bad-pull-request` | The pull request or the path is not usable. `another-repository` also means that capitals differ |
-| `not-signed-in-to-github`, `github-refused`, `github-unreachable`, `unexpected-answer`, `file-too-large` | GitHub did not give the files |
-| A reason from the table above | The steward list or the decision is not valid |
+| `not-signed` | A line in the decision log. Only signed lines count, and never in place of a record |
+| Another reason | See [Touch ID approvals](touch-id.md) |
+
+## Errors of `onkc record`
+
+With each of these, no record was written: `no-state-folder`, `unknown-snapshot` and `invalid-digest` (nothing with this full digest is sealed there), `snapshot-blocked` (a conflict is open), `review-text-mismatch`, `test-state` (a test folder cannot get a real approval), `bad-steward-name`, `record-path-not-usable` (a link or another kind of file is in the way), and the reasons above.
+
+## Move from an earlier version
+
+- **From 0.2.0 without real approvals:** nothing to remove. Seal the version and write its record.
+- **From 0.2.0 with signed approvals:** they still count, and that state folder still needs signatures. To change to records, an administrator removes `/etc/onkc` or adds the ontology to `record_is_enough`. Then seal into a new state folder and write a record for each version that should count.
+- **From 0.1.x:** approvals from the decision log do not count, as in 0.2.0. Seal into a new state folder, and have the steward accept that version.
+- **Test folders** stay as they are. A record does not count there.

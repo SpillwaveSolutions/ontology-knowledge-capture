@@ -86,8 +86,8 @@ def _v(rec, pred):
 
 
 def approval_status(approval: dict | None) -> str:
-    """The status that the files carry. Only a signed approval is "approved"."""
-    return "approved" if approval and approval["kind"] == "signed" else "test-approved"
+    """The status that the files carry. A test is never "approved"."""
+    return "approved" if approval and approval["kind"] in ("signed", "record") else "test-approved"
 
 
 def build_graphs(manifest: dict, digest: str, title: str, prof: Profile, status: str = "test-approved") -> dict:
