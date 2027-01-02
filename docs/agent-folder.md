@@ -24,7 +24,7 @@ If a source or the source list changes, make another folder. `prepare` never cha
 
 Nothing else is copied: no file that the manifest does not list, no record (an item in `subjects`) without a copied claim that names it, and no extra field of an entry, a claim or a record. A record without a claim can come from a refused source. The review document and the digest therefore can differ from those of the incoming folder. The value of a copied claim is not changed. A granted source that ONKC cannot use, for example because its hash changed, is refused too. Its file is copied only if ONKC can use another granted section of it.
 
-The new folder has no `review/` folder. The reviewed revision in the repository needs one, beside the new manifest, before you run [`onkc approve`](approvals.md).
+The new folder has no `review/` folder. The reviewed revision in the repository needs one, beside the new manifest, before you run [`onkc approve`](touch-id.md).
 
 The `refused` list is a record, not a lock. ONKC checks its form each time, but **it cannot tell if somebody deleted, changed or added a row.** Keep the report from step 4 if you need to compare.
 

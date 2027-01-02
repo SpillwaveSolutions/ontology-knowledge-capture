@@ -444,7 +444,7 @@ def test_a_false_digest_in_the_stored_file_is_found(world):
     world.store.add_signed(world.sign(), WHERE)
     f, s = _stored(world)
     f.write_text(json.dumps({**s, "digest": "f" * 64}))
-    with pytest.raises(StoreError, match="stored snapshot fails its digest"):
+    with pytest.raises(StoreError, match="stored-snapshot-fails-its-digest"):
         world.store.read_approved(world.snap["digest"])
 
 

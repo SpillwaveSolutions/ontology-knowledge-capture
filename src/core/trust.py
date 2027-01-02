@@ -50,14 +50,14 @@ def inside(path: Path, folder: Path) -> bool:
     return any(p.exists() and os.path.samefile(p, folder) for p in path.resolve().parents)
 
 
-def _project(evidence: Path) -> Path | None:
-    """The nearest folder above the evidence, or the evidence folder itself, that is a Git repository.
+def project_of(folder: Path) -> Path | None:
+    """The nearest folder above this one, or this folder itself, that is a Git repository.
 
     ONKC looks for it here and not through git, because a setting in a repository can name another work tree."""
-    return next((p for p in (evidence, *evidence.parents) if (p / ".git").exists()), None)
+    return next((p for p in (folder, *folder.parents) if (p / ".git").exists()), None)
 
 
-def _git(project: Path, *args: str) -> bytes | None:
+def git(project: Path, *args: str) -> bytes | None:
     """The output of git for this repository, or None if it fails. Settings of the caller, of the user and of the computer
     do not count: they could name another repository, or stop git in a sandbox that hides the home folder.
 
@@ -78,10 +78,15 @@ def _text(out: bytes | None) -> str:
     return (out or b"").decode("utf-8", "replace").strip()
 
 
-def _committed(project: Path, head: str) -> bytes | None:
-    """The list in this commit. Its bytes must fit their Git ID, which git does not check when it reads a file."""
-    blob = _text(_git(project, "rev-parse", "--verify", "--quiet", f"{head}:{LIST}"))
-    data = _git(project, "cat-file", "blob", blob) if blob else None
+def head_of(project: Path) -> str:
+    """The current commit, or an empty text before the first one."""
+    return _text(git(project, "rev-parse", "--verify", "--quiet", "HEAD^{commit}"))
+
+
+def committed(project: Path, head: str, path: str = LIST) -> bytes | None:
+    """The file in this commit. Its bytes must fit their Git ID, which git does not check when it reads a file."""
+    blob = _text(git(project, "rev-parse", "--verify", "--quiet", f"{head}:{path}"))
+    data = git(project, "cat-file", "blob", blob) if blob else None
     if data is None or hashlib.new("sha1" if len(blob) == 40 else "sha256", b"blob %d\0" % len(data) + data).hexdigest() != blob:
         return None
     return data
@@ -106,36 +111,45 @@ def load_scope(given: str | None, evidence: Path, new: bool = False) -> tuple[Ev
         if Path(given).stat().st_size == EXAMPLE_SIZE and sha256_hex(data := Path(given).read_bytes()) == EXAMPLE_LIST:
             return _parse(data, given), None
     evidence = evidence.resolve(strict=not new)
-    project = _project(evidence)
-    if project is None or _git(project, "rev-parse", "--git-dir") is None:
+    project = project_of(evidence)
+    if project is None or git(project, "rev-parse", "--git-dir") is None:
         raise ScopeError("evidence-not-in-a-project")
     path = project / LIST
     if given is not None and not (path.exists() and os.path.samefile(given, path)):
         raise ScopeError("scope-not-the-project-list", path)
     if not new and inside(path, evidence):
         raise ScopeError("scope-inside-evidence", path)
-    head = _text(_git(project, "rev-parse", "--verify", "--quiet", "HEAD^{commit}"))  # once, so that a commit during the run changes nothing
-    data = _committed(project, head) if head else None
-    if data is None or path.is_symlink() or not path.is_file() or _lines(path.read_bytes()) != _lines(data):
+    head = head_of(project)  # once, so that a commit during the run changes nothing
+    data = committed(project, head) if head else None
+    if data is None or path.is_symlink() or not path.is_file() or same_lines(path.read_bytes()) != same_lines(data):
         raise ScopeError("scope-not-committed", path)
     return _parse(data, path), _source(project, head, data, path)
 
 
-def _lines(data: bytes) -> bytes:
+def same_lines(data: bytes) -> bytes:
     """Git can change the line endings of the working copy."""
     return data.replace(b"\r\n", b"\n")
 
 
-def _source(project: Path, head: str, data: bytes, path: Path) -> dict:
+def last_change(project: Path, head: str, path: str) -> dict | None:
+    """The last commit that changed this file, with its author and date."""
     # rev-list, unlike log, does not read the display settings of the repository.
-    last = _text(_git(project, "rev-list", "-1", "--encoding=UTF-8", "--format=%H%x00%an%x00%cI", head, "--", LIST))
+    last = _text(git(project, "rev-list", "-1", "--encoding=UTF-8", "--format=%H%x00%an%x00%cI", head, "--", path))
     parts = last.partition("\n")[2].split("\0")
     if len(parts) != 3:
-        raise ScopeError("scope-not-committed", path)
-    out = {"project": str(project), "path": LIST, "sha256": sha256_hex(data), **dict(zip(("commit", "author", "date"), parts))}
-    if _text(_git(project, "rev-parse", "--is-shallow-repository")) == "true":
+        return None
+    out = dict(zip(("commit", "author", "date"), parts))
+    if _text(git(project, "rev-parse", "--is-shallow-repository")) == "true":
         out["history"] = "shallow"  # the real last change can be older than this clone
-    if outer := _project(project.parent):
+    return out
+
+
+def _source(project: Path, head: str, data: bytes, path: Path) -> dict:
+    last = last_change(project, head, LIST)
+    if last is None:
+        raise ScopeError("scope-not-committed", path)
+    out = {"project": str(project), "path": LIST, "sha256": sha256_hex(data), **last}
+    if outer := project_of(project.parent):
         out["inside_project"] = str(outer)
     return out
 

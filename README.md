@@ -50,14 +50,14 @@ F=fixtures/enrollment/v1; C=contracts/rel-001/v1
 ./scripts/onkc export --state .onkc --out out/                            # Turtle, OWL, SHACL + receipts
 ```
 
-The two commands in the middle make a test approval, and every answer from that folder says so. For real work, use a new state folder: a test folder stays one. Seal into it without `--test-state` and let a steward sign the revision in its pull request:
+The two commands in the middle make a test approval, and every answer from that folder says so. For real work, use a new state folder: a test folder stays one. Seal into it without `--test-state`. When the steward has accepted that exact version, write a record and commit it:
 
 ```bash
-./scripts/onkc approve --repository owner/name --pr 7 --path packs/enrollment \
-  --fixture-root evidence --state .onkc-real --steward <id> --key <key file>
+./scripts/onkc record --state .onkc-real --digest <digest from seal> --status accepted --steward "<name>"
+git add <record file> && git commit -m "Accept the enrollment ontology" -- <record file>
 ```
 
-It shows the revision in a window on the steward's Mac and asks for Touch ID. `resolve` and `export` check the signature each time. [Signed approvals](docs/approvals.md) explains the setup, the checks and the limits.
+`resolve` and `export` compare the digest in the record with the sealed version each time. ONKC does not check who wrote the record: whoever can commit can approve. [Approvals](docs/approvals.md) explains the record and its limits. A project that needs more can require a signature with [Touch ID](docs/touch-id.md).
 
 **Which sources ONKC may read.** A real project keeps its source list in `onkc/evidence-scope.json` and commits it. ONKC reads the list from the current commit and refuses any other, so an agent cannot pass a wider one. An agent that can commit can still change it, and each report names the commit that did. [The source list](docs/source-list.md) has the setup and the limits. The examples above use the locked list of the invented data, which works from any path.
 
@@ -77,7 +77,7 @@ sources and their claims, and names each refused source by its ID and a reason. 
 - **Grok Build** failed the last full test it took. It can open the skill for requests that have nothing to do with it: 4 of 10 such runs in a neutral folder, and 7 of 10 in a folder with `onkc` in its path. The changelog has the details.
 - **Term and purpose names** must match an approved name exactly: `active borrower` works, `active-borrower` does not. For an unknown term, `resolve` lists the approved ones.
 - **Claude Code** in `dontAsk` mode can refuse to write files, and it sometimes reports a wrong number of claims.
-- **Real approvals are new, and only for a Mac with Touch ID.** `onkc approve` was tested in parts, with stand-ins and throwaway keys, but not yet from start to finish on a real project. Its limits are in [docs/approvals.md](docs/approvals.md).
+- **Touch ID approvals are optional and work only on a Mac.** `onkc approve` was tested in parts, with stand-ins and throwaway keys, but not yet from start to finish on a real project. Its limits are in [docs/touch-id.md](docs/touch-id.md).
 - **Rules can only list allowed statuses.** A rule with another kind of condition, such as an amount or a combination of columns, does not fit.
 - **Sources need heading anchors,** such as `## Rule {#rule}`, and only the first table of a section is read. Put each row table under its own heading.
 - **Date columns that no claim records** are found by their format only (`2026-07-01` or `7/1/2026`). If a table has one and no claim records a date column, there is no member list. If the claims record the wrong date column, such as a birth date, the list uses it: check `members_dated_by`.
