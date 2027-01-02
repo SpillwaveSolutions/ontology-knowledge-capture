@@ -11,7 +11,7 @@ from .stewards import RepeatedKey, no_duplicates
 from .store import check_document
 
 
-# Only these names can be in an error. Another one can be text from a refused source.
+# Only these names can be in the error for a repeated key. Another one can be text from a refused source.
 FIELDS = frozenset(GRANT_KEYS) | {
     "schema_version", "fixture_id", "revision_label", "ontology_id", "subjects", "entries", "refused", "reason", "ref", "id", "type", "kind",
     "entry_id", "sha256", "requested_scope", "declared_permission", "assertions", "subject", "predicate", "object", "basis", "value", "via",
@@ -39,7 +39,14 @@ def parse_json(data: bytes, file: str) -> dict:
         raise JsonError(file, "not-json")
     if not isinstance(out, dict):
         raise JsonError(file, "not-an-object")
+    if _deeper_than(out, 100):  # the code that reads it is recursive
+        raise JsonError(file, "too-deep")
     return out
+
+
+def _deeper_than(x, levels: int) -> bool:
+    parts = x.values() if isinstance(x, dict) else x if isinstance(x, list) else ()
+    return levels == 0 or any(_deeper_than(p, levels - 1) for p in parts)
 
 
 def load_json(p: Path) -> dict:

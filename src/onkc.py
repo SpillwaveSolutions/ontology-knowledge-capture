@@ -53,16 +53,16 @@ def main(argv=None) -> int:
         return 2
     except JsonError as e:
         _print({"envelope": "onkc.error/1", "error": "invalid-json", "file": e.file, "reason": e.reason, **e.detail,
-                "note": "Nothing was written. The file must hold one JSON object, no object may use a key twice, and each part must have the fields that "
-                        "ONKC reads. Correct the file."})
+                "note": "Nothing was sealed, approved or recorded. The file must hold one JSON object, no object may use a key twice, and each part must have the fields that "
+                        "ONKC reads. A disposition must have no others. Correct the file."})
         return 2
     except NumberError as e:
         _print({"envelope": "onkc.error/1", "error": "unsupported-number", "reason": str(e),
-                "note": "Nothing was approved or sealed. A value that the digest covers must be a whole number below 2^53, or text. Write the number as text."})
+                "note": "Nothing was approved or sealed. A number that the digest covers must be a whole number between -2^53 and 2^53, without these two. minCount and maxCount must be numbers. Another value can be text."})
         return 2
     except ManifestError as e:
         _print({"envelope": "onkc.error/1", "error": "invalid-manifest", "reason": str(e), **({"where": e.where} if e.where else {}),
-                "note": "Nothing was written. `where` names the part that has a missing or wrong field, counted from 0. ONKC reads manifest versions 1 and 2. Only `prepare` writes version 2, with the list of refused sources. "
+                "note": "Nothing was written. `where` names the part with the problem: a position counted from 0, or a source and its section. ONKC reads manifest versions 1 and 2. Only `prepare` writes version 2, with the list of refused sources. "
                         "If that list was changed by hand, make the folder again with `prepare`."})
         return 2
     except InvalidClaims as e:

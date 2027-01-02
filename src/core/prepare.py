@@ -146,7 +146,10 @@ def _is_copied(e: dict, incoming: Path, files: dict[str, bytes], scope: Evidence
         path = incoming / e["root"] / e["relative_path"]
     except (KeyError, TypeError):  # missing, or null
         path = incoming / "no path"
-    found = path.is_file()
+    try:
+        found = path.is_file()
+    except OSError:  # for example a name that is too long for the disk
+        found = False
     for name, data in files.items():
         if sha256_hex(data) == e.get("revision") or found and os.path.samefile(path, incoming / name):
             if e.get("anchor") not in _granted(name, data, scope):

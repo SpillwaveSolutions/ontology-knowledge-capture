@@ -121,13 +121,26 @@ def test_a_refused_entry_can_have_null_fields(pack):
     assert source(pack, "prepare", "--out", "new")[0] == 0
 
 
+def test_a_claim_named_twice_in_a_disposition(pack):
+    edit(pack / "pack/review/dispositions.json", lambda d: d["dispositions"][0]["credited"].append(d["dispositions"][0]["credited"][0]))
+    refused(pack, "disposition-mismatch")
+
+
+def test_a_damaged_stored_version_is_not_blamed_on_the_replay(pack):
+    digest = run_seal(pack, "--test-state")[1]["digest"]
+    edit(pack / f"state/snapshots/{digest}.json", lambda s: s["manifest"].update(ontology_id="other"))
+    code, out = onkc(pack, "review", "--replay", str(O.CON / "review-replay.json"), "--roster", str(O.CON / "steward-roster.json"),
+                     "--event", "ev-steward-approves-a", "--state", "state")
+    assert code == 3 and out["outcome"] == "refused:digest-mismatch"
+
+
 def test_two_dispositions_for_one_conflict(pack):
     edit(pack / "pack/review/dispositions.json", lambda d: d["dispositions"].append(d["dispositions"][0]))
     refused(pack, "disposition-mismatch")
 
 
 @pytest.mark.parametrize("name,change", [
-    ("replay", lambda r: r.pop("events")), ("replay", lambda r: r.update(adapter="x")), ("replay", lambda r: r.update(pull_requests=3)),
+    ("replay", lambda r: r.pop("events")), ("replay", lambda r: r.update(adapter="x")), ("replay", lambda r: r.update(pull_requests=3)), ("replay", lambda r: [e.update(review_id=[]) for e in r["events"]]),
     ("replay", lambda r: [e.pop("review_id") for e in r["events"]]), ("replay", lambda r: [p.pop("digest_by_head") for p in r["pull_requests"]]),
     ("replay", lambda r: [e.update(principal=[]) for e in r["events"]]), ("replay", lambda r: [e.pop("decision") for e in r["events"]]),
     ("roster", lambda r: r.pop("principals")), ("roster", lambda r: r.update(stewards=3)), ("roster", lambda r: r.update(principals={"steward-01": 3}))])
@@ -144,7 +157,7 @@ def test_a_damaged_replay_or_roster(pack, name, change):
 
 @pytest.mark.parametrize("data,reason", [
     (b"{", "not-json"), (b"", "not-json"), (b"[]", "not-an-object"), (b"[" * 100_000, "not-json"), (b"\xff\xfe\x00", "not-json"),
-    (b'{"a": NaN}', "not-json"), (b'{"a": 1e999}', "not-json"), (b'{"a": "\\ud800"}', "not-json")])
+    (b'{"a": ' + b"[" * 600 + b"]" * 600 + b"}", "too-deep"), (b'{"a": NaN}', "not-json"), (b'{"a": 1e999}', "not-json"), (b'{"a": "\\ud800"}', "not-json")])
 def test_a_file_that_is_not_a_json_object(pack, data, reason):
     (pack / "pack/manifest.json").write_bytes(data)
     assert refused(pack, "invalid-json")["reason"] == reason

@@ -110,7 +110,7 @@ def _question(pr: dict, folder: str, snap: dict, cand: dict, steward: str, opene
         f"Folder: {json.dumps(folder) if folder else 'the top folder'}",  # in full, and with a code for each unusual character
         f"Commit: {pr['head']}",
         f"Fingerprint: {snap['digest']}",
-        f"Ontology ID: {_line(snap['manifest']['ontology_id'])}",  # the review document does not show it
+        f"Ontology ID: {json.dumps(snap['manifest']['ontology_id'])}",  # the review document does not show it
         f"Title: \u201c{_line(pr['title'])}\u201d", "",
         f"{len(cand['claims'])} claims, {settled} conflict{'s' * (settled != 1)} settled, {len(cand['refusals'])} refused.",
         f"Row tables: {_tables(snap)}",

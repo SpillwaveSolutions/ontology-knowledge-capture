@@ -105,7 +105,7 @@ Rules for the agent:
 - Error `no-evidence`, or exit code 3 from `ingest`: no claim was admitted. Report the refusals. There is no document.
 - Error `review-text-mismatch` from `seal`: the reviewed `ontology.md` says something other than the claims, and nothing was sealed. Render to a new path and
   show the user the differences. Do not replace the reviewed file unless the user agrees: the reviewer must read the new one first.
-- Error `invalid-json`: report the `file`, the `reason` and the place or key, and stop. Do not repair the file unless the user agrees.
+- Error `invalid-json`: report the `file`, the `reason`, and the place or key if it has one, and stop. Do not repair the file unless the user agrees.
 - Error `invalid-manifest` or `unsupported-number`: report the `reason`, the `where` if it has one, and the `note`, and stop. Do not edit the manifest.
 - Error `invalid-claims`: the manifest has a claim that ONKC cannot use. Report the predicate and the entry. A loop has no entry: report the rule in `subject`. Do not change or
   remove the claim unless the user agrees.

@@ -130,11 +130,16 @@ def main(argv=None) -> int:
                 _print(_not_a_test_state(a.state))
                 return 2
             head_digest = src.prs.get(ev["pr"], {}).get("digest_by_head", {}).get(ev["reviewed_head"])
-            try:
-                local_snap = store.get(head_digest) if head_digest else None
-            except StoreError:
-                local_snap = None
-            local = local_snap["digest"] if local_snap else None
+            if not isinstance(ev["review_id"], (str, int)) or not isinstance(ev["snapshot_digest"], str):
+                raise TypeError("the log could not be read again")
+        except (KeyError, TypeError, AttributeError, ValueError):
+            raise JsonError(a.replay, "wrong-shape")
+        try:
+            local_snap = store.get(head_digest) if head_digest else None
+        except StoreError:
+            local_snap = None
+        local = local_snap["digest"] if local_snap else None
+        try:
             rec = decide(ev, src, roster, local, blocked=bool(local_snap and local_snap.get("blocked")))
         except (KeyError, TypeError, AttributeError, ValueError):
             raise JsonError(a.replay, "wrong-shape")

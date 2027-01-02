@@ -8,6 +8,6 @@
 | `src/approval` | Asks a steward for a signed approval | `approval`, `core` |
 | `src/onkc.py` | The command line | All of them |
 
-**Why the store imports the renderer.** A person approves the review document, and the digest covers only its hash. The store therefore writes the document again from the sealed claims and compares the two, when a version is sealed, approved and read. No part of `core` that the renderer uses imports the store, so there is no circle.
+**Why the store imports the renderer.** A person approves the review document, and the digest covers only its hash. The store therefore writes the document again from the sealed claims and compares the two, when a version is sealed, approved with a signature, and read. The test replay does not compare them. No part of `core` that the renderer uses imports the store, so there is no circle.
 
 `tests/core/test_layers.py` checks this table.

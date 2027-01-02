@@ -26,14 +26,16 @@ def apply_dispositions(candidates: dict, dispositions: list[dict]) -> dict:
     """
     groups = {g["id"]: g for g in candidates["conflicts"]}
     out = {}
-    for d in dispositions:
+    for i, d in enumerate(dispositions):
         g = groups.get(d["conflict_group"])
         if d["conflict_group"] in out:
-            raise DispositionError(f"two dispositions for group {d['conflict_group']}")
+            raise DispositionError(f"dispositions[{i}] is the second one for its conflict group")
         if g is None:
-            raise DispositionError(f"unknown conflict group {d['conflict_group']}")
+            raise DispositionError(f"dispositions[{i}] names an unknown conflict group")
         if d["subject"] != g["subject"] or d["predicate"] != g["predicate"]:
             raise DispositionError(f"disposition does not match group {g['id']}")
+        if len(set(d["credited"])) < len(d["credited"]) or len(set(d["excluded"])) < len(d["excluded"]):
+            raise DispositionError(f"dispositions[{i}] names a claim twice")
         named = set(d["credited"]) | set(d["excluded"])
         if named != set(g["claims"]) or set(d["credited"]) & set(d["excluded"]):
             raise DispositionError(f"disposition must split group {g['id']} exactly")
