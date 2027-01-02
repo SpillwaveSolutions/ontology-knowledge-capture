@@ -197,10 +197,10 @@ def main(argv=None) -> int:
     if a.cmd == "resolve":
         store = Store(Path(a.state), project=a.project)
         try:
-            snap, approval = store.read(a.digest)
+            snap, approval, notice = store.answer(a.digest)
         except StoreError as e:
             out = resolve(None, a.term, a.purpose, a.as_of, approved=False)
-            if str(e) in ("rows-not-bound", "invalid-digest", "snapshot-blocked", "review-text-mismatch", "tables-changed", "stored snapshot fails its digest"):
+            if str(e).replace(" ", "-") in ("rows-not-bound", "invalid-digest", "snapshot-blocked", "review-text-mismatch", "tables-changed", "stored-snapshot-not-readable", "stored-snapshot-fails-its-digest"):
                 out["reason"] = str(e).replace(" ", "-")
             if store.test:
                 out["test_state"] = True
@@ -210,7 +210,7 @@ def main(argv=None) -> int:
             return 0
         tables = list(snap.get("rows", {}).values())
         out = resolve(snap, a.term, a.purpose, a.as_of, approved=True, tables=tables)
-        _print(out | {"approval": approval})
+        _print(out | {"approval": approval} | ({"approval_problems": notice} if notice else {}))
         return 0
     if a.cmd == "compare":
         r = compare(_ids(a.expected), _ids(a.observed))
@@ -218,9 +218,9 @@ def main(argv=None) -> int:
         return 0 if r["equal"] else 1
     if a.cmd == "status":
         store = Store(Path(a.state), project=a.project)
-        approved = store.approved()
-        _print({"envelope": "onkc.status/1", "approved": approved, "approvals": {d: store.approval(d) for d in approved}, "current": store.current(),
-                "test_state": store.test, "approval_problems": store.problems(), "decisions": store.decisions()})
+        found = store.approvals()
+        _print({"envelope": "onkc.status/1", "approved": list(found.found), "approvals": {d: found.standing(d)[0] for d in found.found}, "current": found.current,
+                "test_state": store.test, "approval_problems": [] if store.test else found.explain(), "decisions": store.decisions()})
         return 0
     return 2
 

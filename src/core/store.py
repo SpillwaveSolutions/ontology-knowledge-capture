@@ -12,8 +12,8 @@ Approval is worked out from the log at every read. Nothing is cached in a mutabl
 - If Touch ID is required, a record approves nothing. Then a line of the log counts if it is a signed decision that passes
   every check of core/signed.py against the steward list of this computer. An unsigned line is ignored.
   Touch ID is required if this computer has a steward list that does not exempt the ontology, if the project asks for it in
-  a policy file, or if the log already holds a signed decision. Each of them is enough, so removing one does not turn
-  it off.
+  a policy file, or if the log already holds a signed decision. Each of them is enough. Only the steward list is
+  protected from a program that runs as the user.
 - In a folder made for tests, the receipts of the test replay count, and every answer says that its approval is a test.
 """
 from __future__ import annotations
@@ -21,7 +21,7 @@ from __future__ import annotations
 import json
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from views.render import render
@@ -93,12 +93,15 @@ class Store:
         p = self.root / "snapshots" / f"{d}.json"
         if not p.exists():
             raise StoreError("unknown snapshot")
-        snap = json.loads(p.read_text(encoding="utf-8"))
-        if canon_digest(snap["manifest"]) != d or snap.get("digest") != d:
-            raise StoreError("stored snapshot fails its digest")
-        check_rows(snap)
-        # The digest does not cover this mark, so work it out again from the content that the digest covers.
-        snap["blocked"] = sorted(blocked_subjects(snap["manifest"]["records"]))
+        try:
+            snap = json.loads(p.read_text(encoding="utf-8"))
+            if canon_digest(snap["manifest"]) != d or snap.get("digest") != d:
+                raise StoreError("stored snapshot fails its digest")
+            check_rows(snap)
+            # The digest does not cover this mark, so work it out again from the content that the digest covers.
+            snap["blocked"] = sorted(blocked_subjects(snap["manifest"]["records"]))
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
+            raise StoreError("stored-snapshot-not-readable")  # a damaged file must not stop the answer for another version
         return snap
 
     # decisions
@@ -179,13 +182,14 @@ class Store:
             problems.append({"reason": "several-repositories"})
         return {r["statement"]["snapshot_digest"]: r for r in yes}, problems
 
-    def _touch(self, project: records.Project | None, lines: list) -> tuple[str | None, dict | None]:
+    def _touch(self, lines: list) -> tuple[str | None, dict | None]:
         """(why each version needs a signature, or None; the steward list, or None if it was not needed or this computer
-        never had one). Without a reason, a list names the ontologies for which a record is enough. Raises StewardError if the list is lost or cannot be used."""
-        if any(r is None or {"envelope", "statement", "signature"} & set(r) for r in lines):
+        never had one). Without a reason, a list names the ontologies for which a record is enough. Raises StewardError if the
+        list is lost or cannot be used."""
+        if any(r is None or {"statement", "signature"} & set(r) or r.get("envelope") == signed.ENVELOPE for r in lines):
             return "signed-decisions-in-the-log", None
         people = stewards.here()
-        if project and project.requires_touch():
+        if records.policies(self.root, self.project):
             return "approval-policy", None
         if people and not people["record_is_enough"]:
             return "steward-list", None
@@ -193,37 +197,27 @@ class Store:
 
     def touch_required(self, ontology_id: str) -> str | None:
         """Why this ontology needs a signature here, or None if an accepted record is enough."""
-        reason, people = self._touch(self._project()[0], self._lines())
+        reason, people = self._touch(self._lines())
         return reason or ("steward-list" if people and ontology_id not in people["record_is_enough"] else None)
 
-    def _project(self) -> tuple[records.Project | None, list[dict]]:
-        try:
-            return records.Project(self.project), []
-        except records.RecordError as e:
-            return None, [{"reason": str(e)}]
-
-    def _approvals(self) -> "Approvals":
+    def approvals(self) -> "Approvals":
         """Every approval that stands, from one reading of the log and of the current commit."""
+        if self.test:
+            a = self._replayed()
+            return Approvals({d: {"kind": "test"} for d in a}, [], a[-1] if a else None)
         lines = self._lines()
-        project, lost = self._project()
         try:
-            reason, people = self._touch(project, lines)
+            project, (found, problems) = (p := records.Project(self.project)), p.records()
+        except records.RecordError as e:
+            project, found, problems = None, {}, [{"reason": str(e)}]
+        try:
+            reason, people = self._touch(lines)
         except stewards.StewardError as e:
             return Approvals({}, [{"reason": str(e)}])
-        policy = [p] if project and project.requires_touch() and (p := records.policy_problem(project)) else []
-        found, problems = project.records() if project else ({}, lost)
         if reason:
-            signed_ones, why = self._signed(lines)
-            extra = [] if signed_ones else [{"reason": "touch-id-required", "because": reason}]
-            try:
-                stewards.load()
-            except stewards.StewardError as e:
-                extra += [] if {"reason": str(e)} in why else [{"reason": str(e)}]
-            several = {"reason": "several-repositories"} in why
-            return Approvals({d: {"kind": "signed", **r} for d, r in signed_ones.items()}, policy + why + extra,
-                             None if several or not signed_ones else list(signed_ones)[-1])
-        problems = problems + [{"line": n, "reason": "not-signed"} for n, _ in enumerate(lines, 1)]
-        good, missing = {}, []
+            return self._by_signature(lines, reason, found)
+        problems += [{"line": n, "reason": "not-signed"} for n, _ in enumerate(lines, 1)]
+        good, unusable = {}, []
         for d, rec in sorted(found.items(), key=lambda x: (x[1]["decided_at"], x[0])):
             why = None
             if rec["status"] != "accepted":
@@ -232,53 +226,55 @@ class Store:
                 why = "withdrawn"
             elif people and rec["ontology_id"] not in people["record_is_enough"]:
                 why = "touch-id-required"
-            elif not (self.root / "snapshots" / f"{d}.json").exists():
-                missing.append(rec)
-                continue
-            else:
-                try:
-                    if self.get(d)["manifest"]["ontology_id"] != rec["ontology_id"]:
-                        why = "record-for-another-ontology"
-                except StoreError as e:
-                    why = str(e).replace(" ", "-")
             if why:
-                problems.append({"record": rec["path"], "reason": why})
+                problems.append(_problem(rec, why))
+            elif why := self._unusable(rec):
+                unusable.append(rec | {"why": why})
             else:
                 good[d] = {"kind": "record", "project": project, "record": rec}
-        current, more = _latest([x["record"] for x in good.values()], missing)
-        return Approvals(good, problems + more, current)
+        current, newest_lost, more = _latest([x["record"] for x in good.values()], unusable)
+        return Approvals(good, problems + more, current, {r["snapshot_digest"]: r["why"] for r in unusable}, newest_lost)
+
+    def _by_signature(self, lines: list, reason: str, found: dict) -> "Approvals":
+        good, problems = self._signed(lines)
+        several = {"reason": "several-repositories"} in problems
+        problems = [p for f in records.policies(self.root, self.project) if (p := records.policy_problem(f))] + problems
+        # A record cannot take a signature back. Say so, or the steward would think that it did.
+        problems += [_problem(r, "touch-id-required") for d, r in found.items() if d in good and r["status"] != "accepted"]
+        if not good:
+            problems.append({"reason": "touch-id-required", "because": reason})
+        try:
+            stewards.load()
+        except stewards.StewardError as e:
+            problems += [] if {"reason": str(e)} in problems else [{"reason": str(e)}]
+        return Approvals({d: {"kind": "signed", **r} for d, r in good.items()}, problems, None if several or not good else list(good)[-1])
+
+    def _unusable(self, rec: dict) -> str | None:
+        """Why the accepted version cannot be used, or None."""
+        if not (self.root / "snapshots" / f"{rec['snapshot_digest']}.json").exists():
+            return "not-sealed-here"
+        try:
+            snap = self.get(rec["snapshot_digest"])
+            check_usable(snap, rec)
+        except StoreError as e:
+            return str(e).replace(" ", "-")
+        return None if snap["manifest"]["ontology_id"] == rec["ontology_id"] else "record-for-another-ontology"
 
     def problems(self, d: str | None = None) -> list[dict]:
         """Why records, or lines of the log, do not count. Always empty in a folder made for tests.
 
         With `d`, or if there is nothing at all, also say that there is no record."""
-        if self.test:
-            return []
-        a = self._approvals()
-        named = [p.get("record", "") for p in a.problems]
-        if any("because" in p or p["reason"] in ("state-not-in-a-project", "git-missing") for p in a.problems):
-            return a.problems
-        if d and d not in a.found and not any(d in n for n in named):
-            return a.problems + [{"reason": "no-record-for-this-version", "expected": f"{records.FOLDER}/{d}.md"}]
-        if not a.found and not a.problems:
-            return [{"reason": "no-approval-record", "expected": f"{records.FOLDER}/<digest>.md"}]
-        return a.problems
+        return [] if self.test else self.approvals().explain(d)
 
     def standing(self, d: str) -> tuple[dict | None, dict | None]:
-        """(how this digest was approved, the signed decision or the record itself), from one reading.
-
-        The first is {"kind": "test"}, or who approved it and where, or None if the digest is not approved. The second is
-        None for a test. For a signed approval it has `statement`, and for a record `record`."""
-        if self.test:
-            return ({"kind": "test"} if d in self._replayed() else None), None
-        return _standing(self._approvals().found.get(d))
+        return self.approvals().standing(d)
 
     def approval(self, d: str) -> dict | None:
         return self.standing(d)[0]
 
     def approved(self) -> list[str]:
         """Digests with a standing approval, the oldest approval first."""
-        return self._replayed() if self.test else list(self._approvals().found)
+        return list(self.approvals().found)
 
     def _replayed(self) -> list[str]:
         """Digests with at least one standing approval from the test replay, in order of first approval.
@@ -303,40 +299,82 @@ class Store:
     def current(self) -> str | None:
         """The most recently approved digest, or None. Returns and rejections never change it.
 
-        None too if it is not clear which one is the latest, for example with approvals for two repositories or ontologies."""
-        if not self.test:
-            return self._approvals().current
-        a = self._replayed()
-        return a[-1] if a else None
+        None too if it is not clear which one is the latest, or if the newest accepted one cannot be used."""
+        return self.approvals().current
 
     def read_approved(self, d: str | None = None) -> dict:
         return self.read(d)[0]
 
     def read(self, d: str | None = None) -> tuple[dict, dict]:
-        """Read an approved snapshot, with how it was approved. A request for a specific unapproved digest fails closed;
-        it never falls back to another revision."""
-        if d is None:
-            d = self.current()
-            if d is None:
-                raise StoreError("snapshot-not-approved")
-        approval, rec = self.standing(d)
+        """(approved snapshot, how it was approved)."""
+        return self.answer(d)[:2]
+
+    def answer(self, d: str | None = None) -> tuple[dict, dict, list[dict]]:
+        """(approved snapshot, how it was approved, what may be newer but does not count). A request for a specific unapproved
+        digest fails closed; it never falls back to another revision."""
+        a = self.approvals()
+        notice = a.notice() if d is None else []
+        d = d or a.current or a.newest_lost
+        if d in a.unusable:
+            raise StoreError(a.unusable[d])
+        approval, proof = a.standing(d)
         if approval is None:
             raise StoreError("snapshot-not-approved")
         snap = self.get(d)
-        if snap.get("blocked"):
-            # An undisposed conflict means the revision cannot be used, whatever the log says.
-            raise StoreError("snapshot-blocked")
-        check_document(snap)
-        if rec:
-            check_tables(snap, decided(rec))
-        return snap, approval
+        check_usable(snap, proof and decided(proof))
+        return snap, approval, notice
 
 
 @dataclass
 class Approvals:
+    """One reading of everything that approves a version."""
     found: dict  # {digest: the signed decision or the record}, the oldest first
     problems: list
     current: str | None = None
+    unusable: dict = field(default_factory=dict)  # {digest with an accepted record: why the version cannot be used}
+    newest_lost: str | None = None  # the newest accepted version, if it is one of those
+
+    def standing(self, d: str | None) -> tuple[dict | None, dict | None]:
+        """(how this digest was approved, the signed decision or the record itself).
+
+        The first is {"kind": "test"}, or who approved it and where, or None if the digest is not approved. The second is
+        None for a test. For a signed approval it has `statement`, and for a record `record`."""
+        proof = self.found.get(d)
+        if proof is None or proof["kind"] == "test":
+            return proof, None
+        if proof["kind"] == "record":
+            return proof["project"].summary(proof["record"]), {"record": proof["record"]}
+        return signed.summary(proof["statement"]), {k: v for k, v in proof.items() if k != "kind"}
+
+    def explain(self, d: str | None = None) -> list[dict]:
+        """The problems. If nothing else says why there is no approval, say that there is no record."""
+        if any("because" in p or p["reason"] in records.NO_PROJECT for p in self.problems):
+            return self.problems
+        if d and d not in self.found and not any(d in p.get("record", "") for p in self.problems):
+            return self.problems + [{"reason": self.unusable.get(d, "no-record-for-this-version"), "expected": f"{records.FOLDER}/{d}.md"}]
+        if not self.found and not self.problems:
+            return [{"reason": "no-approval-record", "expected": f"{records.FOLDER}/<digest>.md"}]
+        return self.problems
+
+    def notice(self) -> list[dict]:
+        """Problems that a reader of the current version must see: a decision that is newer, or whose time is not known."""
+        proof = self.found.get(self.current) or {}
+        since = proof["record"]["decided_at"] if "record" in proof else ""
+        return [p for p in self.problems if p["reason"] != "not-signed" and p.get("decided_at", "9") >= since]
+
+
+def check_usable(snap: dict, proof: dict | None) -> None:
+    """Raise StoreError if a conflict is open, or if the document or the row tables are not the approved ones."""
+    if snap.get("blocked"):
+        # An undisposed conflict means the revision cannot be used, whatever the approval says.
+        raise StoreError("snapshot-blocked")
+    check_document(snap)
+    if proof:
+        check_tables(snap, proof)
+
+
+def _problem(rec: dict, reason: str) -> dict:
+    return {"record": rec["path"], "reason": reason, "decided_at": rec["decided_at"]}
 
 
 def decided(proof: dict) -> dict:
@@ -344,28 +382,22 @@ def decided(proof: dict) -> dict:
     return proof.get("statement") or proof["record"]
 
 
-def _standing(proof: dict | None) -> tuple[dict | None, dict | None]:
-    if proof is None:
-        return None, None
-    if proof["kind"] == "record":
-        return proof["project"].summary(proof["record"]), {"record": proof["record"]}
-    return signed.summary(proof["statement"]), {k: v for k, v in proof.items() if k != "kind"}
-
-
-def _latest(here: list[dict], missing: list[dict]) -> tuple[str | None, list[dict]]:
-    """(the digest of the newest accepted record, why there is none). `missing` are records of versions that are not in this
-    state folder: an older version must not pass for the current one."""
-    ids = {r["ontology_id"] for r in here}
+def _latest(good: list[dict], unusable: list[dict]) -> tuple[str | None, str | None, list[dict]]:
+    """(the newest accepted version, the newest one if it cannot be used, problems). An older version must not pass for
+    the current one, so a newer accepted one that cannot be used leaves no current version."""
+    ids = {r["ontology_id"] for r in good}
+    last = max((r["decided_at"] for r in good), default="")
+    newer = [r for r in unusable if not good or (r["ontology_id"] in ids and r["decided_at"] >= last)]
+    # An older version that is only missing here is normal after a new clone.
+    problems = [_problem(r, r["why"]) for r in unusable if r in newer or r["why"] != "not-sealed-here"]
     if len(ids) > 1:
-        return None, [{"reason": "several-ontologies", "ontologies": sorted(ids)}]
-    last = max((r["decided_at"] for r in here), default="")
-    newer = [r for r in missing if not here or (r["ontology_id"] in ids and r["decided_at"] >= last)]
+        return None, None, problems + [{"reason": "several-ontologies", "ontologies": sorted(ids)}]
     if newer:
-        return None, [{"record": r["path"], "reason": "not-sealed-here"} for r in newer]
-    newest = [r["snapshot_digest"] for r in here if r["decided_at"] == last]
+        return None, max(newer, key=lambda r: r["decided_at"])["snapshot_digest"], problems
+    newest = [r["snapshot_digest"] for r in good if r["decided_at"] == last]
     if len(newest) > 1:
-        return None, [{"reason": "accepted-at-the-same-time", "digests": newest}]
-    return (newest[0] if newest else None), []
+        return None, None, problems + [{"reason": "accepted-at-the-same-time", "digests": newest}]
+    return (newest[0] if newest else None), None, problems
 
 
 def _same(old: str, new: str) -> bool:

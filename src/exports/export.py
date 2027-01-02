@@ -145,19 +145,30 @@ def export(snap: dict, approved: bool, out: Path, prof: Profile, mutate=None, ap
         return summary
 
 
+# Why an accepted version cannot be used, and the verdict for it. Any other reason is refuse:not-approved.
+REFUSED = {"tables-changed": "refuse:tables-changed", "review-text-mismatch": "refuse:review-text-mismatch",
+           "snapshot-blocked": "refuse:blocked-conflict"}
+
+
 def export_from_store(store, out: Path, prof: Profile, digest: str | None = None) -> dict:
     """Export an approved version from the store. An unapproved digest is refused, never replaced."""
-    d = digest or store.current()
+    found = store.approvals()
+    d = digest or found.current or found.newest_lost
     if d is None:
-        raise ExportRefused("refuse:not-approved", {"approval_problems": store.problems()})
+        raise ExportRefused("refuse:not-approved", {"approval_problems": found.explain()})
+    if d in found.unusable:
+        raise ExportRefused(REFUSED.get(found.unusable[d], "refuse:not-approved"), {"approval_problems": found.explain(d if digest else None)})
+    approval, proof = found.standing(d)
     try:
         snap = store.get(d)
     except Exception:
         raise ExportRefused("refuse:unknown-snapshot")
-    approval, proof = store.standing(d)
     if approval is None:
-        raise ExportRefused("refuse:not-approved", {"approval_problems": store.problems(d)})
+        raise ExportRefused("refuse:not-approved", {"approval_problems": found.explain(d if digest else None)})
     if proof and tables_digest(snap) != decided(proof)["tables_digest"]:
         raise ExportRefused("refuse:tables-changed")
     record = proof["record"]["text"] if proof and "record" in proof else None
-    return export(snap, True, out, prof, approval=approval, decision=None if record else proof, record=record)
+    shared = {k: v for k, v in approval.items() if k != "project"}  # no folder names of this computer
+    summary = export(snap, True, out, prof, approval=shared, decision=None if record else proof, record=record)
+    notice = [] if digest else found.notice()
+    return summary | {"approval": approval} | ({"approval_problems": notice} if notice else {})

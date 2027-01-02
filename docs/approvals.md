@@ -2,7 +2,7 @@
 
 A version counts as approved when a record in Git says that the steward accepted it. The record names the exact version by its digest. `resolve` and `export` use only approved versions.
 
-ONKC checks the digest. **It does not check who wrote the record.** Whoever can commit to the project can approve, and the Git history shows which login did. If that is not enough for a project, [require Touch ID](#require-touch-id).
+ONKC checks the digest. **It does not check who wrote the record.** Whoever can commit to the project can approve, and the Git history shows the author name in the commit, which anyone can set. If that is not enough for a project, [require Touch ID](#require-touch-id).
 
 ## Approve a version
 
@@ -54,19 +54,23 @@ Each answer and export has `approval`:
 
 | `kind` | Meaning |
 | --- | --- |
-| `record` | An accepted record. `steward` and `decided_at` come from the record. `commit`, `author` and `date` are from the last commit that changed it. `"history": "shallow"` means that the real commit can be older than this clone |
+| `record` | An accepted record. `ontology_id`, `steward` and `decided_at` come from the record, and `project` is the folder of its repository. `commit`, `author` and `date` are from the last commit that changed it. `"history": "shallow"` means that the real commit can be older than this clone |
 | `signed` | A steward's signature, see [Touch ID approvals](touch-id.md) |
 | `test` | The test replay. No steward approved anything |
+
+Without `--digest`, `resolve` and `export` use the newest accepted version. If that version cannot be used, for example because its stored file is damaged, they stop and do not use an older one. If a record that does not count is newer than the version in the answer, or its time is not known, the answer lists it in `approval_problems`.
 
 `status` lists the approval of each version in `approvals`, and the reasons why others do not count in `approval_problems`.
 
 ## Require Touch ID
 
-With Touch ID required, a record approves nothing, and the steward signs with a key on their Mac. [Touch ID approvals](touch-id.md) has the setup. Each of these turns it on, so removing one does not turn it off:
+With Touch ID required, a record approves nothing, and the steward signs with a key on their Mac. [Touch ID approvals](touch-id.md) has the setup. Each of these turns it on alone. Only the steward list is protected from an agent. If the last one is removed, records count again:
 
 - **The steward list, `/etc/onkc/stewards.json`.** While a computer has one, every ontology needs a signature there. Only an administrator can change that file, so an agent cannot turn the requirement off. To let records count for one ontology on that computer, an administrator adds its exact ID: `"record_is_enough": ["<ontology ID>"]`. A misspelled ID has no effect, so a signature is still needed.
-- **A policy file in the project.** Commit `onkc/approval-policy.json` with `{"schema": "onkc.approval-policy/1", "requires": "touch-id"}`. Each computer then needs the signature, also one without a steward list. This file is a safeguard against a lost list, not against an agent: whoever can commit can remove it. It overrides `record_is_enough`.
-- **A signed decision in the state folder.** That folder then counts only signatures.
+- **A policy file in the project.** Commit `onkc/approval-policy.json` with `{"schema": "onkc.approval-policy/1", "requires": "touch-id"}`. Each computer then needs the signature, also one without a steward list. This file is a safeguard against a lost list, not against an agent: whoever can commit can remove it. It overrides `record_is_enough`. ONKC looks for it in each repository above the state folder, and in the one that `--project` names.
+- **A signed decision in the state folder.** That folder then counts only signatures. Whoever can write there can empty the log, or use a new state folder.
+
+On a computer without the list, somebody can also copy the state folder out of the project and use a record in another repository. The `project` in each answer shows which one it was.
 
 If the list is missing or cannot be used, ONKC says so and approves nothing. A folder `/etc/onkc` without the list counts as a lost list. ONKC cannot notice that a computer should have a list if the whole folder is gone, the project has no policy file, and the state folder has no signed decision. Commit the policy file in each project that needs Touch ID.
 
@@ -74,7 +78,7 @@ The list does not name projects by their repository, because an agent can change
 
 ## Check an export from someone else
 
-`onkc verify-export --export <folder>` checks that the record in the export is for the sealed content, and that `ontology.md` and the three Turtle files are what ONKC writes for it. It cannot tell who wrote the record: look at the Git history of the project for that. For a signed export, add `--public-key <file>`. An export with a record never passes with `--public-key`.
+`onkc verify-export --export <folder>` checks that the record in the export is for the sealed content, and that `ontology.md` and the three Turtle files are what ONKC writes for it. It does not check the row tables, or the commit and author that the export names. It cannot tell who wrote the record: look at the Git history of the project for that. For a signed export, add `--public-key <file>`. An export with a record never passes with `--public-key`.
 
 An export holds the sealed content, with each claim and the path of each source, and the name of the person who committed the record. Share it only with people who may see those.
 
@@ -86,13 +90,15 @@ An export holds the sealed content, with each claim and the path of each source,
 | `record-not-committed` | The record is not in the current commit, or the file in the folder is changed, missing or a link |
 | `status-returned`, `status-rejected`, `status-withdrawn` | The steward did not accept the version, or took the acceptance back |
 | `unknown-status` | The status is not one of the four words, in lower case |
-| `malformed-record`, `record-not-readable` | A field is missing or wrong |
+| `malformed-record`, `record-not-readable` | A field is missing or wrong, or the file or its folder cannot be read |
 | `record-for-another-version`, `record-for-another-ontology` | The file name, the digest or the ontology ID do not fit together |
 | `decided-in-the-future` | The time in the record has not come |
 | `not-sealed-here` | The newest accepted version is not in this state folder. Seal it again from the same evidence, or ask for an older one by its digest |
 | `accepted-at-the-same-time`, `several-ontologies` | It is not clear which version is the current one. Ask for one by its digest |
+| `tables-changed`, `review-text-mismatch`, `snapshot-blocked`, `rows-not-bound`, `stored-snapshot-fails-its-digest`, `stored-snapshot-not-readable` | The stored version is not the accepted one, or its file is damaged. Seal it again into a new state folder |
+| `project-not-found` | `--project` names a folder that does not exist |
 | `state-not-in-a-project`, `git-missing` | The state folder is not in a Git repository that works, or git is not installed |
-| `touch-id-required` | A signature is needed. `because` says why |
+| `touch-id-required` | A signature is needed. `because` says why. With a `record`, that record has no effect: it cannot take back a signed approval either. [Withdraw it in the steward list](touch-id.md#the-steward-list) |
 | `bad-approval-policy` | The policy file is damaged, or missing from the folder. It still requires Touch ID |
 | `withdrawn` | The steward list withdraws this version |
 | `not-signed` | A line in the decision log. Only signed lines count, and never in place of a record |
@@ -104,7 +110,7 @@ With each of these, no record was written: `no-state-folder`, `unknown-snapshot`
 
 ## Move from an earlier version
 
-- **From 0.2.0 without real approvals:** nothing to remove. Seal the version and write its record.
+- **From 0.2.0 without real approvals:** if `/etc/onkc` exists, an administrator removes it or exempts the ontology. Otherwise there is nothing to remove. Seal the version and write its record.
 - **From 0.2.0 with signed approvals:** they still count, and that state folder still needs signatures. To change to records, an administrator removes `/etc/onkc` or adds the ontology to `record_is_enough`. Then seal into a new state folder and write a record for each version that should count.
 - **From 0.1.x:** approvals from the decision log do not count, as in 0.2.0. Seal into a new state folder, and have the steward accept that version.
 - **Test folders** stay as they are. A record does not count there.

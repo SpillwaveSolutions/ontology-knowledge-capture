@@ -24,6 +24,7 @@ SCHEMA = "onkc.approval-record/1"
 TYPE = "Ontology Approval"
 STATUSES = ("accepted", "returned", "rejected", "withdrawn")
 FIELDS = ("type", "schema", "status", "ontology_id", "snapshot_digest", "tables_digest", "steward", "decided_at")
+NO_PROJECT = ("state-not-in-a-project", "project-not-found", "git-missing")
 NOT_RECORDS = {"index.md", "log.md", "README.md"}
 HEX64_RE = re.compile(r"[0-9a-f]{64}")
 TIME = "%Y-%m-%dT%H:%M:%SZ"
@@ -91,6 +92,8 @@ class Project:
 
     def __init__(self, folder: Path):
         """Raise RecordError if the folder is not in a Git repository that works."""
+        if not Path(folder).is_dir():
+            raise RecordError("project-not-found")  # else a misspelled folder would mean the repository above it
         found = trust.project_of(Path(folder).resolve())
         try:
             if found is None or trust.git(found, "rev-parse", "--git-dir") is None:
@@ -99,11 +102,6 @@ class Project:
             self.head = trust.head_of(found)
         except trust.ScopeError as e:  # no git program
             raise RecordError(e.code)
-
-    def requires_touch(self) -> bool:
-        """Does the project ask for Touch ID? Any file at that path does, in the commit or in the folder, also a damaged one."""
-        path = self.root / POLICY
-        return os.path.lexists(path) or bool(self.head and trust.git(self.root, "rev-parse", "--verify", "--quiet", f"{self.head}:{POLICY}"))
 
     def records(self) -> tuple[dict[str, dict], list[dict]]:
         """({digest: record with any status}, why other files do not count)."""
@@ -115,7 +113,11 @@ class Project:
                 about, _, path = entry.partition("\t")
                 committed[path] = about.split()[0]
         here = self.root / FOLDER
-        names = {Path(p).name for p in committed} | ({p.name for p in here.iterdir()} if here.is_dir() else set())
+        names = {Path(p).name for p in committed}
+        try:
+            names |= {p.name for p in here.iterdir()} if here.is_dir() else set()
+        except OSError:
+            problems.append({"record": FOLDER, "reason": "record-not-readable"})
         for name in sorted(names - NOT_RECORDS):
             path = f"{FOLDER}/{name}"
             try:
@@ -134,7 +136,8 @@ class Project:
 
     def summary(self, rec: dict) -> dict:
         """What an answer or an export says about this approval, with the last commit that changed the record."""
-        out = {"kind": "record", **{k: rec[k] for k in ("steward", "decided_at")}, "record": rec["path"]}
+        out = {"kind": "record", **{k: rec[k] for k in ("ontology_id", "steward", "decided_at")}, "record": rec["path"],
+               "project": str(self.root)}
         out |= trust.last_change(self.root, self.head, rec["path"]) or {}
         return out | ({"nested": True} if trust.project_of(self.root.parent) else {})
 
@@ -146,15 +149,43 @@ class Project:
                 raise RecordError("record-path-not-usable")
         path.parent.mkdir(parents=True, exist_ok=True)
         new = path.with_suffix(f".{os.getpid()}.tmp")
-        new.write_text(text(rec), encoding="utf-8")
-        os.replace(new, path)
+        try:
+            with open(new, "x", encoding="utf-8") as f:  # never through a link that is already there
+                f.write(text(rec))
+            os.replace(new, path)
+        except FileExistsError:
+            raise RecordError("record-path-not-usable")
         return path
 
 
-def policy_problem(project: Project) -> dict | None:
+def policies(*folders: Path) -> list[Path]:
+    """The repositories that ask for Touch ID: each one above these folders, not only the nearest. A new repository inside
+    the project would else hide the policy of the project."""
+    found = []
+    for folder in folders:
+        p = trust.project_of(Path(folder).resolve())
+        while p:
+            if p not in found and _asks(p):
+                found.append(p)
+            p = trust.project_of(p.parent) if p != p.parent else None
+    return found
+
+
+def _asks(project: Path) -> bool:
+    """Any file at the path of the policy counts, in the commit or in the folder, also a damaged one."""
+    if os.path.lexists(project / POLICY):
+        return True
+    try:
+        head = trust.head_of(project)
+        return bool(head and trust.git(project, "rev-parse", "--verify", "--quiet", f"{head}:{POLICY}"))
+    except trust.ScopeError:  # no git program, so no record counts either
+        return False
+
+
+def policy_problem(project: Path) -> dict | None:
     """A policy file that is damaged still requires Touch ID. Say so."""
     try:
-        if json.loads((project.root / POLICY).read_bytes(), object_pairs_hook=no_duplicates) == POLICY_CONTENT:
+        if json.loads((project / POLICY).read_bytes(), object_pairs_hook=no_duplicates) == POLICY_CONTENT:
             return None
     except (OSError, ValueError, RecursionError):
         pass

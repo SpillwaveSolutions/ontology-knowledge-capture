@@ -22,8 +22,9 @@ NOTE = ("The key must come from the steward, not from this export. A withdrawal 
         "In receipts/export.json only the "
         "approval and the digest are checked, so do not rely on its member lists. receipts/*.ttl.json are not checked.")
 RECORD_NOTE = ("The approval is a copy of a record, and this check cannot tell who wrote it. To see that, look at the record in the Git "
-               "history of the project. A withdrawal after the export is not visible here. In receipts/export.json only the approval "
-               "and the digest are checked, so do not rely on its member lists. receipts/*.ttl.json are not checked.")
+               "history of the project. A withdrawal after the export is not visible here. In receipts/export.json only the steward, the "
+               "time and the path of the record, the ontology ID and the digest are checked, and not the commit or its author. The row tables "
+               "are not checked either, so do not rely on its member lists. receipts/*.ttl.json are not checked.")
 WRITTEN = {"ontology.md", *FILES, *(f"receipts/{f}.json" for f in FILES), "receipts/export.json", "receipts/decision.json",
            "receipts/sealed.json"}
 RECORD = "receipts/approval-record.md"
@@ -80,7 +81,7 @@ def _by_record(folder: Path, prof: Profile, out, read) -> dict:
             return out("record-for-another-ontology")
         if blocked_subjects(manifest["records"]):
             return out("open-conflict")
-        told = {"kind": "record", "steward": rec["steward"], "decided_at": rec["decided_at"],
+        told = {"kind": "record", "ontology_id": rec["ontology_id"], "steward": rec["steward"], "decided_at": rec["decided_at"],
                 "record": f"{records.FOLDER}/{rec['snapshot_digest']}.md"}
         return _compare(folder, manifest, prof, out, read, lambda said: {k: said.get(k) for k in told} == told,
                         WRITTEN - {"receipts/decision.json"} | {RECORD}, told)

@@ -30,7 +30,7 @@ ONKC="<full path of this plugin>/scripts/onkc"
 "$ONKC" seal --manifest pack/manifest.json --fixture-root pack \
   --review review --state .onkc
 # 4. Only after the steward said that they accept the version with this digest: write the approval record. Then commit that one
-#    file, if the user lets you commit. The record counts from the commit on. Use the same command with
+#    file, if the user lets you commit: git add <file>, then git commit -m "..." -- <file>. The record counts from the commit on. Use the same command with
 #    --status returned, rejected or withdrawn for another decision.
 "$ONKC" record --state .onkc --digest <full digest from step 3> --status accepted --steward "<the steward's name>"
 #    Only if step 4 stops with `touch-id-required`: the steward signs in place of the record. This opens a window and then a Touch ID prompt on
@@ -65,6 +65,7 @@ Rules for the agent:
 - `unknown-term` lists the `approved_terms`. Use one only if it is the user's own term with another spelling. If not, ask which one they mean.
   Never open the state files to look for a name.
 - Report `clarify` results as a question with the listed options. Never pick a purpose or date.
+- `approval_problems` in a good answer or export names a newer record that does not count, such as a withdrawn one. Say that the answer comes from the older version, and why.
 - `snapshot-not-approved` means that no approval counts. `approval_problems` says why: report the reasons, and give no
   answer from that version.
 - Without `--digest`, `resolve` and `export` use the newest approved version, also when a newer one is sealed and waits for approval. If the user means a

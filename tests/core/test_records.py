@@ -1,4 +1,5 @@
 """Approval by an accepted record in Git, and the ways in which Touch ID stays required (F-001, F-005, F-007, ticket 34)."""
+import functools
 import json
 import os
 import shutil
@@ -29,12 +30,13 @@ def snaps():
 
 @pytest.fixture(scope="module")
 def key(tmp_path_factory):
-    return SoftwareKey(tmp_path_factory.mktemp("keys"), "steward")
+    """Made on first use, because it needs openssl."""
+    return functools.cache(lambda: SoftwareKey(tmp_path_factory.mktemp("keys"), "steward"))
 
 
 class World:
     def __init__(self, tmp, key, snaps, capsys):
-        self.tmp, self.key, self.capsys = tmp, key, capsys
+        self.tmp, self._key, self.capsys = tmp, key, capsys
         self.repo = tmp / "project"
         self.repo.mkdir()
         self.git("init", "-q")
@@ -43,6 +45,10 @@ class World:
         self.da, self.db = self.a["digest"], self.b["digest"]
         self.store.put(self.a)
         self.list = tmp / "etc" / "stewards.json"
+
+    @property
+    def key(self):
+        return self._key()
 
     @property
     def store(self):
@@ -68,6 +74,14 @@ class World:
         if commit:
             self.commit()
         return Path(out["record"])
+
+    def record_by_hand(self, status):
+        """`onkc record` refuses this where Touch ID is required."""
+        snap = self.store.get(self.da)
+        records.Project(self.repo).write({
+            "type": records.TYPE, "schema": records.SCHEMA, "status": status, "ontology_id": snap["manifest"]["ontology_id"],
+            "snapshot_digest": self.da, "tables_digest": signed.tables_digest(snap), "steward": "Ada", "decided_at": records.now()})
+        self.commit()
 
     def file(self, d=None):
         return self.repo / records.FOLDER / f"{d or self.da}.md"
@@ -193,13 +207,16 @@ def test_a_changed_version_needs_its_own_record(world):
     assert world.reasons("--digest", world.db) == ["record-for-another-version"]
 
 
-def test_a_changed_source_claim_or_document_makes_another_digest(world):
+def test_a_changed_source_claim_or_document_makes_an_unapproved_version(world):
     """The digest covers each of them, so the record of the old version does not fit."""
+    world.record()
     for change in (lambda m: m["records"][0].update(id="other"), lambda m: m["pins"][0].update(revision="0" * 64),
                    lambda m: m["documents"][0].update(sha256="0" * 64)):
         m = json.loads(json.dumps(world.a["manifest"]))
         change(m)
-        assert signed.digest(m) != world.da
+        d = signed.digest(m)
+        (world.state / "snapshots" / f"{d}.json").write_text(json.dumps(world.a | {"manifest": m, "digest": d}))
+        assert world.reasons("--digest", d) == ["no-record-for-this-version"]
 
 
 def test_a_later_commit_withdraws_an_acceptance(world):
@@ -269,7 +286,7 @@ def test_a_state_folder_outside_the_project_needs_the_project(world):
 
 def test_a_line_in_the_log_does_not_approve(world):
     """ONKC 0.1.2 and earlier counted one."""
-    world.store.record({"outcome": "approved", "review_id": "r", "snapshot_digest": world.da})
+    world.store.record({"envelope": "onkc.decision/1", "outcome": "approved", "review_id": "r", "snapshot_digest": world.da})
     assert world.reasons() == ["not-signed"]
     world.record()
     assert world.resolve()["approval"]["kind"] == "record"
@@ -282,6 +299,78 @@ def test_a_record_does_not_count_in_a_test_folder(world, snaps):
     assert world.run("resolve", *ASK, state=state)[1]["reason"] == "snapshot-not-approved"
     code, out = world.run("record", "--digest", world.da, "--status", "accepted", "--steward", "Ada", state=state)
     assert (code, out["error"]) == (2, "test-state")
+
+
+# ---------------------------------------------------------------- an older version does not pass for the current one
+
+def two(world):
+    world.store.put(world.b)
+    world.record(when="2026-12-01T00:00:00Z")
+    world.record(world.db, when="2026-12-02T00:00:00Z")
+    assert world.resolve()["approved_digest"] == world.db
+    return world.state / "snapshots" / f"{world.db}.json"
+
+
+def _rows(snap):
+    snap["rows"] = {}
+
+
+def _content(snap):
+    snap["manifest"]["records"].pop()
+
+
+@pytest.mark.parametrize("change,reason,verdict", [
+    (_rows, "tables-changed", "refuse:tables-changed"), (_content, "stored-snapshot-fails-its-digest", "refuse:not-approved"),
+    (None, "stored-snapshot-not-readable", "refuse:not-approved")])
+def test_a_newer_accepted_version_that_cannot_be_used_stops_the_answer(world, change, reason, verdict):
+    f = two(world)
+    snap = json.loads(f.read_text())
+    if change:
+        change(snap)
+    f.write_text(json.dumps(snap) if change else "{")
+    out = world.resolve()
+    assert out["reason"] == reason and "approval" not in out and world.export()[1]["verdict"] == verdict
+    status = world.run("status")[1]
+    assert status["current"] is None and status["approved"] == [world.da] and [p["reason"] for p in status["approval_problems"]] == [reason]
+    out = world.resolve("--digest", world.da)  # the healthy version still answers
+    assert out["result"] == "resolved" and "approval_problems" not in out
+
+
+@pytest.mark.parametrize("change,reason", [
+    (lambda w: w.record(w.db, status="withdrawn"), "status-withdrawn"), (lambda w: w.file(w.db).unlink(), "record-not-committed"),
+    (lambda w: (w.edit(w.db, status="Accepted"), w.commit()), "unknown-status"), (lambda w: (w.edit(w.db, steward=""), w.commit()), "malformed-record")])
+def test_an_answer_from_an_older_version_says_what_is_newer(world, change, reason):
+    two(world)
+    change(world)
+    out = world.resolve()
+    assert out["approved_digest"] == world.da and [p["reason"] for p in out["approval_problems"]] == [reason]
+    done = world.export()[1]
+    assert done["verdict"] == "ok" and done["approval_problems"] == out["approval_problems"]
+    assert "approval_problems" not in json.loads((world.tmp / "out/receipts/export.json").read_text())
+
+
+def test_an_answer_does_not_repeat_older_decisions(world):
+    two(world)
+    world.record(status="withdrawn")
+    world.edit(decided_at="2026-12-01T00:00:00Z")
+    world.commit()
+    assert "approval_problems" not in world.resolve()
+
+
+def test_an_answer_names_the_project_and_the_ontology_but_an_export_keeps_no_folder_name(world):
+    world.record()
+    approval = world.export()[1]["approval"]
+    assert approval == world.resolve()["approval"]
+    assert approval["project"] == str(world.repo.resolve()) and approval["ontology_id"] == world.a["manifest"]["ontology_id"]
+    assert str(world.tmp) not in "".join(f.read_text() for f in (world.tmp / "out").rglob("*") if f.is_file())
+
+
+def test_status_reads_everything_once(world, monkeypatch):
+    two(world)
+    calls, real = [], Store.approvals
+    monkeypatch.setattr(Store, "approvals", lambda self: calls.append(1) or real(self))
+    world.run("status")
+    assert len(calls) == 1
 
 
 # ---------------------------------------------------------------- writing a record
@@ -306,6 +395,19 @@ def test_a_record_is_not_written_through_a_link(world):
     (world.repo / "onkc").symlink_to(world.tmp / "other")
     out = world.run("record", "--digest", world.da, "--status", "accepted", "--steward", "Ada")[1]
     assert out["error"] == "record-path-not-usable" and not any((world.tmp / "other").iterdir())
+
+
+def test_a_temporary_file_that_is_a_link_is_not_followed(world):
+    folder = world.file().parent
+    folder.mkdir(parents=True)
+    (folder / f"{world.da}.{os.getpid()}.tmp").symlink_to(world.tmp / "target")
+    out = world.run("record", "--digest", world.da, "--status", "accepted", "--steward", "Ada")[1]
+    assert out["error"] == "record-path-not-usable" and not (world.tmp / "target").exists() and not world.file().exists()
+
+
+def test_a_mistyped_project_is_not_the_repository_above_it(world):
+    world.record()
+    assert world.reasons("--project", str(world.repo / "typo")) == ["project-not-found"]
 
 
 def test_a_mistyped_state_folder_is_not_made(world):
@@ -383,6 +485,25 @@ def test_a_project_can_ask_for_touch_id_on_a_computer_without_a_list(world):
     assert world.reasons() == ["bad-approval-policy", "touch-id-required", "no-steward-list"]
     world.steward_list(record_is_enough=[world.a["manifest"]["ontology_id"]])
     assert "touch-id-required" in world.reasons()
+
+
+def test_another_repository_does_not_hide_the_policy_of_the_project(world):
+    world.policy()
+    other = world.tmp / "other"
+    for repo in (other, world.state):
+        repo.mkdir(exist_ok=True)
+        subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+        run = world.run("record", "--digest", world.da, "--status", "accepted", "--steward", "Ada", "--project", str(repo))[1]
+        assert (run["error"], run["because"]) == ("touch-id-required", "approval-policy")
+        assert "touch-id-required" in world.reasons("--project", str(repo))
+
+
+def test_a_withdrawn_record_of_a_signed_version_is_named(world):
+    world.steward_list()
+    world.sign()
+    world.record_by_hand(status="withdrawn")
+    out = world.resolve()
+    assert out["approval"]["kind"] == "signed" and [(p["record"], p["reason"]) for p in out["approval_problems"]] == [(f"onkc/approvals/{world.da}.md", "touch-id-required")]
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="Linux access lists")

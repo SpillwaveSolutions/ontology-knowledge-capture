@@ -54,7 +54,7 @@ The two commands in the middle make a test approval, and every answer from that 
 
 ```bash
 ./scripts/onkc record --state .onkc-real --digest <digest from seal> --status accepted --steward "<name>"
-git add onkc/approvals && git commit -m "Accept the enrollment ontology"
+git add <record file> && git commit -m "Accept the enrollment ontology" -- <record file>
 ```
 
 `resolve` and `export` compare the digest in the record with the sealed version each time. ONKC does not check who wrote the record: whoever can commit can approve. [Approvals](docs/approvals.md) explains the record and its limits. A project that needs more can require a signature with [Touch ID](docs/touch-id.md).

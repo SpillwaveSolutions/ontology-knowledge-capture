@@ -458,7 +458,7 @@ def test_the_file_that_names_the_columns_settles_whose_table_it_is(pack):
 def test_a_pack_with_two_tables_works_from_the_command_line(pack, monkeypatch, tmp_path, capsys):
     snap = sealed(pack)
     snap["rows"] = {"a-other": {"rows": [{"payment_id": "P1", "state": "open"}]}, **snap["rows"]}
-    monkeypatch.setattr(cli.Store, "read", lambda self, digest: (snap, {"kind": "test"}))
+    monkeypatch.setattr(cli.Store, "answer", lambda self, digest: (snap, {"kind": "test"}, []))
     cli.main(["resolve", "--state", str(tmp_path), "--term", "active member", "--purpose", "monthly-report", "--as-of", "2026-07-01"])
     assert json.loads(capsys.readouterr().out)["members"] == ["M1"]
     assert export(snap, True, tmp_path / "out", O.prof())["fidelity"]["rules"][0]["members"] == ["M1", "M2"]
