@@ -25,8 +25,7 @@ ONKC="<full path of this plugin>/scripts/onkc"
 "$ONKC" render --manifest pack/manifest.json --fixture-root pack \
   --dispositions review/dispositions.json --out <path the user asked for>
 # 3. Seal the reviewed revision. Sealing does not approve it. --review is the reviewer's folder, with
-#    dispositions.json and the reviewed ontology.md. seal does not compare that ontology.md with the claims, so
-#    compare it first with the file that a successful step 2 wrote. If they differ, ask the user before you seal.
+#    dispositions.json and the reviewed ontology.md. That file must be exactly what step 2 writes, or seal refuses it.
 #    If the folder has no ontology.md, ask before you put the file from step 2 there.
 "$ONKC" seal --manifest pack/manifest.json --fixture-root pack \
   --review review --state .onkc
@@ -104,6 +103,9 @@ Rules for the agent:
 - Error `scope-not-the-project-list`: run the command again without `--scope`. Other errors that start with `scope-`, `evidence-not-in-a-project` and
   `git-missing`: there is no source list that counts, and no source was opened. Report the `note`, and the `expected` path if it has one, and stop.
 - Error `no-evidence`, or exit code 3 from `ingest`: no claim was admitted. Report the refusals. There is no document.
+- Error `review-text-mismatch` from `seal`: the reviewed `ontology.md` says something other than the claims, and nothing was sealed. Render to a new path and
+  show the user the differences. Do not replace the reviewed file unless the user agrees: the reviewer must read the new one first.
+- Error `invalid-json`: report the `file`, the `reason` and the place or key, and stop. Do not repair the file unless the user agrees.
 - Error `invalid-manifest`: report the `reason` and the `note`, and stop. Do not edit the manifest.
 - Error `invalid-claims`: the manifest has a claim that ONKC cannot use. Report the predicate and the entry. A loop has no entry: report the rule in `subject`. Do not change or
   remove the claim unless the user agrees.

@@ -343,10 +343,10 @@ def stopped(w, capsys, error, **change):
     (lambda h: h.pull["head"].update(repo=None), "pull-request-from-a-fork"),
     (lambda h: h.repo.update(full_name="example/renamed"), "another-repository"),
     (lambda h: h.files.pop("packs/enrollment/manifest.json"), "not-found"),
-    (lambda h: h.files.update({"packs/enrollment/manifest.json": b"{"}), "unreadable-revision"),
+    (lambda h: h.files.update({"packs/enrollment/manifest.json": b"{"}), "invalid-json"),
     (lambda h: h.files.update({"packs/enrollment/manifest.json": b'{"entries": 3}'}), "invalid-manifest"),
     (lambda h: h.files.update({"packs/enrollment/review/ontology.md": b"# Other\n"}), "review-text-mismatch"),
-    (lambda h: h.files.update({"packs/enrollment/manifest.json": b"[" * 100_000}), "unreadable-revision"),
+    (lambda h: h.files.update({"packs/enrollment/manifest.json": b"[" * 100_000}), "invalid-json"),
     (lambda h: h.pull.update(title=["x"]), "unexpected-answer"),
     (lambda h: h.pull["head"].update(sha="main"), "unexpected-answer")])
 def test_a_pull_request_that_cannot_be_approved(w, capsys, change, error):

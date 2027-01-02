@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 from .canon import digest, jcs
-from .sources import REASONS, EvidenceScope, MalformedTable, Refusal, SourceReader, open_pinned, pin_of, table
+from .sources import GRANT_KEYS, REASONS, EvidenceScope, MalformedTable, Refusal, SourceReader, open_pinned, pin_of, table
 
 # Predicates that hold one value per subject. Distinct values on one subject form a conflict group.
 SINGLE_VALUED = frozenset({
@@ -36,7 +36,11 @@ class InvalidClaims(ValueError):
 
 
 class ManifestError(ValueError):
-    """The manifest has a version or a list of refused sources that ONKC does not know."""
+    """The manifest is not one that ONKC can read. `where` names the place, never its content."""
+
+    def __init__(self, reason: str, where: str = ""):
+        super().__init__(reason)
+        self.where = where
 
 
 class NoEvidence(ValueError):
@@ -143,7 +147,7 @@ def read_entry(entry: dict, fixture_root: Path, scope: EvidenceScope, reader: So
 def refused_before(manifest: dict) -> list[dict]:
     """The sources that `prepare` left out of this folder. Only its manifests, version 2, have this list."""
     version, refused = manifest.get("schema_version"), manifest.get("refused")
-    if version not in (1, 2):
+    if type(version) is not int or version not in (1, 2):
         raise ManifestError("unsupported-version")
     if version == 1 and "refused" not in manifest:
         return []
@@ -158,6 +162,32 @@ def _refused_row(r) -> bool:
             and isinstance(r["reason"], str) and r["reason"] in REASONS and isinstance(r["ref"], str) and bool(re.fullmatch("ref_[0-9a-f]{16}", r["ref"])))
 
 
+def check_manifest(m: dict, scope: EvidenceScope) -> None:
+    """Raise if a field that ONKC reads is missing or of the wrong type. A refused entry can lack fields."""
+    def need(ok: bool, where: str) -> None:
+        if not ok:
+            raise ManifestError("wrong-shape", where)
+
+    def text(d: dict, *keys: str) -> bool:
+        return isinstance(d, dict) and all(isinstance(d.get(k), str) for k in keys)
+
+    refused_before(m)
+    need(text(m, "ontology_id"), "ontology_id")
+    for k in ("subjects", "entries"):
+        need(isinstance(m.get(k), list), k)
+    for i, s in enumerate(m["subjects"]):
+        need(text(s, "id", "type") and "kind" in s, f"subjects[{i}]")
+    for i, e in enumerate(m["entries"]):
+        at = f"entries[{i}]"
+        need(isinstance(e, dict) and isinstance(e.get("entry_id"), (str, type(None))), at)
+        need(text(e, *(k for k in GRANT_KEYS if k in e)), at)
+        if not scope.allows(e):
+            continue
+        need(text(e, "entry_id", "sha256", "kind", "requested_scope") and isinstance(e.get("assertions"), list), at)
+        for n, a in enumerate(e["assertions"]):
+            need(text(a, "subject", "predicate", "basis") and "object" in a, f"{at}.assertions[{n}]")
+
+
 def ingest(manifest: dict, fixture_root: Path, scope: EvidenceScope, reader: SourceReader | None = None,
            drafted_by: str = "extractor") -> dict:
     """Admit every authorized, pinned assertion as a candidate claim.
@@ -167,6 +197,7 @@ def ingest(manifest: dict, fixture_root: Path, scope: EvidenceScope, reader: Sou
     refusal record.
     """
     reader = reader or SourceReader()
+    check_manifest(manifest, scope)
     claims: dict[str, dict] = {}
     refusals, pins, rows, scopes = refused_before(manifest), {}, {}, set()
     rules = {s["id"] for s in manifest["subjects"] if s["kind"] == "rule"}
@@ -215,7 +246,7 @@ def ingest(manifest: dict, fixture_root: Path, scope: EvidenceScope, reader: Sou
     for c in claims.values():
         c["conflict_group"] = group_of.get(c["id"])
     if len(scopes) > 1:
-        raise ValueError("one ingest must use one requested scope")
+        raise ManifestError("several-requested-scopes", "entries")
     return {
         "envelope": "onkc.candidates/1",
         "ontology_id": manifest["ontology_id"],

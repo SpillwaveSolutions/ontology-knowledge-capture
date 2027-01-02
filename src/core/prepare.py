@@ -12,7 +12,7 @@ import unicodedata
 from pathlib import Path
 
 from .canon import sha256_hex
-from .ingest import ManifestError, NoEvidence, read_entry, refused_before
+from .ingest import NoEvidence, check_manifest, read_entry, refused_before
 from .pipeline import load_json
 from .sources import ANCHOR_RE, EvidenceScope, Refusal, SourceReader, section
 from .trust import ScopeError, inside, load_scope
@@ -80,6 +80,7 @@ def _reached_in(path: Path, folder: Path) -> bool:
 
 def select(given: dict, incoming: Path, scope: EvidenceScope) -> tuple[dict, dict[str, bytes]]:
     """(the new manifest, its files). The files are the bytes that were checked, not a second read."""
+    check_manifest(given, scope)
     kept, left, files, refusals = [], [], {}, refused_before(given)
     reader = SourceReader()
     for e in given["entries"]:
@@ -95,8 +96,6 @@ def select(given: dict, incoming: Path, scope: EvidenceScope) -> tuple[dict, dic
         files[_name(e)] = text.encode("utf-8")
         kept.append({k: e[k] for k in ENTRY} | {"assertions": [{k: a[k] for k in ASSERTION} for a in e["assertions"]]})
     _check_names(files)
-    if not all(isinstance(e.get("entry_id"), (str, type(None))) for e in left):
-        raise ManifestError("invalid-entry-id")  # ingest would refuse it in the new folder
     shared = [str(e.get("entry_id")) for e in left if _is_copied(e, incoming, files, scope)]
     if shared:
         raise PrepareError("refused-section-in-a-granted-file", entries=sorted(shared))

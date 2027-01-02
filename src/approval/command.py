@@ -16,7 +16,7 @@ from urllib.parse import quote
 
 from core import signed, stewards
 from core.ingest import InvalidClaims, ManifestError, NoEvidence, check_reviewable, ingest
-from core.pipeline import records_for
+from core.pipeline import JsonError, given_dispositions, parse_json, records_for
 from core.snapshot import DispositionError, seal
 from core.sources import EvidenceScope
 from core.store import Store, StoreError, check_document
@@ -50,12 +50,12 @@ def _revision(pr: dict, folder: str, scope: EvidenceScope, evidence: Path) -> tu
 
     raw = {n: read(n) for n in ("manifest.json", "review/dispositions.json", "review/ontology.md")}
     try:
-        manifest, given = (json.loads(raw[n], object_pairs_hook=stewards.no_duplicates) for n in ("manifest.json", "review/dispositions.json"))
+        manifest, given = (parse_json(raw[n], n) for n in ("manifest.json", "review/dispositions.json"))
         cand = ingest(manifest, evidence, scope)
         check_reviewable(cand)
-        records = records_for(cand, given["dispositions"])
+        records = records_for(cand, given_dispositions(given, "review/dispositions.json"))
         snap = seal(cand, records, scope, {"review/ontology.md": raw["review/ontology.md"]})
-    except (InvalidClaims, ManifestError, NoEvidence, DispositionError):
+    except (InvalidClaims, JsonError, ManifestError, NoEvidence, DispositionError):
         raise  # onkc.main explains these
     except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
         raise Stop("unreadable-revision")

@@ -11,7 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from .canon import digest, jcs, sha256_hex
-from .ingest import ID_RE, KINDS, PREDICATES, claim_id, conflict_groups, valid_object
+from .ingest import ID_RE, KINDS, PREDICATES, ManifestError, claim_id, conflict_groups, valid_object
 
 
 class DispositionError(ValueError):
@@ -52,6 +52,8 @@ def build_records(candidates: dict, dispositions: list[dict]) -> list[dict]:
     recs = {s["id"]: {"id": s["id"], "type": s["type"], "kind": s["kind"], "claims": [], "dispositions": []}
             for s in candidates["subjects"]}
     for c in candidates["claims"]:
+        if c["subject"] not in recs:
+            raise ManifestError("claim-without-record", f"{c['pin']['source_id']}#{c['pin']['anchor']}")
         recs[c["subject"]]["claims"].append(c)
     for d in disp.values():
         recs[d["subject"]]["dispositions"].append(d)

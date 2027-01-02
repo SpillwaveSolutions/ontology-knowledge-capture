@@ -42,6 +42,7 @@ def write_new(path: Path, data: bytes) -> bool:
 def main(argv=None) -> int:
     from core.ingest import InvalidClaims, ManifestError, NoEvidence
     from core.members import InvalidRowDate
+    from core.pipeline import JsonError
     from core.snapshot import DispositionError
     from core.trust import ScopeError
     try:
@@ -49,9 +50,14 @@ def main(argv=None) -> int:
     except ScopeError as e:
         _print(e.report())
         return 2
+    except JsonError as e:
+        _print({"envelope": "onkc.error/1", "error": "invalid-json", "file": e.file, "reason": e.reason, **e.detail,
+                "note": "Nothing was written. The file must hold one JSON object, no object may use a key twice, and each part must have the fields that "
+                        "ONKC reads. Correct the file."})
+        return 2
     except ManifestError as e:
-        _print({"envelope": "onkc.error/1", "error": "invalid-manifest", "reason": str(e),
-                "note": "Nothing was written. An entry ID must be text. ONKC reads manifest versions 1 and 2. Only `prepare` writes version 2, with the list of refused sources. "
+        _print({"envelope": "onkc.error/1", "error": "invalid-manifest", "reason": str(e), **({"where": e.where} if e.where else {}),
+                "note": "Nothing was written. `where` names the part that has a missing or wrong field, counted from 0. ONKC reads manifest versions 1 and 2. Only `prepare` writes version 2, with the list of refused sources. "
                         "If that list was changed by hand, make the folder again with `prepare`."})
         return 2
     except InvalidClaims as e:
@@ -112,7 +118,7 @@ def _main(argv) -> int:
     a = ap.parse_args(argv)
     if a.cmd == "render":
         from core.ingest import check_reviewable, ingest
-        from core.pipeline import load_json, records_for
+        from core.pipeline import given_dispositions, load_json, records_for
         from core.trust import inside, load_scope
         from views.render import render
         if inside(Path(a.out), Path(a.fixture_root).resolve(strict=True)):
@@ -122,7 +128,7 @@ def _main(argv) -> int:
         scope, source = load_scope(a.scope, Path(a.fixture_root))
         cand = ingest(load_json(Path(a.manifest)), Path(a.fixture_root), scope)
         check_reviewable(cand)
-        disp = load_json(Path(a.dispositions))["dispositions"] if a.dispositions else []
+        disp = given_dispositions(load_json(Path(a.dispositions)), a.dispositions) if a.dispositions else []
         if not write_new(Path(a.out), render(records_for(cand, disp)).encode()):
             _print({"envelope": "onkc.error/1", "error": "output-exists", "out": a.out,
                     "note": "This path already holds something else, and render never replaces it. "

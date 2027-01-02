@@ -14,6 +14,12 @@
 - **`onkc prepare` makes a folder that an agent can work in.** A person runs it before the agent starts. The folder has only the granted sources and their claims, and names each refused source by its ID, a reason and an opaque reference. Before, the refused file and the claims drafted from it stayed in the agent's folder. `ingest`, `render`, `seal` and `approve` work with the new folder as before.
 - **Known limit:** the original folder must be out of the agent's reach, and files are copied whole. [A folder for the agent](docs/agent-folder.md) explains both.
 
+### Checks before a version is sealed
+
+- **`seal` refuses a review document that says something other than its claims,** with `review-text-mismatch`. It writes the document again and compares every byte. Before, a replaced document was sealed, and only a signed approval or an export found out.
+- **Test folders have the same check.** `resolve` refuses such a version there too, so a version that an earlier ONKC sealed with another document needs a new seal.
+- **A file that uses a JSON key twice is refused,** and the error names the key. A file that is not valid JSON, or that lacks a field, gives the error `invalid-json` or `invalid-manifest` with the place. Before, it ended with a Python traceback.
+
 ## 0.2.0 (2026-12-30)
 
 A steward can now approve a real revision with a signature. Outside a test folder, nothing else counts as an approval.

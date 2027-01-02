@@ -8,7 +8,7 @@ from pathlib import Path
 
 from .ingest import check_reviewable, ingest
 from .okf import write_records
-from .pipeline import load_json, records_for, seal_revision
+from .pipeline import given_dispositions, load_json, records_for, seal_revision
 from .prepare import PrepareError, prepare
 from .resolve import compare, resolve
 from .review import ReviewSource, decide
@@ -91,12 +91,19 @@ def main(argv=None) -> int:
         cand = ingest(load_json(Path(a.manifest)), Path(a.fixture_root), scope)
         if a.records_out and cand["claims"]:
             check_reviewable(cand)
-            disp = load_json(Path(a.dispositions))["dispositions"] if a.dispositions else []
+            disp = given_dispositions(load_json(Path(a.dispositions)), a.dispositions) if a.dispositions else []
             write_records(records_for(cand, disp), Path(a.records_out))
         _print({k: v for k, v in cand.items() if k != "rows"} | named)
         return 0 if cand["claims"] else 3
     if a.cmd == "seal":
-        snap = seal_revision(Path(a.manifest), Path(a.review), Path(a.fixture_root), scope)
+        try:
+            snap = seal_revision(Path(a.manifest), Path(a.review), Path(a.fixture_root), scope)
+        except StoreError as e:
+            _print({"envelope": "onkc.error/1", "error": str(e), "document": str(Path(a.review) / "ontology.md"),
+                    "note": "The review document is not the one that ONKC writes for these claims and dispositions, so nothing was sealed. "
+                            "Run `render` with the same dispositions and a new path, and compare the two files. The reviewer must read the "
+                            "file from `render` before it replaces the other one."})
+            return 2
         try:
             store = Store(Path(a.state), test=a.test_state)
         except StoreError as e:

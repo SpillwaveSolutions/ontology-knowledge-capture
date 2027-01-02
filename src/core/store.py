@@ -19,6 +19,8 @@ import os
 import re
 from pathlib import Path
 
+from views.render import render
+
 from .canon import digest as canon_digest
 from .canon import jcs, sha256_hex
 from . import signed, stewards
@@ -237,8 +239,8 @@ class Store:
         if snap.get("blocked"):
             # An undisposed conflict means the revision cannot be used, whatever the log says.
             raise StoreError("snapshot-blocked")
+        check_document(snap)
         if rec:
-            check_document(snap)
             check_tables(snap, rec["statement"])
         return snap, approval
 
@@ -254,7 +256,6 @@ def _same(old: str, new: str) -> bool:
 
 def check_document(snap: dict) -> None:
     """A person approves the review document, so it must be the one that ONKC writes for these claims."""
-    from views.render import render
     want = [x["sha256"] for x in snap["manifest"]["documents"] if x["path"] == "review/ontology.md"]
     if want != [sha256_hex(render(snap["manifest"]["records"]).encode("utf-8"))]:
         raise StoreError("review-text-mismatch")

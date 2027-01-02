@@ -67,11 +67,18 @@ def public_key(text: str) -> str:
     return f"{parts[0]} {base64.b64encode(blob).decode()}"
 
 
+class RepeatedKey(ValueError):
+    def __init__(self, key: str):
+        super().__init__("a name is used twice")
+        self.key = key
+
+
 def no_duplicates(pairs):
     """For json.loads: refuse an object that uses a name twice, because another reader could take the other value."""
     out = dict(pairs)
     if len(out) != len(pairs):
-        raise ValueError("a name is used twice")
+        names = [k for k, _ in pairs]
+        raise RepeatedKey(next(k for k in names if names.count(k) > 1))
     return out
 
 
