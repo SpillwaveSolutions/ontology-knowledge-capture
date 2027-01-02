@@ -52,6 +52,7 @@ Each of these stops `prepare` with exit code 2, and no folder is made.
 | `output-inside-evidence` | `--out` is in the incoming folder |
 | `incoming-in-the-project` | The incoming folder or its manifest is in the project, or you gave a path through a link there |
 | `names-too-similar` | Two granted files with different content have names such as `note.md` and `Note.md` |
+| `invalid-json` | The manifest is not one JSON object, or uses a key twice |
 | `invalid-manifest` | The manifest has an unknown version or a damaged `refused` list, or a part with a missing or wrong field. `where` names the part |
 | `refused-section-in-a-granted-file` | See above. `entries` names the refused entries |
 | `no-evidence` | No source can be used |

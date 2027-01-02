@@ -41,7 +41,7 @@ def run_seal(where, *args):
 
 
 def refused(where, error):
-    """seal and prepare stop with this error, and seal makes no state folder."""
+    """seal stops with this error and makes no state folder."""
     code, out = run_seal(where)
     assert (code, out["error"]) == (2, error), out
     assert not (where / "state").exists()
@@ -78,7 +78,6 @@ def test_a_test_folder_refuses_an_old_version_with_another_document(pack):
     store.put(snap)
     replay = load_json(O.CON / "review-replay.json")
     ev = ReviewSource(replay).events["ev-steward-approves-a"]
-    replay["pull_requests"] = json.loads(json.dumps(replay["pull_requests"]))
     rec = decide(ev, ReviewSource(replay), load_json(O.CON / "steward-roster.json"), None)
     store.record(rec | {"outcome": "approved", "snapshot_digest": snap["digest"]})
     assert store.approved() == [snap["digest"]]
@@ -96,6 +95,53 @@ def test_a_repeated_key_is_named(pack, name):
     assert (out["reason"], out["key"]) == ("repeated-key", "schema_version") and out["file"].endswith(name)
 
 
+@pytest.mark.parametrize("key", ["SECRET-TEXT", "\\ud800"])
+def test_a_repeated_key_that_is_no_field_is_not_printed(pack, key):
+    f = pack / "pack/manifest.json"
+    f.write_text(f.read_text().replace("{", f'{{"{key}": 1, "{key}": 1, ', 1))
+    out = refused(pack, "invalid-json")
+    assert out["reason"] == "repeated-key" and "SECRET" not in json.dumps(out) and "ud800" not in json.dumps(out)
+
+
+@pytest.mark.parametrize("value", [2**53, 0.5])
+def test_a_number_that_the_digest_cannot_cover(pack, value):
+    edit(pack / "pack/manifest.json", lambda m: m["entries"][0]["assertions"].append(
+        {"subject": m["subjects"][0]["id"], "predicate": "transition", "object": {"value": {"from": "a", "to": "b", "event": "c", "n": value}}, "basis": "observed"}))
+    refused(pack, "unsupported-number")
+
+
+def test_an_unused_fraction_is_fine(pack):
+    edit(pack / "pack/manifest.json", lambda m: m["entries"][0].update(confidence=0.8))
+    assert run_seal(pack)[0] == 0
+
+
+def test_a_refused_entry_can_have_null_fields(pack):
+    edit(pack / "pack/manifest.json", lambda m: next(e for e in m["entries"] if e["entry_id"] == "restricted-policy").update(anchor=None, root=None))
+    assert run_seal(pack)[0] == 0
+    assert source(pack, "prepare", "--out", "new")[0] == 0
+
+
+def test_two_dispositions_for_one_conflict(pack):
+    edit(pack / "pack/review/dispositions.json", lambda d: d["dispositions"].append(d["dispositions"][0]))
+    refused(pack, "disposition-mismatch")
+
+
+@pytest.mark.parametrize("name,change", [
+    ("replay", lambda r: r.pop("events")), ("replay", lambda r: r.update(adapter="x")), ("replay", lambda r: r.update(pull_requests=3)),
+    ("replay", lambda r: [e.pop("review_id") for e in r["events"]]), ("replay", lambda r: [p.pop("digest_by_head") for p in r["pull_requests"]]),
+    ("replay", lambda r: [e.update(principal=[]) for e in r["events"]]), ("replay", lambda r: [e.pop("decision") for e in r["events"]]),
+    ("roster", lambda r: r.pop("principals")), ("roster", lambda r: r.update(stewards=3)), ("roster", lambda r: r.update(principals={"steward-01": 3}))])
+def test_a_damaged_replay_or_roster(pack, name, change):
+    assert run_seal(pack, "--test-state")[0] == 0
+    files = {"replay": "review-replay.json", "roster": "steward-roster.json"}
+    for n, f in files.items():
+        shutil.copy(O.CON / f, pack / f"{n}.json")
+    edit(pack / f"{name}.json", change)
+    code, out = onkc(pack, "review", "--replay", "replay.json", "--roster", "roster.json", "--event", "ev-steward-approves-a", "--state", "state")
+    assert (code, out["error"], out["file"]) == (2, "invalid-json", f"{name}.json"), out
+    assert (pack / "state/decisions.jsonl").read_text() == ""
+
+
 @pytest.mark.parametrize("data,reason", [
     (b"{", "not-json"), (b"", "not-json"), (b"[]", "not-an-object"), (b"[" * 100_000, "not-json"), (b"\xff\xfe\x00", "not-json"),
     (b'{"a": NaN}', "not-json"), (b'{"a": 1e999}', "not-json"), (b'{"a": "\\ud800"}', "not-json")])
@@ -110,6 +156,7 @@ def test_a_file_that_is_not_a_json_object(pack, data, reason):
 @pytest.mark.parametrize("change,where", [
     (lambda m: m.pop("entries"), "entries"), (lambda m: m.pop("subjects"), "subjects"), (lambda m: m.pop("ontology_id"), "ontology_id"),
     (lambda m: m["subjects"].append(3), "subjects[12]"), (lambda m: m["subjects"][0].pop("kind"), "subjects[0]"),
+    (lambda m: m["subjects"][0].update(type="Other"), "subjects[0]"), (lambda m: m["entries"][0]["assertions"][0].update(basis="Inferred"), "entries[0].assertions[0]"),
     (lambda m: m["entries"].insert(0, "SECRET"), "entries[0]"), (lambda m: m["entries"][0].pop("kind"), "entries[0]"),
     (lambda m: m["entries"][0].update(anchor=["SECRET"]), "entries[0]"), (lambda m: m["entries"][0].update(assertions={}), "entries[0]"),
     (lambda m: m["entries"][0]["assertions"][0].pop("object"), "entries[0].assertions[0]"),
@@ -132,7 +179,8 @@ def test_a_claim_about_a_record_that_is_not_listed(pack):
 
 
 @pytest.mark.parametrize("change", [lambda d: d.pop("dispositions"), lambda d: d["dispositions"].append(3),
-                                    lambda d: d["dispositions"][0].pop("credited"), lambda d: d["dispositions"][0].update(rationale=3)])
+                                    lambda d: d["dispositions"][0].pop("credited"), lambda d: d["dispositions"][0].update(rationale=3),
+                                    lambda d: d["dispositions"][0].update(note="HIDDEN")])
 def test_dispositions_with_a_wrong_field(pack, change):
     edit(pack / "pack/review/dispositions.json", change)
     assert refused(pack, "invalid-json")["reason"] == "wrong-shape"

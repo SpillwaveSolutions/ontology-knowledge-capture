@@ -144,7 +144,7 @@ def _is_copied(e: dict, incoming: Path, files: dict[str, bytes], scope: Evidence
     """Does a copied file hold the section of this refused entry, without a grant for it?"""
     try:
         path = incoming / e["root"] / e["relative_path"]
-    except (KeyError, TypeError):
+    except (KeyError, TypeError):  # missing, or null
         path = incoming / "no path"
     found = path.is_file()
     for name, data in files.items():

@@ -18,7 +18,9 @@
 
 - **`seal` refuses a review document that says something other than its claims,** with `review-text-mismatch`. It writes the document again and compares every byte. Before, a replaced document was sealed, and only a signed approval or an export found out.
 - **Test folders have the same check.** `resolve` refuses such a version there too, so a version that an earlier ONKC sealed with another document needs a new seal.
-- **A file that uses a JSON key twice is refused,** and the error names the key. A file that is not valid JSON, or that lacks a field, gives the error `invalid-json` or `invalid-manifest` with the place. Before, it ended with a Python traceback.
+- **A file that uses a JSON key twice is refused,** and the error names the key if it is a field that ONKC knows. A file that is not valid JSON, or has a missing or wrong field, gives the error `invalid-json` or `invalid-manifest`, and a number that the digest cannot cover gives `unsupported-number`. Before, these ended with a Python traceback.
+- **A disposition may hold only the fields that the review document shows,** and a conflict can have only one. The `basis` of a claim must be `observed` or `inferred`. Before, another spelling such as `Inferred` removed the mark "inferred" from the document.
+- **The approval window shows the ontology ID,** because the digest covers it and the document does not show it.
 
 ## 0.2.0 (2026-12-30)
 

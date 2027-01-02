@@ -451,7 +451,7 @@ def test_the_token_is_the_one_for_github_com(tmp_path, monkeypatch):
 @pytest.mark.parametrize("kind", ["thing", ["class"], {}, None])
 def test_an_unknown_kind_of_record_is_refused(w, capsys, kind):
     m = json.loads(w.hub.files["packs/enrollment/manifest.json"])
-    m["subjects"].append({"id": "extra", "type": "x", "kind": kind})
+    m["subjects"].append({"id": "extra", "type": "OntologyConcept", "kind": kind})
     w.hub.files["packs/enrollment/manifest.json"] = json.dumps(m).encode()
     code = approve(w, capsys)
     assert code[0] != 0 and code[1]["error"] == "invalid-claims" and w.windows == []

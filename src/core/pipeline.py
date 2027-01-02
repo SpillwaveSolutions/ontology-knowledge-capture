@@ -6,9 +6,17 @@ from pathlib import Path
 
 from .ingest import check_reviewable, ingest
 from .snapshot import DispositionError, build_records, read_documents, seal
-from .sources import EvidenceScope, SourceReader
+from .sources import GRANT_KEYS, EvidenceScope, SourceReader
 from .stewards import RepeatedKey, no_duplicates
 from .store import check_document
+
+
+# Only these names can be in an error. Another one can be text from a refused source.
+FIELDS = frozenset(GRANT_KEYS) | {
+    "schema_version", "fixture_id", "revision_label", "ontology_id", "subjects", "entries", "refused", "reason", "ref", "id", "type", "kind",
+    "entry_id", "sha256", "requested_scope", "declared_permission", "assertions", "subject", "predicate", "object", "basis", "value", "via",
+    "from", "to", "event", "dispositions", "conflict_group", "credited", "excluded", "rationale"}
+DISPOSITION = {"conflict_group", "subject", "predicate", "credited", "excluded", "rationale"}
 
 
 class JsonError(ValueError):
@@ -24,7 +32,7 @@ def parse_json(data: bytes, file: str) -> dict:
         out = json.loads(data, object_pairs_hook=no_duplicates)
         json.dumps(out, ensure_ascii=False, allow_nan=False).encode("utf-8")  # the digest needs real numbers and real characters
     except RepeatedKey as e:
-        raise JsonError(file, "repeated-key", key=e.key[:80])
+        raise JsonError(file, "repeated-key", key=e.key if e.key in FIELDS else "not a field of ONKC")
     except json.JSONDecodeError as e:
         raise JsonError(file, "not-json", line=e.lineno, column=e.colno)
     except (ValueError, RecursionError):
@@ -39,13 +47,13 @@ def load_json(p: Path) -> dict:
 
 
 def given_dispositions(doc: dict, file: str) -> list[dict]:
-    """The reviewer's dispositions, if each one has the fields that ONKC reads."""
+    """The reviewer's dispositions, if each one has only the fields that the review document shows."""
     rows = doc.get("dispositions")
     if not isinstance(rows, list):
         raise JsonError(file, "wrong-shape", where="dispositions")
     for i, d in enumerate(rows):
-        if not (isinstance(d, dict) and all(isinstance(d.get(k), str) for k in ("conflict_group", "subject", "predicate"))
-                and isinstance(d.get("rationale", ""), str)
+        if not (isinstance(d, dict) and set(d) <= DISPOSITION and isinstance(d.get("rationale", ""), str)
+                and all(isinstance(d.get(k), str) for k in ("conflict_group", "subject", "predicate"))
                 and all(isinstance(d.get(k), list) and all(isinstance(x, str) for x in d[k]) for k in ("credited", "excluded"))):
             raise JsonError(file, "wrong-shape", where=f"dispositions[{i}]")
     return rows

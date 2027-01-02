@@ -28,6 +28,8 @@ def apply_dispositions(candidates: dict, dispositions: list[dict]) -> dict:
     out = {}
     for d in dispositions:
         g = groups.get(d["conflict_group"])
+        if d["conflict_group"] in out:
+            raise DispositionError(f"two dispositions for group {d['conflict_group']}")
         if g is None:
             raise DispositionError(f"unknown conflict group {d['conflict_group']}")
         if d["subject"] != g["subject"] or d["predicate"] != g["predicate"]:

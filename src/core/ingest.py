@@ -16,6 +16,8 @@ SINGLE_VALUED = frozenset({
 PREDICATES = SINGLE_VALUED | {"alias", "relatesTo", "transition", "subClassOf", "subPropertyOf", "deprecated", "replaces"}
 
 
+TYPES = frozenset({"OntologyConcept", "Property", "BusinessRule"})
+BASES = ("observed", "inferred")
 KINDS = frozenset({"class", "concept", "object", "datatype", "individual", "rule"})
 
 
@@ -176,16 +178,16 @@ def check_manifest(m: dict, scope: EvidenceScope) -> None:
     for k in ("subjects", "entries"):
         need(isinstance(m.get(k), list), k)
     for i, s in enumerate(m["subjects"]):
-        need(text(s, "id", "type") and "kind" in s, f"subjects[{i}]")
+        need(text(s, "id", "type") and s["type"] in TYPES and "kind" in s, f"subjects[{i}]")
     for i, e in enumerate(m["entries"]):
         at = f"entries[{i}]"
         need(isinstance(e, dict) and isinstance(e.get("entry_id"), (str, type(None))), at)
-        need(text(e, *(k for k in GRANT_KEYS if k in e)), at)
+        need(text(e, *(k for k in GRANT_KEYS if e.get(k) is not None)), at)
         if not scope.allows(e):
             continue
         need(text(e, "entry_id", "sha256", "kind", "requested_scope") and isinstance(e.get("assertions"), list), at)
         for n, a in enumerate(e["assertions"]):
-            need(text(a, "subject", "predicate", "basis") and "object" in a, f"{at}.assertions[{n}]")
+            need(text(a, "subject", "predicate", "basis") and a["basis"] in BASES and "object" in a, f"{at}.assertions[{n}]")
 
 
 def ingest(manifest: dict, fixture_root: Path, scope: EvidenceScope, reader: SourceReader | None = None,

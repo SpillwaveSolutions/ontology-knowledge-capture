@@ -106,7 +106,7 @@ Rules for the agent:
 - Error `review-text-mismatch` from `seal`: the reviewed `ontology.md` says something other than the claims, and nothing was sealed. Render to a new path and
   show the user the differences. Do not replace the reviewed file unless the user agrees: the reviewer must read the new one first.
 - Error `invalid-json`: report the `file`, the `reason` and the place or key, and stop. Do not repair the file unless the user agrees.
-- Error `invalid-manifest`: report the `reason` and the `note`, and stop. Do not edit the manifest.
+- Error `invalid-manifest` or `unsupported-number`: report the `reason`, the `where` if it has one, and the `note`, and stop. Do not edit the manifest.
 - Error `invalid-claims`: the manifest has a claim that ONKC cannot use. Report the predicate and the entry. A loop has no entry: report the rule in `subject`. Do not change or
   remove the claim unless the user agrees.
 - Error `disposition-mismatch`: the reviewer's dispositions do not fit the current conflicts. Do not edit them. The reviewer

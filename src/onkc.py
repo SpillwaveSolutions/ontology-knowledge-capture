@@ -40,6 +40,7 @@ def write_new(path: Path, data: bytes) -> bool:
 
 
 def main(argv=None) -> int:
+    from core.canon import NumberError
     from core.ingest import InvalidClaims, ManifestError, NoEvidence
     from core.members import InvalidRowDate
     from core.pipeline import JsonError
@@ -54,6 +55,10 @@ def main(argv=None) -> int:
         _print({"envelope": "onkc.error/1", "error": "invalid-json", "file": e.file, "reason": e.reason, **e.detail,
                 "note": "Nothing was written. The file must hold one JSON object, no object may use a key twice, and each part must have the fields that "
                         "ONKC reads. Correct the file."})
+        return 2
+    except NumberError as e:
+        _print({"envelope": "onkc.error/1", "error": "unsupported-number", "reason": str(e),
+                "note": "Nothing was approved or sealed. A value that the digest covers must be a whole number below 2^53, or text. Write the number as text."})
         return 2
     except ManifestError as e:
         _print({"envelope": "onkc.error/1", "error": "invalid-manifest", "reason": str(e), **({"where": e.where} if e.where else {}),
